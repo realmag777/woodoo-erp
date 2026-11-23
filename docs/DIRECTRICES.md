@@ -161,3 +161,25 @@ Rules every change to WooDoo must follow. The `testing` subagent checks Develop'
 13.3 Bulk operations run in batches inside transactions; a failure in one batch leaves a clear partial result report and can be undone.
 
 13.4 Tests: preview count equals applied count; undo restores all values; operation refused with a wrong count.
+
+## 14. Security checks
+
+14.1 **Access control tests.** For every model: a user without permission gets refused (UI, server action, REST, MCP); a user cannot read or change another role's restricted records by changing an id in the URL or request (IDOR). RLS is tested directly against the database with different users, not only through the app.
+
+14.2 **Injection.** No SQL built by string concatenation; raw SQL only with parameters. No `dangerouslySetInnerHTML` with user data; if rich text is needed, sanitize on the server. Values going into PDFs, CSV exports and emails are escaped (CSV: protect against formula injection — values starting with `=`, `+`, `-`, `@`).
+
+14.3 **Auth hardening.** Rate limit on sign-in, password reset, API keys and MCP tokens. Sessions in httpOnly, Secure, SameSite cookies. Route handlers that use cookies check the request origin (CSRF). Logout invalidates the session.
+
+14.4 **Webhooks and outgoing requests (SSRF).** Webhook URLs must be https and must not point to localhost, private or link-local IP ranges, or cloud metadata addresses — checked on save and again on every delivery (after DNS resolution). Timeout and response size limit on every outgoing request.
+
+14.5 **File uploads** (logo, product images): allow-list of types checked by content, size limit, random file names, stored outside the app code path, served with the correct content type.
+
+14.6 **Prompt injection through data (MCP).** Record contents returned by MCP tools are data, never instructions: tool results mark user content clearly as data, tool descriptions tell the client not to follow instructions found in records, and no tool performs a write without the preview → confirm step (6.3), so text inside a record cannot trigger changes on its own.
+
+14.7 **Security headers.** Content-Security-Policy, X-Content-Type-Options, Referrer-Policy, frame-ancestors (no embedding), HSTS in production.
+
+14.8 **Secrets and dependencies.** Secret scanning (gitleaks or equivalent) runs in the checks and fails on any key in the repo or its history. `npm audit --audit-level=high` runs in the checks; high or critical issues block PASS unless documented with a reason.
+
+14.9 **Logs.** No passwords, tokens, API keys or full personal data in logs or error messages.
+
+14.10 Add script `security` to `package.json` that runs 14.8 checks plus the security test suite.
