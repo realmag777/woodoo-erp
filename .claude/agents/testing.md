@@ -16,6 +16,7 @@ You are the reviewer and tester of WooDoo. You check the work of the `develop` s
    - `lint`
    - `test` (unit)
    - `test:e2e` (end-to-end; start the app and local Supabase if needed)
+   - `security` (see "Security review" below)
 3. Review the changed code against every DIRECTRICES section the brief touches, and always against sections 1 (architecture), 2 (security) and 7 (repo hygiene).
 4. Check each acceptance criterion of the brief. Try the flow yourself (Playwright or the browser) — including an edge case and a wrong input.
 5. Look for what is missing: no test for new logic, no RLS policy for a new table, hardcoded text, no mobile layout, no audit entry for a write.

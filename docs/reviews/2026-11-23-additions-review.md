@@ -1,6 +1,14 @@
 # Review of scope additions (REST API, ADDITIONS-1, ADDITIONS-2)
 
-Date: 2026-11-23. Author: Orchestrator. Status: **waiting for Ross's OK**. Nothing below is applied yet.
+Date: 2026-11-23. Author: Orchestrator. Status: **decided by Ross on 2026-11-23 and applied** in the docs commit `docs: resolve contradictions after scope additions`.
+
+## Ross's decisions
+
+- C4: a key belongs to a user; rights = role ∩ key map — yes.
+- C6: stock undone by compensating moves; an issued invoice is never undone, only corrected by a rectifying invoice — yes.
+- 3.6: direct Postgres as the acting user — yes, and through the Supabase pooler (Supavisor, transaction mode) from the start (DIRECTRICES 2.7).
+- S1 partly: multiple choice stays, link-to-record goes to ROADMAP. S2 yes. S3 **no**: the spreadsheet grid with inline cell editing stays (key demo feature), limited to 8 editable columns. S4 yes. S5 yes. S6 yes.
+- All 13 doc fixes and the core sub-tasks 2.1–2.8 — yes, one docs commit.
 
 ## 0. State of the code
 

@@ -11,7 +11,7 @@ An AI-driven ERP for small businesses, inspired by the feature set of Odoo (func
 
 The architecture is a small **core** with hook points and **modules** (extensions) that plug into those hooks, in the spirit of WordPress actions/filters. Adding a module folder and rebuilding is enough for its pages, menu items, fields and MCP tools to appear.
 
-Full scope: `docs/SPEC.md`. After the first release: `docs/ROADMAP.md` (not in the current stages). Rules every piece of code must follow: `docs/DIRECTRICES.md`.
+Full scope: `docs/SPEC.md`. After the first release: `docs/ROADMAP.md` (not in the current stages). Design decisions behind the current rules: `docs/reviews/2026-11-23-additions-review.md`. Rules every piece of code must follow: `docs/DIRECTRICES.md`.
 
 ## Stack (fixed, do not change without asking Ross)
 
@@ -53,17 +53,27 @@ This log is part of the deliverable: it shows reviewers that the agents really w
 
 Run them in order, non-stop. Do not ask Ross for confirmation between stages.
 
-0. **Setup** — Next.js project, TypeScript strict, ESLint, Prettier, Vitest, Playwright, local Supabase (check that Docker is available; if not, stop and tell Ross), `.env.example`, README skeleton.
-1. **Design research** — Develop researches current best practices for modern SaaS / business app UIs (web search allowed), picks a component library and visual direction, writes `docs/design.md` (palette, typography, spacing, components, light/dark mode, desktop + mobile layouts). Testing checks the doc is concrete and consistent with DIRECTRICES.
-2. **Core** — module registry, hooks (actions, filters, events), UI slots, declarative model engine (list/form/filters from a model definition), auth, roles and permissions, audit log, i18n with language settings, app shell (sidebar, top bar, command palette, language switch, light/dark). Design the core so MCP and REST later reuse it without duplication (DIRECTRICES 10.9): one record service (validate → check permission → write → audit) that the web UI, MCP and REST all call; one access-key table with `type` (`mcp` / `rest`) and a shared permission map; audit actor types `human` / `agent` / `integration`. Also in Core: **custom fields without code** (metadata table, `custom` JSONB column, Settings page, read by every view/export/API — DIRECTRICES 11) and the **record timeline** with notes, @mentions and the notifications bell (built from the audit log, `timeline.entries` filter — DIRECTRICES 12). MCP tools for custom fields come with stage 7.
+0. **Setup** — check that Docker is available (if not, stop and tell Ross).
+   - 0.1 Setup: Next.js project, TypeScript strict, ESLint, Prettier, Vitest, Playwright, local Supabase with the local pooler in transaction mode (DIRECTRICES 2.7), `.env.example`, README skeleton.
+   - 0.2 Security baseline: `npm run security` (gitleaks via its Docker image, `npm audit --audit-level=high`, security test suite), security headers (14.7), review of existing code for 14.2 / 14.3 / 14.9.
+1. **Design research** — Develop researches current best practices for modern SaaS / business app UIs (web search allowed), picks a component library and visual direction, writes `docs/design.md` (palette, typography, spacing, components, light/dark mode, desktop + mobile layouts, and the editable data grid for the bulk editor). Testing checks the doc is concrete and consistent with DIRECTRICES.
+2. **Core** — the shared foundation for the web UI, MCP and REST (DIRECTRICES 1.9, 2.6, 2.7, 3.4, 3.6, 10.9). Run as separate tasks, each through Develop ⇄ Testing, in this order:
+   - 2.1 Hooks (actions, filters, typed events + event outbox), UI slots, module registry with dependencies and runtime enable/disable (1.4, 1.5, 1.7).
+   - 2.2 DB access layer (direct Postgres as the acting user, Supavisor transaction mode compatible — 2.7), auth with server-only httpOnly sessions (14.3), roles and permissions, access-key table (`type` mcp/rest, user-bound, permission map, effective rights = key ∩ role — 2.6; pages come in stages 7/8), Postgres rate limiter.
+   - 2.3 Audit by DB triggers with actor context, `operations` table, record service (1.9), change-set engine: preview → confirmation token + count → apply → undo with the rules of 3.6 (used later by the bulk editor, MCP and REST).
+   - 2.4 Model engine: schema resolver + field type registry (1.6), generic list (search, filters, sort, pagination, CSV export — 5.4) and form, parametrised access-control test suite generated from model definitions (14.1).
+   - 2.5 Custom fields without code: metadata table, `custom` JSONB + GIN index, Settings page, proof that a new field shows up in form, list, filters and CSV (11).
+   - 2.6 i18n with language settings, company settings (data, currency, tax rates, invoice series), module manager page.
+   - 2.7 App shell: sidebar, top bar, command palette, language switch, light/dark, user menu, audit log page.
+   - 2.8 Record timeline from the audit log, notes with @mentions, notifications bell for mentions (12).
 3. **Module: Contactos / CRM**
-4. **Module: Productos e Inventario** — including the **bulk editor** with preview, exact-count confirm, history and undo, built as a reusable core component (DIRECTRICES 13). Its MCP and REST access come with stages 7 and 8.
+4. **Module: Productos e Inventario** — including the **bulk editor**: spreadsheet grid with inline cell editing (up to 8 editable columns), bulk operations, preview with exact-count confirm, history and undo, built on the core change-set engine (DIRECTRICES 13). Its MCP and REST access come with stages 7 and 8.
 5. **Module: Ventas** (quotes, orders, delivery notes / albaranes)
 6. **Module: Facturación** (invoices, series numbering, PDF)
-7. **MCP gateway** — `/api/mcp`, personal access tokens, auto-generated tools per model, module tools via hook, preview → confirm → apply, audit actor = agent, undo.
-8. **REST API and webhooks** — `/api/v1/` endpoints generated from the same model definitions as MCP, API keys page (shared key table, type `rest`), `rest.routes` filter for module endpoints, audit actor = integration, outgoing webhooks with HMAC-SHA256 signature, retries and delivery log, OpenAPI 3 at `/api/v1/openapi.json`, docs page at `/api/docs`, rate limiting, consistent JSON errors (DIRECTRICES 10).
+7. **MCP gateway** — `/api/mcp` (stateless Streamable HTTP), MCP keys page (shared key table, type `mcp`), tools generated per model from the schema resolver, module tools via `mcp.tools`, custom field tools, `bulk_preview`, the common `apply` and `undo` tools (6.3, 6.4), audit actor = agent, data marked as data (14.6). Tool names without dots (6.2).
+8. **REST API and webhooks** — `/api/v1/` endpoints generated from the same schema resolver as MCP, API keys page (shared key table, type `rest`), `rest.routes` filter for module endpoints, bulk endpoints on the change-set engine, audit actor = integration, outgoing webhooks from the event outbox (delivery route triggered by `pg_cron`, HMAC-SHA256 signature, retries, delivery log, SSRF checks — 10.5, 14.4), OpenAPI 3 at `/api/v1/openapi.json`, docs page at `/api/docs`, rate limiting, consistent JSON errors (DIRECTRICES 10).
 9. **Dashboard, seed data, demo user, polish** — realistic demo company in Spanish, README with how to run, screenshots.
-10. **Deployment readiness** — config and scripts so moving to Supabase Cloud + Vercel is: create projects, set env vars, run one migration command, deploy. Prepare and document only. **Do not create accounts, do not deploy, do not touch any cloud service** — Ross does that himself.
+10. **Deployment readiness** — config and scripts so moving to Supabase Cloud + Vercel is: create projects, set env vars (the app's database URL points to the Supabase pooler in transaction mode, port 6543 — DIRECTRICES 2.7; `pg_cron` job for webhook delivery), run one migration command, deploy. Prepare and document only. **Do not create accounts, do not deploy, do not touch any cloud service** — Ross does that himself.
 
 ## Rules for you
 
