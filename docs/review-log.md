@@ -5,3 +5,16 @@ One entry per task: every Develop ⇄ Testing round, as run by the Orchestrator 
 ## 2026-11-23 — 0.1 Setup (Next.js, TypeScript, lint, tests, local Supabase)
 - Round 1: Testing PASS — all checks green (typecheck, lint, format, unit 7/7, e2e 4/4 desktop + mobile, security, build, db reset/seed, Linux node:22 7/7). Non-blocking notes carried into task 0.2: drop `--local` from `db:reset`, remove the scaffold comment in `next.config.ts`; into task 2.2: `enable_signup = false`, stronger password policy. Open note for Ross: Supabase CLI publishes local ports on 0.0.0.0 (machine-wide Docker setting needed to bind 127.0.0.1).
 Commit: 2c08226
+
+## 2026-11-23 — Stage 1 Design research (`docs/design.md`)
+- Round 1: Testing FAIL — single-save undo still "to be decided" although DIRECTRICES 3.6 requires one operation per write; contradictory rule for the exact apply count (conflicted vs skipped records); react-day-picker version claimed 9 while 10 would be installed.
+- Round 2: Testing PASS — undo for every single save, unambiguous count rule (conflicted included and flagged, invalid excluded and listed), versions verified on npm; also fixed breakpoints, sRGB gamut, es-ES money format, CSP rules for shadcn/Base UI.
+Commit: 2a4b098
+
+## 2026-11-23 — 0.2 Security baseline (secret scanning, audit gate, CSP and headers, logger)
+- Round 1: Testing FAIL — gitleaks missed the project's own secret formats (`sb_secret_…`, Postgres URLs with passwords); logger leaked passwords inside JSON strings, `sb_secret_` keys, quoted values with spaces, `?key=`.
+- Round 2: Testing FAIL — template-literal fallback inside a Postgres URL and upper-case scheme not reported; logger leaked double-encoded JSON and `Authorization` with non-Bearer schemes. Orchestrator switched the logger to structural redaction (parse JSON-looking strings, redact whole header values).
+- Round 3: Testing FAIL — `??`/`||` hardcoded fallbacks on secret-named variables not reported. Orchestrator narrowed the "key" match so ordinary names (`sortKey`) stay allowed.
+- Round 4: Testing FAIL — `pass` as a name segment (nodemailer `auth.pass`, `SMTP_PASS`) not reported. Orchestrator asked Develop to close the whole class: generated gitleaks config, whole-segment secret names in every file type, credential URLs for any scheme, 77-shape sweep.
+- Round 5: Testing PASS — 29 self-test cases, 173 security tests, all checks green on dev, production build and Linux. Documented limits: low-entropy placeholders, bare `key:` literals, deliberate obfuscation.
+Commit: 6d0710a

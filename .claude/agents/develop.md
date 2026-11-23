@@ -36,3 +36,9 @@ You are the developer of WooDoo. You receive one task brief from the Orchestrato
 ## When you get a FAIL from Testing
 
 Fix exactly the listed failures, re-run all checks, and report back with what you changed for each item. If you believe a failure is wrong, say so with the reason — do not silently ignore it.
+
+## Repository conventions learned so far
+
+- The secret scanner (`npm run security`) flags literals assigned to secret-named identifiers (password, pass, pwd, pw, secret, token, credential, apiKey…), even in tests. Name non-secret constants without those words (`signatureHeaderName`, not `signatureTokenHeader`), and take test passwords from the seed config, `docs/demo-credentials.md` or env — never literals.
+- The CSP forbids inline scripts and un-nonced `<style>`; check every new UI dependency against `docs/design.md` section 4 and run the `prod` e2e project.
+- Never log raw request/response bodies or headers; log ids and the few fields you need (`core/logger.ts`).

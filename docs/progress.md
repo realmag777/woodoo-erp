@@ -4,15 +4,15 @@ Updated: 2026-11-23
 
 ## Current stage
 
-**Stage 0 — Setup**: task 0.1 done (commit 2c08226), task 0.2 Security baseline in progress.
+**Stage 2 — Core**: task 2.1 (hooks, events, slots, module registry) in progress. Stages 0 and 1 done (tags `stage-0`, `stage-1`).
 
 ## Stages
 
 | # | Stage | Status |
 |---|---|---|
-| 0 | Setup (0.1 Setup, 0.2 Security baseline) | in progress |
-| 1 | Design research | pending |
-| 2 | Core (2.1–2.8: shared foundation for UI, MCP and REST; custom fields; timeline) | pending |
+| 0 | Setup (0.1 Setup, 0.2 Security baseline) | done |
+| 1 | Design research | done |
+| 2 | Core (2.1, 2.2a, 2.2b, 2.3–2.8: shared foundation for UI, MCP and REST; custom fields; timeline) | in progress |
 | 3 | Module: Contactos / CRM | pending |
 | 4 | Module: Productos e Inventario (with bulk editor grid) | pending |
 | 5 | Module: Ventas | pending |
@@ -23,6 +23,9 @@ Updated: 2026-11-23
 | 10 | Deployment readiness (prepare only, no cloud) | pending |
 
 ## Done
+
+- 0.2 Security baseline: `npm run security` (generated gitleaks config + self-test, audit gate, security tests), CSP with per-request nonces, security headers, redacting server logger, sign-up disabled — Testing PASS in round 5, commit 6d0710a.
+- Stage 1 Design research: `docs/design.md` (shadcn/ui on Base UI, TanStack Table v9 grid, Inter, lucide, OKLCH tokens, layouts, CSP library audit) — Testing PASS in round 2, commit 2a4b098.
 
 - 0.1 Setup: Next.js 16 + strict TS, ESLint/Prettier, Vitest, Playwright (desktop + 360 px), local Supabase with pooler in transaction mode, env:local, README skeleton — Testing PASS round 1, commit 2c08226.
 
@@ -44,7 +47,7 @@ Updated: 2026-11-23
 
 ## Next
 
-- Task 0.2 Security baseline (`docs/briefs/00b-security-baseline.md`), then stage 1 (`docs/briefs/01-design-research.md`).
+- Stage 2.1 (`docs/briefs/02.1-hooks-slots-registry.md`), then 2.2a / 2.2b (briefs ready; 2.2 split into server foundation and auth + UI foundation).
 
 ## Open questions for Ross (non-blocking, for the final report)
 
