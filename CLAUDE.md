@@ -55,14 +55,15 @@ Run them in order, non-stop. Do not ask Ross for confirmation between stages.
 
 0. **Setup** — Next.js project, TypeScript strict, ESLint, Prettier, Vitest, Playwright, local Supabase (check that Docker is available; if not, stop and tell Ross), `.env.example`, README skeleton.
 1. **Design research** — Develop researches current best practices for modern SaaS / business app UIs (web search allowed), picks a component library and visual direction, writes `docs/design.md` (palette, typography, spacing, components, light/dark mode, desktop + mobile layouts). Testing checks the doc is concrete and consistent with DIRECTRICES.
-2. **Core** — module registry, hooks (actions, filters, events), UI slots, declarative model engine (list/form/filters from a model definition), auth, roles and permissions, audit log, i18n with language settings, app shell (sidebar, top bar, command palette, language switch, light/dark).
+2. **Core** — module registry, hooks (actions, filters, events), UI slots, declarative model engine (list/form/filters from a model definition), auth, roles and permissions, audit log, i18n with language settings, app shell (sidebar, top bar, command palette, language switch, light/dark). Design the core so MCP and REST later reuse it without duplication (DIRECTRICES 10.9): one record service (validate → check permission → write → audit) that the web UI, MCP and REST all call; one access-key table with `type` (`mcp` / `rest`) and a shared permission map; audit actor types `human` / `agent` / `integration`.
 3. **Module: Contactos / CRM**
 4. **Module: Productos e Inventario**
 5. **Module: Ventas** (quotes, orders, delivery notes / albaranes)
 6. **Module: Facturación** (invoices, series numbering, PDF)
 7. **MCP gateway** — `/api/mcp`, personal access tokens, auto-generated tools per model, module tools via hook, preview → confirm → apply, audit actor = agent, undo.
-8. **Dashboard, seed data, demo user, polish** — realistic demo company in Spanish, README with how to run, screenshots.
-9. **Deployment readiness** — config and scripts so moving to Supabase Cloud + Vercel is: create projects, set env vars, run one migration command, deploy. Prepare and document only. **Do not create accounts, do not deploy, do not touch any cloud service** — Ross does that himself.
+8. **REST API and webhooks** — `/api/v1/` endpoints generated from the same model definitions as MCP, API keys page (shared key table, type `rest`), `rest.routes` filter for module endpoints, audit actor = integration, outgoing webhooks with HMAC-SHA256 signature, retries and delivery log, OpenAPI 3 at `/api/v1/openapi.json`, docs page at `/api/docs`, rate limiting, consistent JSON errors (DIRECTRICES 10).
+9. **Dashboard, seed data, demo user, polish** — realistic demo company in Spanish, README with how to run, screenshots.
+10. **Deployment readiness** — config and scripts so moving to Supabase Cloud + Vercel is: create projects, set env vars, run one migration command, deploy. Prepare and document only. **Do not create accounts, do not deploy, do not touch any cloud service** — Ross does that himself.
 
 ## Rules for you
 

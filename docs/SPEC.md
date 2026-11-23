@@ -8,11 +8,13 @@ AI-driven ERP for small businesses. Feature set inspired by Odoo (functional ref
 - **Users and roles**: Admin, Manager, Sales, Warehouse, Read-only. Permissions per model and action, extendable by modules.
 - **Module manager** (Settings): list of modules with version, dependencies, enabled/disabled switch.
 - **Settings**: company data (name, NIF/CIF, address, logo), default language, currency, tax rates, invoice series.
-- **Audit log**: searchable list of every change, filter by user, model, actor type (human / agent).
+- **Audit log**: searchable list of every change, filter by user, model, actor type (human / agent / integration).
 - **App shell**: sidebar menu built from module slots, top bar with search, command palette (Ctrl/Cmd+K), language switch, light/dark switch, user menu.
 - **Dashboard**: widgets from modules (revenue this month, open deals, low stock, unpaid invoices).
 - **Languages**: Spanish and English at launch; adding a language = adding translation files.
 - **MCP**: personal access tokens page (create, set permissions, revoke), endpoint `/api/mcp`.
+- **REST API** for integrations (like the WooCommerce and Shopify REST APIs): versioned `/api/v1/...`, endpoints generated from model definitions (list with filters, sorting and pagination; get; create; update; delete) plus module endpoints. API keys page (create, permissions, revoke). Outgoing webhooks: subscribe a URL to events (e.g. `sales.order.confirmed`, `invoicing.invoice.paid`), signed with HMAC. Auto-generated OpenAPI spec and a docs page at `/api/docs`.
+- **One foundation for MCP and REST**: both are generated from the same model definitions, share one permission system (one key table with type `mcp` / `rest`, same permission map) and write to the same audit log.
 
 ## Module: Contactos / CRM (`crm`)
 

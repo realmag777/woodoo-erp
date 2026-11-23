@@ -46,7 +46,7 @@ Rules every change to WooDoo must follow. The `testing` subagent checks Develop'
 
 3.3 Every business record has `created_at`, `updated_at`, `created_by`, `updated_by`.
 
-3.4 Every write (create, update, delete, status change) writes an audit entry: who, when, what changed (before/after), and the actor type: `human` or `agent` (MCP).
+3.4 Every write (create, update, delete, status change) writes an audit entry: who, when, what changed (before/after), and the actor type: `human`, `agent` (MCP) or `integration` (REST API key, see 10.4).
 
 3.5 Stock is never edited directly: every change is a stock move (in, out, adjustment) with a reason and a link to its source document.
 
@@ -113,3 +113,23 @@ Rules every change to WooDoo must follow. The `testing` subagent checks Develop'
 9.3 Invoices and delivery notes show company and customer tax data (name, NIF/CIF, address).
 
 9.4 This is demo software: do not claim compliance with Verifactu or any tax regulation anywhere in the UI or docs.
+
+## 10. REST API
+
+10.1 Versioned under `/api/v1/`. JSON in and out. Breaking changes only in a new version.
+
+10.2 Endpoints generated from model definitions (1.6): `GET /api/v1/<model>` (filters, sort, pagination with total count), `GET /api/v1/<model>/<id>`, `POST`, `PATCH`, `DELETE`. Modules add endpoints through the `rest.routes` filter.
+
+10.3 Auth by API key in the `Authorization: Bearer` header. Keys stored hashed, shown once, revocable, with the same permission map as MCP tokens (2.6). Default: nothing.
+
+10.4 Every write is audited with actor type `integration` and the key name (3.4).
+
+10.5 Webhooks: subscriptions per event, payload signed with HMAC-SHA256 in a header, retries with backoff, delivery log visible in Settings.
+
+10.6 OpenAPI 3 spec generated from the models, served at `/api/v1/openapi.json`, human-readable docs at `/api/docs`.
+
+10.7 Rate limiting per key; errors in one consistent JSON format with an error code; never stack traces.
+
+10.8 Every endpoint has tests: auth refused without key, refused without permission, success path, validation error.
+
+10.9 MCP and REST share one foundation, with no duplicated logic: the same model definitions (1.6), one key table with a `type` column (`mcp` / `rest`) and one permission map format (2.6), one audit log (3.4). Validation, permission checks, writes and auditing live in core services that both gateways call.
