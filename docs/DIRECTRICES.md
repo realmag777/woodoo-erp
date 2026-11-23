@@ -28,7 +28,7 @@ Rules every change to WooDoo must follow. The `testing` subagent checks Develop'
 
 ## 2. Security
 
-2.1 No secrets in the repository. Keys only in `.env.local` (git-ignored). `.env.example` lists variable names with empty values. Exception: the credentials of the demo seed users (documented in the README for reviewers) are not secrets; they are allow-listed in the secret scanner by file, not globally.
+2.1 No secrets in the repository. Keys only in `.env.local` (git-ignored). `.env.example` lists variable names with empty values. Exception: the credentials of the demo seed users are not secrets. They live only in the seed files and in `docs/demo-credentials.md` (linked from the README for reviewers); only those files are allow-listed in the secret scanner, by path — never the README or a global pattern.
 
 2.2 The Supabase service-role key is used only in server code, never sent to the browser.
 
@@ -54,7 +54,7 @@ Rules every change to WooDoo must follow. The `testing` subagent checks Develop'
 
 3.5 Stock is never edited directly: every change is a stock move (in, out, adjustment) with a reason and a link to its source document.
 
-3.6 History and undo. Every preview → apply (single change or bulk) creates one `operations` row; its per-record changes are the audit entries carrying its `operation_id`. That is the only store of before-values: undo, the record timeline (12.1) and bulk history all read it, none keeps a copy. Undo restores the before-values of an operation's records, with these rules:
+3.6 History and undo. Every write through the record service (1.9) belongs to exactly one `operations` row — a form save in the UI, a single REST write, an MCP `apply`, or a bulk apply; its per-record changes are the audit entries carrying its `operation_id`. That is the only store of before-values: undo, the record timeline (12.1) and bulk history all read it, none keeps a copy. Undo restores the before-values of an operation's records, with these rules:
 - stock is never restored as a value: undo creates compensating stock moves (3.5) linked to the undone operation;
 - undo of a create cancels the created record (status `cancelled`, or soft delete where the model has no status) and its side effects are reversed through hooks (e.g. released stock reservation);
 - an operation that touched an issued invoice cannot be undone; the only correction is a rectifying invoice (9.2);
