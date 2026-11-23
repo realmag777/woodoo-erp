@@ -1,0 +1,115 @@
+# DIRECTRICES
+
+Rules every change to WooDoo must follow. The `testing` subagent checks Develop's work against this file; every FAIL cites a section number from here.
+
+## 1. Architecture: core and modules
+
+1.1 The code is split into `core/` and `modules/<module-name>/`. The core knows nothing about specific modules.
+
+1.2 Every module has a `manifest.ts` declaring: `id`, `name` (i18n key), `version`, `dependencies` (module ids), `models`, `hooks` it registers, `slots` it fills, `mcpTools`, `permissions`, and its public API (functions other modules may call).
+
+1.3 A module never imports files from another module's internals. Cross-module communication only through: hooks/events, the other module's declared public API, or the model engine.
+
+1.4 Hooks API (in core):
+- `addAction(name, callback, priority = 10)` / `doAction(name, ...args)` — side effects.
+- `addFilter(name, callback, priority = 10)` / `applyFilters(name, value, ...args)` — transform a value.
+- `on(event, handler)` / `emit(event, payload)` — domain events (e.g. `sales.order.confirmed`).
+- Hook names are typed and listed in one registry file, so a typo fails typecheck.
+
+1.5 UI slots (in core): `registerSlot(slotName, component, { priority, permission })`. Core slots at minimum: `app.menu`, `app.topbar`, `dashboard.widgets`, `record.<model>.actions`, `record.<model>.tabs`, `list.<model>.columns`, `form.<model>.fields`, `settings.sections`.
+
+1.6 Declarative models: a model is defined once (fields, types, relations, validation, list columns, form layout, search fields, permissions). The core builds the list view, form view, filters, API and MCP tools from that definition. Hand-written pages are allowed only where the generic views are not enough, and they still use the model's definition for data access.
+
+1.7 The module registry resolves dependencies (missing dependency = clear error), allows enabling and disabling a module at runtime (stored in the database), and a disabled module registers no hooks, slots, menu items or MCP tools.
+
+1.8 Adding a new module must not require editing core files, except adding it to the module list.
+
+## 2. Security
+
+2.1 No secrets in the repository. Keys only in `.env.local` (git-ignored). `.env.example` lists variable names with empty values.
+
+2.2 The Supabase service-role key is used only in server code, never sent to the browser.
+
+2.3 Every table has Row Level Security enabled with explicit policies in the same migration that creates it.
+
+2.4 Every server action and API route checks authentication and the user's permission for that action before doing anything.
+
+2.5 All input is validated with Zod on the server. Errors returned to the client never include stack traces or SQL.
+
+2.6 MCP access uses personal access tokens: stored hashed, shown once at creation, revocable, each with its own permission map (none / read / read+write per model or tool). Default for a new token: nothing.
+
+## 3. Data
+
+3.1 Schema changes only through migrations, one migration set per module, prefixed with the module id.
+
+3.2 Money as integer cents plus currency code. Quantities as numeric with explicit precision. Dates in UTC (`timestamptz`).
+
+3.3 Every business record has `created_at`, `updated_at`, `created_by`, `updated_by`.
+
+3.4 Every write (create, update, delete, status change) writes an audit entry: who, when, what changed (before/after), and the actor type: `human` or `agent` (MCP).
+
+3.5 Stock is never edited directly: every change is a stock move (in, out, adjustment) with a reason and a link to its source document.
+
+## 4. Languages (i18n)
+
+4.1 No hardcoded user-facing text anywhere — UI, emails, PDFs, MCP tool descriptions shown to users, validation messages.
+
+4.2 Each module ships its own translations in `modules/<id>/i18n/es.json` and `en.json`. The core has its own. Missing keys fail a test.
+
+4.3 The system default language is set in Settings (stored in the database) and is used for first visit. A user's own choice is remembered (cookie for guests, profile for signed-in users) and wins over the default.
+
+4.4 Dates, numbers and currency are formatted with the active locale.
+
+## 5. UI and design
+
+5.1 Follow `docs/design.md`. Use the chosen component library; no one-off styles that contradict it.
+
+5.2 Light and dark mode. Desktop and mobile (from 360 px wide). Tested on both in Playwright.
+
+5.3 Keyboard accessible: visible focus, all actions reachable without a mouse, command palette (Ctrl/Cmd+K).
+
+5.4 Every list has search, filters, sorting and pagination. Every destructive action asks for confirmation.
+
+5.5 Loading, empty and error states exist for every screen.
+
+## 6. MCP server
+
+6.1 One endpoint: `/api/mcp` (Streamable HTTP), authenticated by personal access token (2.6).
+
+6.2 Tools are generated from model definitions (list/search, get, create, update) plus tools that modules register through the `mcp.tools` filter. A tool is only exposed if the token's permission map allows it.
+
+6.3 Every write tool works in two steps:
+- `preview`: returns exactly what will change (records, before/after) and a confirmation token bound to that change and its count;
+- `apply`: requires the confirmation token and the exact count; anything else is rejected.
+
+6.4 Bulk writes can be undone from history: the audit stores before-values, and an `undo` tool restores them.
+
+6.5 Tool descriptions say clearly what the tool does, what it changes, and its limits, so any AI client uses it correctly.
+
+## 7. Repository hygiene
+
+7.1 Scripts in `package.json`: `dev`, `build`, `typecheck`, `lint`, `test`, `test:e2e`, `db:reset`, `db:seed`.
+
+7.2 `README.md` explains: what WooDoo is, how to run it locally from zero, the agent setup (Orchestrator, Develop, Testing) and links to these docs.
+
+7.3 Conventional commit messages. One task = one commit (or a small series), never mixed unrelated changes.
+
+7.4 No dead code, no commented-out blocks, no `console.log` left in server code (use the logger).
+
+## 8. Tests
+
+8.1 Every new piece of logic has unit tests: hooks, filters, totals and taxes, numbering, permissions, MCP preview/apply, undo.
+
+8.2 Every user flow has an end-to-end test, including at least one wrong-input case.
+
+8.3 Tests run against local Supabase with seed data; they never depend on a cloud service.
+
+## 9. Business rules (Spain)
+
+9.1 Taxes: IVA rates 21 %, 10 %, 4 %, 0 % configurable in Settings; each line has its own rate; totals per rate on documents.
+
+9.2 Invoice numbers: per series (e.g. `F2026-0001`), strictly consecutive, no gaps, assigned only when the invoice is issued (drafts have no number). An issued invoice cannot be edited — only corrected by a rectifying invoice.
+
+9.3 Invoices and delivery notes show company and customer tax data (name, NIF/CIF, address).
+
+9.4 This is demo software: do not claim compliance with Verifactu or any tax regulation anywhere in the UI or docs.
