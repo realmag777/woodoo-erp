@@ -50,7 +50,7 @@ Rules every change to WooDoo must follow. The `testing` subagent checks Develop'
 
 3.3 Every business record has `created_at`, `updated_at`, `created_by`, `updated_by`.
 
-3.4 Every write (create, update, delete, status change) writes an audit entry: who, when, what changed (before/after), and the actor type: `human`, `agent` (MCP) or `integration` (REST API key, see 10.4), plus the access key name for agents and integrations and the `operation_id` when the write belongs to an operation (3.6). Audit entries are written by database triggers that read the actor context from transaction settings, so no write path can skip them.
+3.4 Every write (create, update, delete, status change) writes an audit entry: who, when, what changed (before/after), and the actor type: `human`, `agent` (MCP) or `integration` (REST API key, see 10.4) — or `system` for seed and sync scripts only (listed in `docs/service-role-usage.md`), plus the access key name for agents and integrations and the `operation_id` when the write belongs to an operation (3.6). Audit entries are written by database triggers that read the actor context from transaction settings, so no write path can skip them.
 
 3.5 Stock is never edited directly: every change is a stock move (in, out, adjustment) with a reason and a link to its source document.
 

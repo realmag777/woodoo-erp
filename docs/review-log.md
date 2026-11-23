@@ -18,3 +18,9 @@ Commit: 2a4b098
 - Round 4: Testing FAIL — `pass` as a name segment (nodemailer `auth.pass`, `SMTP_PASS`) not reported. Orchestrator asked Develop to close the whole class: generated gitleaks config, whole-segment secret names in every file type, credential URLs for any scheme, 77-shape sweep.
 - Round 5: Testing PASS — 29 self-test cases, 173 security tests, all checks green on dev, production build and Linux. Documented limits: low-entropy placeholders, bare `key:` literals, deliberate obfuscation.
 Commit: 6d0710a
+
+## 2026-11-23 — 2.1 Hooks, events, UI slots, module registry
+- Round 1: Testing FAIL — registry build crashed when a dependency was disabled at boot and a module read its API in `register` (serverless cold start would fail); lint allowed value imports of another module's manifest.
+- Round 2: Testing FAIL — boot fixed; manifest value imports still possible through other specifier spellings (`./`, `//`, `.js`) and dynamic `import()`. Orchestrator decided on a local ESLint rule that checks resolved paths.
+- Round 3: Testing PASS — every spelling and import form caught (35 lint tests), all checks green incl. production-build CSP project and Linux.
+Commit: f98d65c

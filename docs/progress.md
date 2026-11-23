@@ -4,7 +4,7 @@ Updated: 2026-11-23
 
 ## Current stage
 
-**Stage 2 — Core**: task 2.1 (hooks, events, slots, module registry) in progress. Stages 0 and 1 done (tags `stage-0`, `stage-1`).
+**Stage 2 — Core**: 2.1 done; task 2.2a (DB access, permissions, access keys, rate limiter) in progress. Stages 0 and 1 done (tags `stage-0`, `stage-1`).
 
 ## Stages
 
@@ -23,6 +23,8 @@ Updated: 2026-11-23
 | 10 | Deployment readiness (prepare only, no cloud) | pending |
 
 ## Done
+
+- 2.1 Hooks, events, slots, module registry, architecture lint — Testing PASS in round 3.
 
 - 0.2 Security baseline: `npm run security` (generated gitleaks config + self-test, audit gate, security tests), CSP with per-request nonces, security headers, redacting server logger, sign-up disabled — Testing PASS in round 5, commit 6d0710a.
 - Stage 1 Design research: `docs/design.md` (shadcn/ui on Base UI, TanStack Table v9 grid, Inter, lucide, OKLCH tokens, layouts, CSP library audit) — Testing PASS in round 2, commit 2a4b098.
@@ -43,11 +45,23 @@ Updated: 2026-11-23
 - Build the whole project to the end, non-stop, then show a full draft: a very short instruction how to log in and what to look at.
 - At the end the Orchestrator connects to WooDoo over MCP from its own Claude session and runs the showcase scenarios.
 - Demo users: one per role, including an admin with full rights; credentials documented in the README (DIRECTRICES 2.1 exception).
+- Ross (later the same day): away for a long time — the Orchestrator takes every decision alone; stubs are allowed where a full implementation is not essential for the localhost demo (each stub is listed below under "Stubs"). Cloud hosting and database are connected the next day together with Ross.
 - No sign-up / registration system: users are created by the seed and by an admin. (Sign in, sign out and password reset stay as in SPEC.)
 
 ## Next
 
 - Stage 2.1 (`docs/briefs/02.1-hooks-slots-registry.md`), then 2.2a / 2.2b (briefs ready; 2.2 split into server foundation and auth + UI foundation).
+
+## Stubs (deliberate simplifications for the localhost demo)
+
+- None yet.
+
+## Carry-overs for later tasks
+
+- Stage 7/8: validate `mcp.tools` / `rest.routes` filter output against the owner module's manifest (declared names only; names without dots, 6.2).
+- Lint: absolute file-system import specifiers into module roots are not resolved by the manifest rule (low risk, machine-specific paths).
+- Later: separate tsconfig for tests so test-only hook augmentations are not visible to app code.
+- Secret scanner: name non-secret constants without secret words; tests take passwords from seed/env (see develop.md conventions).
 
 ## Open questions for Ross (non-blocking, for the final report)
 
