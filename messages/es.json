@@ -4,5 +4,9 @@
   },
   "meta": {
     "description": "ERP para pequeñas empresas, gestionado por personas y por IA."
+  },
+  "notFound": {
+    "title": "Página no encontrada",
+    "text": "La dirección no existe o ya no está disponible."
   }
 }

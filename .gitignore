@@ -34,3 +34,6 @@ supabase/.branches
 .DS_Store
 *.pem
 npm-debug.log*
+
+# security scripts scratch space
+/.tmp/

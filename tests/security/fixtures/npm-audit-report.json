@@ -1,0 +1,94 @@
+{
+  "auditReportVersion": 2,
+  "vulnerabilities": {
+    "fast-parser": {
+      "name": "fast-parser",
+      "severity": "critical",
+      "isDirect": false,
+      "via": [
+        {
+          "source": 1100001,
+          "name": "fast-parser",
+          "dependency": "fast-parser",
+          "title": "Prototype pollution in fast-parser",
+          "url": "https://github.com/advisories/GHSA-2222-3333-4444",
+          "severity": "critical",
+          "cwe": ["CWE-1321"],
+          "cvss": { "score": 9.8, "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" },
+          "range": "<2.1.0"
+        }
+      ],
+      "effects": ["web-kit"],
+      "range": "<2.1.0",
+      "nodes": ["node_modules/fast-parser"],
+      "fixAvailable": true
+    },
+    "web-kit": {
+      "name": "web-kit",
+      "severity": "critical",
+      "isDirect": true,
+      "via": [
+        "fast-parser",
+        {
+          "source": 1100002,
+          "name": "web-kit",
+          "dependency": "web-kit",
+          "title": "Open redirect in web-kit",
+          "url": "https://github.com/advisories/GHSA-5555-6666-7777",
+          "severity": "high",
+          "cwe": ["CWE-601"],
+          "cvss": { "score": 7.4, "vectorString": null },
+          "range": ">=1.0.0 <1.4.2"
+        },
+        {
+          "source": 1100003,
+          "name": "web-kit",
+          "dependency": "web-kit",
+          "title": "Verbose error page in web-kit",
+          "url": "https://github.com/advisories/GHSA-8888-9999-cccc",
+          "severity": "moderate",
+          "cwe": [],
+          "cvss": { "score": 5.3, "vectorString": null },
+          "range": "<1.5.0"
+        }
+      ],
+      "effects": [],
+      "range": "<1.5.0",
+      "nodes": ["node_modules/web-kit"],
+      "fixAvailable": { "name": "web-kit", "version": "1.5.0", "isSemVerMajor": false }
+    },
+    "tiny-glob": {
+      "name": "tiny-glob",
+      "severity": "low",
+      "isDirect": false,
+      "via": [
+        {
+          "source": 1100004,
+          "name": "tiny-glob",
+          "dependency": "tiny-glob",
+          "title": "ReDoS in tiny-glob",
+          "url": "https://github.com/advisories/GHSA-ffff-gggg-hhhh",
+          "severity": "low",
+          "cwe": ["CWE-1333"],
+          "cvss": { "score": 3.1, "vectorString": null },
+          "range": "<0.3.0"
+        }
+      ],
+      "effects": [],
+      "range": "<0.3.0",
+      "nodes": ["node_modules/tiny-glob"],
+      "fixAvailable": true
+    }
+  },
+  "metadata": {
+    "vulnerabilities": { "info": 0, "low": 1, "moderate": 1, "high": 1, "critical": 1, "total": 4 },
+    "dependencies": {
+      "prod": 30,
+      "dev": 400,
+      "optional": 10,
+      "peer": 2,
+      "peerOptional": 0,
+      "total": 440
+    }
+  }
+}

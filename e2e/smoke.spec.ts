@@ -22,5 +22,6 @@ test("an unknown URL returns the not-found page with status 404", async ({ page 
   const response = await page.goto("/this-page-does-not-exist");
 
   expect(response?.status()).toBe(404);
-  await expect(page.getByText("This page could not be found.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(es.notFound.title);
+  await expect(page.getByText(es.notFound.text)).toBeVisible();
 });

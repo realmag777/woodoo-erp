@@ -1,0 +1,116 @@
+import { readFileSync } from "node:fs";
+
+import { describe, expect, it } from "vitest";
+
+import {
+  renderGitleaksConfig,
+  SECRET_NAME,
+  SECRET_NAME_NO_BARE_KEY,
+} from "@/scripts/security/gitleaks-config.mts";
+
+// The secret-name regex is plain RE2 syntax, which JavaScript reads the same way, so the name
+// list is unit-tested here; `npm run security` runs the full rules in gitleaks (self-test).
+
+const isSecretName = (name: string) => new RegExp(`^${SECRET_NAME}$`).test(name);
+
+describe(".gitleaks.toml", () => {
+  it("is up to date with scripts/security/gitleaks-config.mts", () => {
+    const file = readFileSync(new URL("../../.gitleaks.toml", import.meta.url), "utf8");
+
+    expect(file.replace(/\r\n/g, "\n")).toBe(renderGitleaksConfig());
+  });
+});
+
+describe("secret names", () => {
+  it.each([
+    "password",
+    "passwd",
+    "passphrase",
+    "pass",
+    "pwd",
+    "pw",
+    "secret",
+    "secrets",
+    "token",
+    "tokens",
+    "credential",
+    "credentials",
+    "dbPassword",
+    "dbPass",
+    "userPw",
+    "smtpPass",
+    "DB_PASS",
+    "SMTP_PASS",
+    "SMTP_PASSWORD",
+    "db_password",
+    "smtp-pass",
+    "db.password",
+    "config.smtp.pass",
+    "passwordHash",
+    "PASSWORD_FILE",
+    "webhookSecret",
+    "jwt-secret",
+    "accessToken",
+    "API_TOKEN",
+    "refresh_token",
+    "clientCredentials",
+    "apiKey",
+    "api_key",
+    "api-key",
+    "API_KEY",
+    "openAIApiKey",
+    "secretKey",
+    "privateKey",
+    "accessKey",
+    "serviceKey",
+    "serviceRoleKey",
+    "supabaseServiceRoleKey",
+    "SERVICE_ROLE_KEY",
+    "service_role_key",
+    "authKey",
+    "signingKey",
+    "encryptionKey",
+    "masterKey",
+    "clientKey",
+    "webhookKey",
+    "key",
+    "Key",
+    "KEY",
+  ])("%s is a secret name", (name) => {
+    expect(isSecretName(name)).toBe(true);
+  });
+
+  it.each([
+    "passed",
+    "passive",
+    "bypass",
+    "byPassed",
+    "compass",
+    "passenger",
+    "passport",
+    "PASSENGER",
+    "sortKey",
+    "cacheKey",
+    "groupKey",
+    "primaryKey",
+    "publishableKey",
+    "PUBLISHABLE_KEY",
+    "keyboard",
+    "keyboardLayout",
+    "monkey",
+    "keys",
+    "tokenizer",
+    "secretary",
+    "pwa",
+    "PWA_ENABLED",
+    "region",
+    "email",
+  ])("%s is not a secret name", (name) => {
+    expect(isSecretName(name)).toBe(false);
+  });
+
+  it("leaves a bare key out of the quoted-literal rule (React keys, header names)", () => {
+    expect(new RegExp(`^${SECRET_NAME_NO_BARE_KEY}$`).test("key")).toBe(false);
+    expect(new RegExp(`^${SECRET_NAME_NO_BARE_KEY}$`).test("apiKey")).toBe(true);
+  });
+});

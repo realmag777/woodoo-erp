@@ -4,5 +4,9 @@
   },
   "meta": {
     "description": "ERP for small businesses, run by people and by AI."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "text": "The address does not exist or is no longer available."
   }
 }

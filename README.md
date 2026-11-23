@@ -10,7 +10,7 @@ Author: Rostislav Sofronov ([realmag777](https://realmag777.com)).
 
 Prerequisites:
 
-- Node.js 22 (see `.nvmrc`; `engines.node` is `>=20.9`)
+- Node.js 22.18 or newer (see `.nvmrc`; the security scripts are TypeScript run directly by Node)
 - Docker Desktop, running (the local Supabase stack runs in Docker)
 
 Commands, from the repository root:
@@ -37,6 +37,9 @@ The app listens on `127.0.0.1:3300` only. Local Supabase uses the CLI default po
 Studio, Realtime, Edge Functions, Analytics and image transformation are switched off in
 `supabase/config.toml` until a feature needs them.
 
+The Supabase CLI publishes these ports on all network interfaces (a CLI limitation), so the local
+stack is for local development only: never expose this machine's ports or reuse its keys anywhere.
+
 ### Environment variables
 
 `npm run env:local` writes `.env.local` (git-ignored). `.env.example` lists the same names with
@@ -54,20 +57,20 @@ No variable has the `NEXT_PUBLIC_` prefix: Supabase is used only from server cod
 
 ## Development
 
-| Script                                       | What it does                                             |
-| -------------------------------------------- | -------------------------------------------------------- |
-| `npm run dev`                                | Next.js dev server on `127.0.0.1:3300`                   |
-| `npm run build` / `npm start`                | Production build / serve it on `127.0.0.1:3300`          |
-| `npm run typecheck`                          | Route types + `tsc --noEmit` (strict)                    |
-| `npm run lint`                               | ESLint (Next.js + TypeScript rules, Prettier-compatible) |
-| `npm run format` / `npm run format:check`    | Prettier write / check                                   |
-| `npm test`                                   | Vitest unit and integration tests (needs local Supabase) |
-| `npm run test:e2e`                           | Playwright, headless Chromium, desktop and mobile        |
-| `npm run db:start` / `db:stop` / `db:status` | Local Supabase stack                                     |
-| `npm run db:reset`                           | Recreate the local database: migrations, then seed       |
-| `npm run db:seed`                            | Run `supabase/seed.sql` against the local database       |
-| `npm run env:local`                          | Write `.env.local` from `supabase status`                |
-| `npm run security`                           | `npm audit --audit-level=high`                           |
+| Script                                       | What it does                                                                           |
+| -------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `npm run dev`                                | Next.js dev server on `127.0.0.1:3300`                                                 |
+| `npm run build` / `npm start`                | Production build / serve it on `127.0.0.1:3300`                                        |
+| `npm run typecheck`                          | Route types + `tsc --noEmit` (strict)                                                  |
+| `npm run lint`                               | ESLint (Next.js + TypeScript rules, Prettier-compatible)                               |
+| `npm run format` / `npm run format:check`    | Prettier write / check                                                                 |
+| `npm test`                                   | Vitest unit and integration tests (needs local Supabase)                               |
+| `npm run test:e2e`                           | Playwright, headless Chromium, desktop and mobile, 2 workers (`E2E_WORKERS` overrides) |
+| `npm run db:start` / `db:stop` / `db:status` | Local Supabase stack                                                                   |
+| `npm run db:reset`                           | Recreate the local database: migrations, then seed                                     |
+| `npm run db:seed`                            | Run `supabase/seed.sql` against the local database                                     |
+| `npm run env:local`                          | Write `.env.local` from `supabase status`                                              |
+| `npm run security`                           | Secret scan + dependency audit + security unit tests                                   |
 
 Layout:
 
@@ -77,7 +80,37 @@ Layout:
 - `messages/` — core translations (`es.json`, `en.json`)
 - `supabase/` — local stack config, migrations, seed
 - `e2e/` — Playwright tests; unit tests sit next to the code (`*.test.ts`) or in `tests/`
-- `scripts/` — helper scripts
+- `scripts/` — helper scripts; `scripts/security/` holds the security checks
+
+### Security checks
+
+`npm run security` runs three steps and fails on the first one that fails (DIRECTRICES 14.8, 14.10):
+
+| Step                       | What it does                                                                                                                                                                                                                                                                                                                               |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run security:secrets` | gitleaks (Docker image `zricethezav/gitleaks:v8.30.1`, nothing installed on the host) over the whole git history and over the files git would commit (git-ignored files such as `.env.local` are skipped). A self-test first commits a fake key to a throwaway clone in `.tmp/` and checks that the scan catches it. Needs Docker running. |
+| `npm run security:audit`   | `npm audit` over production and dev dependencies. Fails on any high or critical advisory that is not accepted in [docs/security-exceptions.md](docs/security-exceptions.md) with a reason and a review date that has not passed.                                                                                                           |
+| `npm run security:tests`   | Vitest suite in `tests/security/` (headers, logger redaction, the checks' own logic). The header checks against a running app are in `e2e/security-headers.spec.ts`.                                                                                                                                                                       |
+
+Secrets live only in `.env.local`. `.gitleaks.toml` is generated by
+`scripts/security/gitleaks-config.mts` (`npm run security:gitleaks-config`; a unit test fails when
+it is out of date). Besides the default gitleaks rules it reports Supabase secret keys
+(`sb_secret_…`; publishable keys are public), URLs of any scheme with a password, and values given
+to secret-named variables, properties or keys (password, pass, pwd, pw, passphrase, secret, token,
+credential, secret "key" compounds such as apiKey or serviceRoleKey) as a quoted literal, as an
+unquoted value in env/YAML/shell/config files, or as a `??`/`||` fallback. Narrow, rule-scoped
+exceptions: the local default `postgres` password on 127.0.0.1/localhost, `${…}` placeholders,
+references such as `${VAR}` or `env(VAR)`, plain URLs and file paths, translation files, and
+literals with entropy below 3.0 (so a weak direct value such as "changeme" is not reported; a
+fallback always is). The only file allow-list is by path, for the demo seed credentials
+(`supabase/seed*.sql` and [docs/demo-credentials.md](docs/demo-credentials.md)); gitleaks skips
+those files entirely, so put nothing else in them. Service-role uses are listed in
+[docs/service-role-usage.md](docs/service-role-usage.md).
+
+Security headers (CSP with a per-request nonce, nosniff, Referrer-Policy, X-Frame-Options,
+Permissions-Policy, HSTS in production) come from `core/security/headers.ts`, applied by `proxy.ts`
+and `next.config.ts`. Because of the nonce, every page renders per request. Server code logs
+through `core/logger.ts` (JSON lines, sensitive values redacted), never `console`.
 
 ### Unit tests on Linux
 
@@ -107,6 +140,7 @@ WooDoo is built by three Claude Code agents:
 
 ## Documentation
 
+- [Demo credentials](docs/demo-credentials.md) — sign-in data of the demo users, one per role
 - [Scope](docs/SPEC.md)
 - [Rules for every change](docs/DIRECTRICES.md)
 - [Progress](docs/progress.md)

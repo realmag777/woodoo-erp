@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { describe, expect, it } from "vitest";
 
 // Talks to the LOCAL Supabase stack (DIRECTRICES 8.3). Values come from .env.local,
@@ -26,5 +28,20 @@ describe.skipIf(skip)("local Supabase", () => {
     });
 
     expect(response.status).toBe(403);
+  });
+
+  it("refuses public sign-up: users come from the seed and from an admin", async () => {
+    const response = await fetch(`${env("SUPABASE_URL")}/auth/v1/signup`, {
+      method: "POST",
+      headers: { apikey: env("SUPABASE_PUBLISHABLE_KEY"), "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: `signup-${Date.now()}@example.com`,
+        password: randomUUID(),
+      }),
+    });
+    const body = (await response.json()) as { error_code?: string };
+
+    expect(response.status).toBe(422);
+    expect(body.error_code).toBe("signup_disabled");
   });
 });

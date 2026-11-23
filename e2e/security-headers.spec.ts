@@ -1,0 +1,105 @@
+import { expect, test, type APIResponse, type Page } from "@playwright/test";
+
+import es from "../messages/es.json";
+
+// DIRECTRICES 14.7: security headers on every response, CSP with a per-request nonce.
+// HSTS is production-only and covered by tests/security/headers.test.ts.
+
+const pages = [
+  { path: "/", status: 200, heading: es.home.title },
+  { path: "/this-page-does-not-exist", status: 404, heading: es.notFound.title },
+];
+
+function nonceOf(csp: string): string {
+  const nonce = /'nonce-([^']+)'/.exec(csp)?.[1];
+  expect(nonce, `no nonce in CSP: ${csp}`).toBeTruthy();
+  return nonce as string;
+}
+
+function cspOf(response: APIResponse): string {
+  const csp = response.headers()["content-security-policy"];
+  expect(csp, "Content-Security-Policy header").toBeTruthy();
+  return csp as string;
+}
+
+// Collects CSP violations and console errors from the moment the page starts loading.
+async function watchViolations(page: Page): Promise<string[]> {
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(message.text());
+  });
+  page.on("pageerror", (error) => problems.push(error.message));
+  await page.exposeFunction("__reportCspViolation", (text: string) => problems.push(text));
+  await page.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", (event) => {
+      const report = (window as unknown as { __reportCspViolation: (text: string) => void })
+        .__reportCspViolation;
+      report(`CSP violation: ${event.violatedDirective} ${event.blockedURI}`);
+    });
+  });
+  return problems;
+}
+
+for (const { path, status, heading } of pages) {
+  test(`${path} carries the security headers`, async ({ request }) => {
+    const response = await request.get(path);
+    expect(response.status()).toBe(status);
+
+    const headers = response.headers();
+    expect(headers["x-content-type-options"]).toBe("nosniff");
+    expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+    expect(headers["x-frame-options"]).toBe("DENY");
+    expect(headers["permissions-policy"]).toBe("camera=(), microphone=(), geolocation=()");
+    expect(headers["x-powered-by"]).toBeUndefined();
+
+    const csp = cspOf(response);
+    const nonce = nonceOf(csp);
+    expect(csp).toContain(`script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`);
+    for (const directive of [
+      "object-src 'none'",
+      "base-uri 'self'",
+      "frame-ancestors 'none'",
+      "form-action 'self'",
+    ]) {
+      expect(csp).toContain(directive);
+    }
+  });
+
+  test(`${path} puts the request's nonce on every script`, async ({ request }) => {
+    const response = await request.get(path);
+    const nonce = nonceOf(cspOf(response));
+    const scripts = (await response.text()).match(/<script\b[^>]*>/g) ?? [];
+
+    expect(scripts.length).toBeGreaterThan(0);
+    for (const tag of scripts) expect(tag).toContain(`nonce="${nonce}"`);
+  });
+
+  test(`${path} renders with no CSP violations`, async ({ page }) => {
+    const problems = await watchViolations(page);
+
+    const response = await page.goto(path);
+
+    expect(response?.status()).toBe(status);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
+    // window.next appears once the framework's scripts have run, i.e. they were not blocked.
+    await page.waitForFunction(() => "next" in window);
+    await page.waitForLoadState("load");
+    // The browser logs the 404 status of the document itself; that is expected, not a problem.
+    const expected = "the server responded with a status of 404";
+    expect(problems.filter((text) => status !== 404 || !text.includes(expected))).toEqual([]);
+  });
+}
+
+test("the CSP nonce differs between two requests", async ({ request }) => {
+  const first = nonceOf(cspOf(await request.get("/")));
+  const second = nonceOf(cspOf(await request.get("/")));
+
+  expect(first).not.toBe(second);
+});
+
+test("build assets carry nosniff", async ({ request }) => {
+  const response = await request.get("/favicon.ico");
+
+  expect(response.status()).toBe(200);
+  expect(response.headers()["x-content-type-options"]).toBe("nosniff");
+});

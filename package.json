@@ -5,7 +5,7 @@
   "description": "AI-driven ERP for small businesses: web UI for people, MCP server for AI.",
   "author": "Rostislav Sofronov (realmag777) <https://realmag777.com>",
   "engines": {
-    "node": ">=20.9"
+    "node": ">=22.18"
   },
   "scripts": {
     "dev": "next dev -H 127.0.0.1 -p 3300",
@@ -20,15 +20,20 @@
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:status": "supabase status",
-    "db:reset": "supabase db reset --local",
+    "db:reset": "supabase db reset",
     "db:seed": "supabase db query --file supabase/seed.sql",
     "env:local": "node scripts/env-local.mjs",
-    "security": "npm audit --audit-level=high"
+    "security": "npm run security:secrets && npm run security:audit && npm run security:tests",
+    "security:secrets": "node scripts/security/secrets.mts",
+    "security:audit": "node scripts/security/audit.mts",
+    "security:tests": "vitest run tests/security",
+    "security:gitleaks-config": "node scripts/security/gitleaks-config.mts"
   },
   "dependencies": {
     "next": "16.4.6",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "server-only": "0.0.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
