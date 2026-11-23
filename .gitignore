@@ -1,2 +1,36 @@
 # Personal, machine-specific instructions for Claude (never committed)
 CLAUDE.local.md
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# next.js
+/.next/
+/out/
+/build
+next-env.d.ts
+*.tsbuildinfo
+.vercel
+
+# env files: only .env.example is committed
+.env*
+.env*.local
+!.env.example
+
+# testing
+/coverage
+/playwright-report/
+/test-results/
+/blob-report/
+/playwright/.cache/
+
+# supabase CLI local state
+supabase/.temp
+supabase/.branches
+
+# misc
+.DS_Store
+*.pem
+npm-debug.log*

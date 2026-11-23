@@ -1,0 +1,18 @@
+# Generated / local state
+.next
+out
+build
+coverage
+playwright-report
+test-results
+supabase/.temp
+supabase/.branches
+next-env.d.ts
+package-lock.json
+
+# Owned by the Orchestrator and Next.js, not formatted by the app tooling
+docs
+.claude
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
