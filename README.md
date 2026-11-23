@@ -57,30 +57,57 @@ No variable has the `NEXT_PUBLIC_` prefix: Supabase is used only from server cod
 
 ## Development
 
-| Script                                       | What it does                                                                           |
-| -------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `npm run dev`                                | Next.js dev server on `127.0.0.1:3300`                                                 |
-| `npm run build` / `npm start`                | Production build / serve it on `127.0.0.1:3300`                                        |
-| `npm run typecheck`                          | Route types + `tsc --noEmit` (strict)                                                  |
-| `npm run lint`                               | ESLint (Next.js + TypeScript rules, Prettier-compatible)                               |
-| `npm run format` / `npm run format:check`    | Prettier write / check                                                                 |
-| `npm test`                                   | Vitest unit and integration tests (needs local Supabase)                               |
-| `npm run test:e2e`                           | Playwright, headless Chromium, desktop and mobile, 2 workers (`E2E_WORKERS` overrides) |
-| `npm run db:start` / `db:stop` / `db:status` | Local Supabase stack                                                                   |
-| `npm run db:reset`                           | Recreate the local database: migrations, then seed                                     |
-| `npm run db:seed`                            | Run `supabase/seed.sql` against the local database                                     |
-| `npm run env:local`                          | Write `.env.local` from `supabase status`                                              |
-| `npm run security`                           | Secret scan + dependency audit + security unit tests                                   |
+| Script                                       | What it does                                                                                                  |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`                                | Next.js dev server on `127.0.0.1:3300`                                                                        |
+| `npm run build` / `npm start`                | Production build / serve it on `127.0.0.1:3300`                                                               |
+| `npm run typecheck`                          | Route types + `tsc --noEmit` (strict)                                                                         |
+| `npm run lint`                               | ESLint (Next.js + TypeScript rules, Prettier-compatible)                                                      |
+| `npm run format` / `npm run format:check`    | Prettier write / check                                                                                        |
+| `npm test`                                   | Vitest unit and integration tests (needs local Supabase)                                                      |
+| `npm run test:e2e`                           | Playwright, headless Chromium, 2 workers (`E2E_WORKERS` overrides); see [End-to-end tests](#end-to-end-tests) |
+| `npm run db:start` / `db:stop` / `db:status` | Local Supabase stack                                                                                          |
+| `npm run db:reset`                           | Recreate the local database: migrations, then seed                                                            |
+| `npm run db:seed`                            | Run `supabase/seed.sql` against the local database                                                            |
+| `npm run env:local`                          | Write `.env.local` from `supabase status`                                                                     |
+| `npm run security`                           | Secret scan + dependency audit + security unit tests                                                          |
 
 Layout:
 
 - `app/` — Next.js App Router
 - `core/` — shared foundation (hooks, slots, model engine, record service)
-- `modules/` — business modules, one folder each
+- `modules/` — business modules, one folder each; `modules/index.ts` is the module list
 - `messages/` — core translations (`es.json`, `en.json`)
 - `supabase/` — local stack config, migrations, seed
 - `e2e/` — Playwright tests; unit tests sit next to the code (`*.test.ts`) or in `tests/`
+- `tests/fixtures/modules/` — fixture modules used only by the module-system tests
 - `scripts/` — helper scripts; `scripts/security/` holds the security checks
+
+### End-to-end tests
+
+`npm run test:e2e` runs three Playwright projects in one go:
+
+| Project   | Server                                                        | Specs                          |
+| --------- | ------------------------------------------------------------- | ------------------------------ |
+| `desktop` | `npm run dev` on `127.0.0.1:3300` (reused if already running) | all of `e2e/`                  |
+| `mobile`  | same dev server, 360 px wide                                  | all of `e2e/`                  |
+| `prod`    | fresh `npm run build`, then `next start` on `127.0.0.1:3301`  | `e2e/security-headers.spec.ts` |
+
+The `prod` project exists because `next dev` allows inline styles in the CSP and a production
+build does not, so only a build catches a library that injects `<style>` or inline scripts
+(`docs/design.md` section 4). Playwright starts both servers on every run, even with
+`--project`, and stops them at the end; port 3301 must be free.
+
+### Architecture boundaries
+
+ESLint enforces the core/module boundaries (DIRECTRICES 1.1, 1.3), with rules generated from the
+module folders (`scripts/eslint/module-boundaries.mjs`): `core/` imports no module and nothing from
+`app/`; `app/` imports from `modules/` only `modules/index.ts`; a module imports another module
+only through its `api.ts`, or its `manifest.ts` with `import type`
+(`import/no-restricted-paths` zones for paths; the local rule
+`woodoo/no-foreign-manifest-value-import` in `scripts/eslint/rules/` for the type-only rule, which
+resolves every specifier spelling, dynamic `import()` and `require()`). A new module folder is covered automatically.
+`tests/lint/module-boundaries.test.ts` proves each forbidden import fails.
 
 ### Security checks
 

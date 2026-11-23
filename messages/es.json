@@ -8,5 +8,30 @@
   "notFound": {
     "title": "Página no encontrada",
     "text": "La dirección no existe o ya no está disponible."
+  },
+  "errors": {
+    "hooks": {
+      "invalidPriority": "Prioridad de hook no válida \"{priority}\": debe ser un número finito."
+    },
+    "slots": {
+      "invalidName": "Hueco de interfaz desconocido \"{slot}\"."
+    },
+    "modules": {
+      "manifestInvalid": "El manifiesto del módulo \"{module}\" no es válido: {issues}.",
+      "duplicateId": "Dos módulos usan el identificador \"{module}\".",
+      "conflict": "Los módulos {modules} declaran {kind, select, model {el mismo modelo} mcpTool {la misma herramienta MCP} restRoute {la misma ruta REST} other {el mismo elemento}} \"{name}\".",
+      "dependencyMissing": "El módulo \"{module}\" necesita el módulo \"{dependency}\", que no está instalado.",
+      "dependencyCycle": "Hay módulos que dependen unos de otros en ciclo: {cycle}.",
+      "dependencyDisabled": "No se puede activar el módulo \"{module}\" mientras estén desactivados estos módulos que necesita: {dependencies}.",
+      "hasEnabledDependents": "No se puede desactivar el módulo \"{module}\" mientras lo necesiten estos módulos activos: {dependents}. Desactívelos primero.",
+      "notFound": "El módulo \"{module}\" no está instalado.",
+      "disabled": "El módulo \"{module}\" está desactivado.",
+      "apiMissing": "El módulo \"{module}\" no tiene API pública.",
+      "notADependency": "El módulo \"{module}\" solo puede usar la API de sus dependencias, y \"{dependency}\" no lo es.",
+      "undeclaredHook": "El módulo \"{module}\" registra \"{hook}\", que su manifiesto no declara.",
+      "undeclaredSlot": "El módulo \"{module}\" ocupa el hueco \"{slot}\", que su manifiesto no declara.",
+      "contextClosed": "El módulo \"{module}\" llamó a {call} después de terminar su registro; registre todo dentro de register().",
+      "registerFailed": "El módulo \"{module}\" no se pudo registrar."
+    }
   }
 }

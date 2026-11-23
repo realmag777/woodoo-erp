@@ -3,7 +3,9 @@ import { expect, test, type APIResponse, type Page } from "@playwright/test";
 import es from "../messages/es.json";
 
 // DIRECTRICES 14.7: security headers on every response, CSP with a per-request nonce.
-// HSTS is production-only and covered by tests/security/headers.test.ts.
+// The `prod` Playwright project runs this file against a production build as well, where the
+// CSP has no inline-style allowance and HSTS is sent (also unit-tested in
+// tests/security/headers.test.ts).
 
 const pages = [
   { path: "/", status: 200, heading: es.home.title },
@@ -89,6 +91,21 @@ for (const { path, status, heading } of pages) {
     expect(problems.filter((text) => status !== 404 || !text.includes(expected))).toEqual([]);
   });
 }
+
+test("a production build allows only nonce'd styles and sends HSTS", async ({ request }) => {
+  test.skip(test.info().project.name !== "prod", "production build only (prod project)");
+
+  const response = await request.get("/");
+  const csp = cspOf(response);
+  const nonce = nonceOf(csp);
+
+  expect(csp).toContain(`style-src 'self' 'nonce-${nonce}'`);
+  expect(csp).not.toContain("'unsafe-eval'");
+  expect(csp).not.toMatch(/style-src [^;]*'unsafe-inline'/);
+  expect(response.headers()["strict-transport-security"]).toBe(
+    "max-age=63072000; includeSubDomains",
+  );
+});
 
 test("the CSP nonce differs between two requests", async ({ request }) => {
   const first = nonceOf(cspOf(await request.get("/")));

@@ -1,0 +1,137 @@
+import { describe, expect, it } from "vitest";
+
+import { ModuleError } from "./errors";
+import { checkUniqueness, validateManifest } from "./validate";
+
+const base = { id: "contacts", name: "contacts.module.name", version: "1.0.0" };
+
+function issuesOf(manifest: unknown): readonly string[] {
+  try {
+    validateManifest(manifest, 0);
+  } catch (error) {
+    expect(error).toBeInstanceOf(ModuleError);
+    const moduleError = error as ModuleError;
+    expect(moduleError.code).toBe("module_manifest_invalid");
+    expect(moduleError.messageKey).toBe("errors.modules.manifestInvalid");
+    return moduleError.params.issues as readonly string[];
+  }
+  throw new Error("expected the manifest to be rejected");
+}
+
+describe("manifest validation", () => {
+  it("accepts a minimal and a full manifest", () => {
+    // Untyped on purpose: validation is the runtime check of values TypeScript never saw.
+    const full = {
+      ...base,
+      version: "2.10.3-rc.1+build.5",
+      dependencies: ["core_extras"],
+      models: ["contact", "contact_tag"],
+      hooks: ["mcp.tools", "sales.order.confirmed"],
+      slots: ["app.menu", "record.contact.tabs"],
+      mcpTools: ["contacts_merge", "contacts-export"],
+      restRoutes: [{ method: "POST", path: "/contacts/merge" }],
+      webhookEvents: ["contacts.contact.merged"],
+      permissions: {
+        capabilities: ["contacts_merge"],
+        defaults: { sales: { contact: "write", contacts_merge: "read" } },
+      },
+      api: { find: () => null },
+      register: () => {},
+    };
+
+    expect(validateManifest(base, 0)).toBe(base);
+    expect(validateManifest(full, 0)).toBe(full);
+  });
+
+  it.each([
+    ["Contacts", "id: invalid_format"],
+    ["1contacts", "id: invalid_format"],
+    ["con-tacts", "id: invalid_format"],
+    ["core", "id: reserved"],
+  ])("rejects the id %j", (id, issue) => {
+    expect(issuesOf({ ...base, id })).toEqual([issue]);
+  });
+
+  it("rejects a version that is not semver and a name that is not an i18n key", () => {
+    expect(issuesOf({ ...base, version: "1.0", name: "Contacts" })).toEqual([
+      "name: invalid_format",
+      "version: invalid_format",
+    ]);
+  });
+
+  it("rejects wrong list items, duplicates, unknown slots and MCP tool names with dots", () => {
+    expect(
+      issuesOf({
+        ...base,
+        dependencies: ["sales", "sales"],
+        hooks: ["NoDots"],
+        slots: ["app.sidebar"],
+        mcpTools: ["contacts.merge"],
+        restRoutes: [{ method: "TRACE", path: "contacts" }],
+        webhookEvents: [42],
+      }),
+    ).toEqual([
+      "dependencies: duplicate",
+      "hooks.0: invalid_format",
+      "slots.0: unknown_slot",
+      "mcpTools.0: invalid_format",
+      "restRoutes.0.method: invalid_value",
+      "restRoutes.0.path: invalid_format",
+      "webhookEvents.0: invalid_type",
+    ]);
+  });
+
+  it("rejects unknown keys, so a typo in a field name is not silently ignored", () => {
+    expect(issuesOf({ ...base, dependancies: ["sales"] })).toEqual([
+      "(manifest): unrecognized_keys",
+    ]);
+  });
+
+  it("rejects a permission level that does not exist", () => {
+    expect(issuesOf({ ...base, permissions: { defaults: { sales: { contact: "all" } } } })).toEqual(
+      ["permissions.defaults.sales.contact: invalid_value"],
+    );
+  });
+
+  it("requires the public API to be an object of functions and register to be a function", () => {
+    expect(issuesOf({ ...base, api: { version: 1 }, register: "yes" })).toEqual([
+      "api: not_functions",
+      "register: not_function",
+    ]);
+  });
+
+  it("names the module, or its position when it has no usable id", () => {
+    try {
+      validateManifest({ name: "x.y" }, 3);
+    } catch (error) {
+      expect((error as ModuleError).params.module).toBe("#3");
+      expect((error as ModuleError).message).toContain("#3");
+      return;
+    }
+    throw new Error("expected the manifest to be rejected");
+  });
+});
+
+describe("uniqueness across modules", () => {
+  it("rejects two modules with the same id", () => {
+    expect(() => checkUniqueness([base, { ...base, version: "2.0.0" }])).toThrow(
+      expect.objectContaining({ code: "module_duplicate_id", params: { module: "contacts" } }),
+    );
+  });
+
+  it.each([
+    ["model", { models: ["contact"] }],
+    ["mcpTool", { mcpTools: ["contacts_merge"] }],
+    ["restRoute", { restRoutes: [{ method: "GET", path: "/x" }] }],
+  ] as const)("rejects two modules declaring the same %s", (kind, declaration) => {
+    const first = { ...base, ...declaration };
+    const second = { ...base, id: "crm", ...declaration };
+
+    expect(() => checkUniqueness([first, second])).toThrow(
+      expect.objectContaining({
+        code: "module_conflict",
+        params: expect.objectContaining({ kind, modules: ["contacts", "crm"] }),
+      }),
+    );
+  });
+});

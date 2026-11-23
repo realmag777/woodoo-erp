@@ -1,0 +1,18 @@
+// Module system (DIRECTRICES 1.2, 1.3, 1.7, 1.8).
+export { defineModule } from "./define";
+export { ModuleError, moduleErrorMessageKeys, type ModuleErrorCode } from "./errors";
+export {
+  createModuleRegistry,
+  type ModuleInfo,
+  type ModuleRegistry,
+  type ModuleRegistryOptions,
+} from "./registry";
+export { createMemoryModuleStateStore, type ModuleStateStore } from "./state";
+export type {
+  ModuleApiMap,
+  ModuleContext,
+  ModuleDefinition,
+  ModuleManifest,
+  ModulePermissions,
+  ModuleWithApi,
+} from "./types";

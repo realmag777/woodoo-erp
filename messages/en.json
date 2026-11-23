@@ -8,5 +8,30 @@
   "notFound": {
     "title": "Page not found",
     "text": "The address does not exist or is no longer available."
+  },
+  "errors": {
+    "hooks": {
+      "invalidPriority": "Invalid hook priority \"{priority}\": it must be a finite number."
+    },
+    "slots": {
+      "invalidName": "Unknown UI slot \"{slot}\"."
+    },
+    "modules": {
+      "manifestInvalid": "The manifest of module \"{module}\" is invalid: {issues}.",
+      "duplicateId": "Two modules use the id \"{module}\".",
+      "conflict": "Modules {modules} both declare the same {kind, select, model {model} mcpTool {MCP tool} restRoute {REST route} other {item}} \"{name}\".",
+      "dependencyMissing": "Module \"{module}\" needs module \"{dependency}\", which is not installed.",
+      "dependencyCycle": "Modules depend on each other in a cycle: {cycle}.",
+      "dependencyDisabled": "Module \"{module}\" cannot be enabled while these modules it needs are disabled: {dependencies}.",
+      "hasEnabledDependents": "Module \"{module}\" cannot be disabled while these enabled modules need it: {dependents}. Disable them first.",
+      "notFound": "Module \"{module}\" is not installed.",
+      "disabled": "Module \"{module}\" is disabled.",
+      "apiMissing": "Module \"{module}\" has no public API.",
+      "notADependency": "Module \"{module}\" may only use the API of its dependencies, and \"{dependency}\" is not one.",
+      "undeclaredHook": "Module \"{module}\" registers \"{hook}\", which its manifest does not declare.",
+      "undeclaredSlot": "Module \"{module}\" fills the slot \"{slot}\", which its manifest does not declare.",
+      "contextClosed": "Module \"{module}\" called {call} after its registration ended; register everything inside register().",
+      "registerFailed": "Module \"{module}\" failed to register."
+    }
   }
 }
