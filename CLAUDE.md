@@ -11,7 +11,7 @@ An AI-driven ERP for small businesses, inspired by the feature set of Odoo (func
 
 The architecture is a small **core** with hook points and **modules** (extensions) that plug into those hooks, in the spirit of WordPress actions/filters. Adding a module folder and rebuilding is enough for its pages, menu items, fields and MCP tools to appear.
 
-Full scope: `docs/SPEC.md`. Rules every piece of code must follow: `docs/DIRECTRICES.md`.
+Full scope: `docs/SPEC.md`. After the first release: `docs/ROADMAP.md` (not in the current stages). Rules every piece of code must follow: `docs/DIRECTRICES.md`.
 
 ## Stack (fixed, do not change without asking Ross)
 
@@ -55,9 +55,9 @@ Run them in order, non-stop. Do not ask Ross for confirmation between stages.
 
 0. **Setup** — Next.js project, TypeScript strict, ESLint, Prettier, Vitest, Playwright, local Supabase (check that Docker is available; if not, stop and tell Ross), `.env.example`, README skeleton.
 1. **Design research** — Develop researches current best practices for modern SaaS / business app UIs (web search allowed), picks a component library and visual direction, writes `docs/design.md` (palette, typography, spacing, components, light/dark mode, desktop + mobile layouts). Testing checks the doc is concrete and consistent with DIRECTRICES.
-2. **Core** — module registry, hooks (actions, filters, events), UI slots, declarative model engine (list/form/filters from a model definition), auth, roles and permissions, audit log, i18n with language settings, app shell (sidebar, top bar, command palette, language switch, light/dark). Design the core so MCP and REST later reuse it without duplication (DIRECTRICES 10.9): one record service (validate → check permission → write → audit) that the web UI, MCP and REST all call; one access-key table with `type` (`mcp` / `rest`) and a shared permission map; audit actor types `human` / `agent` / `integration`.
+2. **Core** — module registry, hooks (actions, filters, events), UI slots, declarative model engine (list/form/filters from a model definition), auth, roles and permissions, audit log, i18n with language settings, app shell (sidebar, top bar, command palette, language switch, light/dark). Design the core so MCP and REST later reuse it without duplication (DIRECTRICES 10.9): one record service (validate → check permission → write → audit) that the web UI, MCP and REST all call; one access-key table with `type` (`mcp` / `rest`) and a shared permission map; audit actor types `human` / `agent` / `integration`. Also in Core: **custom fields without code** (metadata table, `custom` JSONB column, Settings page, read by every view/export/API — DIRECTRICES 11) and the **record timeline** with notes, @mentions and the notifications bell (built from the audit log, `timeline.entries` filter — DIRECTRICES 12). MCP tools for custom fields come with stage 7.
 3. **Module: Contactos / CRM**
-4. **Module: Productos e Inventario**
+4. **Module: Productos e Inventario** — including the **bulk editor** with preview, exact-count confirm, history and undo, built as a reusable core component (DIRECTRICES 13). Its MCP and REST access come with stages 7 and 8.
 5. **Module: Ventas** (quotes, orders, delivery notes / albaranes)
 6. **Module: Facturación** (invoices, series numbering, PDF)
 7. **MCP gateway** — `/api/mcp`, personal access tokens, auto-generated tools per model, module tools via hook, preview → confirm → apply, audit actor = agent, undo.

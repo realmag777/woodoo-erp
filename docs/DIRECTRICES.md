@@ -133,3 +133,31 @@ Rules every change to WooDoo must follow. The `testing` subagent checks Develop'
 10.8 Every endpoint has tests: auth refused without key, refused without permission, success path, validation error.
 
 10.9 MCP and REST share one foundation, with no duplicated logic: the same model definitions (1.6), one key table with a `type` column (`mcp` / `rest`) and one permission map format (2.6), one audit log (3.4). Validation, permission checks, writes and auditing live in core services that both gateways call.
+
+## 11. Custom fields
+
+11.1 Field definitions live in metadata, not in migrations. Adding a field never requires a deploy or a schema change.
+
+11.2 Every place that renders or exposes a model (forms, lists, filters, export, REST, MCP, OpenAPI) reads custom field definitions — no place may ignore them. Testing checks this with a test that adds a field and verifies it in each place.
+
+11.3 Values are validated on the server by type and required flag, same as built-in fields.
+
+11.4 Labels exist in every enabled language; a missing translation falls back to the default language and shows a warning in Settings.
+
+## 12. Timeline and notifications
+
+12.1 Timeline entries are built from the audit log; no second copy of change data.
+
+12.2 Notes support @mentions; mentions are resolved to users on save and create one notification per mentioned user.
+
+12.3 Users see timeline entries only for records they are allowed to read (RLS applies).
+
+## 13. Bulk operations
+
+13.1 Every bulk write goes through preview → confirm with exact count → apply, in UI, MCP and REST alike. No bulk write path without preview.
+
+13.2 Each operation stores before-values for every affected record and field; undo restores exactly those values.
+
+13.3 Bulk operations run in batches inside transactions; a failure in one batch leaves a clear partial result report and can be undone.
+
+13.4 Tests: preview count equals applied count; undo restores all values; operation refused with a wrong count.

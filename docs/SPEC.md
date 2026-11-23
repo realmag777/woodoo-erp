@@ -16,6 +16,28 @@ AI-driven ERP for small businesses. Feature set inspired by Odoo (functional ref
 - **REST API** for integrations (like the WooCommerce and Shopify REST APIs): versioned `/api/v1/...`, endpoints generated from model definitions (list with filters, sorting and pagination; get; create; update; delete) plus module endpoints. API keys page (create, permissions, revoke). Outgoing webhooks: subscribe a URL to events (e.g. `sales.order.confirmed`, `invoicing.invoice.paid`), signed with HMAC. Auto-generated OpenAPI spec and a docs page at `/api/docs`.
 - **One foundation for MCP and REST**: both are generated from the same model definitions, share one permission system (one key table with type `mcp` / `rest`, same permission map) and write to the same audit log.
 
+### Custom fields without code
+
+The business owner, or their AI through MCP, can add fields to any model at runtime, without code and without a deploy.
+
+- Field types: text, long text, number, money, date, yes/no, single choice, multiple choice, link to another record.
+- Per field: label (in every enabled language), required yes/no, default value, help text, visible in list yes/no, searchable yes/no, position in the form.
+- A new field appears automatically everywhere the model appears: form, list (if enabled), filters, CSV export, REST API, MCP tools, OpenAPI spec.
+- Settings page "Custom fields": per model, add / edit / reorder / archive fields. Archiving hides a field but keeps its data; hard delete only by Admin, with a confirmation that shows how many records hold a value.
+- MCP tools: `custom_fields.list`, `custom_fields.create`, `custom_fields.update`, `custom_fields.archive` — with the same preview → confirm flow as other writes.
+- Storage: field definitions in a metadata table; values in a `custom` JSONB column on each model table, indexed for searchable fields.
+- Showcase: in an MCP client, "Add a field 'Talla' (S, M, L, XL) to products and set it to M for all T-shirts" — preview, confirm, field appears in the UI immediately.
+
+### Record timeline
+
+Every record page (contact, deal, product, order, delivery note, invoice) has a timeline panel:
+
+- Automatic entries from the audit log: created, field changed (old → new), status changed, document created from it (e.g. "Invoice F2026-0012 created"), with actor (person, agent or integration) and time.
+- Notes written by users, with @mentions of other users; a mention creates a notification for that user.
+- Filter the timeline: all / notes only / changes only.
+- Modules add their own entries through the `timeline.entries` filter (e.g. Sales adds "Quotation sent").
+- Notifications bell in the top bar: mentions and activities assigned to me.
+
 ## Module: Contactos / CRM (`crm`)
 
 - Companies and people (a person can belong to a company). Tax ID, emails, phones, addresses, tags, notes.
@@ -29,6 +51,17 @@ AI-driven ERP for small businesses. Feature set inspired by Odoo (functional ref
 - Stock per product (one warehouse at launch; data model ready for more).
 - Stock moves: in, out, adjustment, each with reason and source document; full history per product.
 - Minimum stock per product; low-stock list and dashboard widget.
+
+### Bulk editor with preview and rollback
+
+A spreadsheet-style editor for products, built as a reusable core component so it can serve any model later.
+
+- Grid with inline editing: price, cost, tax rate, category, minimum stock, active flag, custom fields.
+- Select rows by filter or by hand; bulk operations: set value, increase/decrease by amount or percent, round prices (e.g. to .99), copy one field to another, find and replace in text.
+- Before applying: preview with before → after for every affected record and the exact count; apply requires confirmation of that count.
+- History: every bulk operation saved with all before-values; "Undo" restores them for all its records at any time later (overwrites later changes — show this warning).
+- Same engine available through MCP (`bulk.preview`, `bulk.apply`, `bulk.undo`) and REST.
+- Audit: one entry per operation plus per-record changes, actor human / agent / integration.
 
 Depends on: — (none)
 
