@@ -32,6 +32,11 @@
       "undeclaredSlot": "El módulo \"{module}\" ocupa el hueco \"{slot}\", que su manifiesto no declara.",
       "contextClosed": "El módulo \"{module}\" llamó a {call} después de terminar su registro; registre todo dentro de register().",
       "registerFailed": "El módulo \"{module}\" no se pudo registrar."
+    },
+    "permissions": {
+      "forbidden": "No tienes permiso para esta acción.",
+      "invalidInput": "Los datos no son válidos: {issues}.",
+      "defaultsInvalid": "Los permisos por defecto del módulo \"{module}\" no son válidos: {problem}."
     }
   }
 }

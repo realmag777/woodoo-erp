@@ -46,6 +46,7 @@ const manifestSchema = z.strictObject({
   permissions: z
     .strictObject({
       capabilities: uniqueList(id).optional(),
+      keyAllowed: uniqueList(id).optional(),
       defaults: z.record(id, z.record(id, z.enum(permissionLevels))).optional(),
     })
     .optional(),

@@ -41,9 +41,10 @@ export interface ModuleRegistry<Ctx> {
   /**
    * Enables or disables a module and stores the state. Rejected with a ModuleError when an
    * enabled module depends on it (disable those first) or when one of its dependencies is
-   * disabled (enable those first).
+   * disabled (enable those first). `ctx` is who makes the change; the store checks it (the
+   * Postgres store writes as that actor, so RLS refuses it without the `modules` capability).
    */
-  setEnabled(id: string, enabled: boolean): Promise<void>;
+  setEnabled(id: string, enabled: boolean, ctx: Ctx): Promise<void>;
   /** Reloads the enabled state from the store (another process may have changed it). */
   refresh(): Promise<void>;
   /** Events that enabled modules declare deliverable to webhooks. */
@@ -54,7 +55,7 @@ export interface ModuleRegistry<Ctx> {
 
 export async function createModuleRegistry<Ctx>(
   modules: readonly ModuleManifest[],
-  stateStore: ModuleStateStore,
+  stateStore: ModuleStateStore<Ctx>,
   options: ModuleRegistryOptions<Ctx>,
 ): Promise<ModuleRegistry<Ctx>> {
   modules.forEach((manifest, index) => validateManifest(manifest, index));
@@ -104,7 +105,7 @@ export async function createModuleRegistry<Ctx>(
   // dependency API is handed out without the enabled check.
   const dependencyApi = <Id extends ModuleWithApi>(id: Id) => apiOf(id, false);
 
-  const setEnabled = async (id: string, wanted: boolean) => {
+  const setEnabled = async (id: string, wanted: boolean, ctx: Ctx) => {
     const manifest = byId.get(id);
     if (!manifest) throw new ModuleError("module_not_found", { module: id });
     await refresh();
@@ -121,7 +122,7 @@ export async function createModuleRegistry<Ctx>(
         throw new ModuleError("module_has_enabled_dependents", { module: id, dependents });
       }
     }
-    await stateStore.setEnabled(id, wanted);
+    await stateStore.setEnabled(id, wanted, ctx);
     await refresh();
   };
 

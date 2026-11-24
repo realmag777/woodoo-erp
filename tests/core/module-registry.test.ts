@@ -157,7 +157,7 @@ describe("module registry", () => {
   it("rejects disabling a module that an enabled module depends on", async () => {
     const { registry, store } = await build([fixtureAlpha, fixtureBeta, fixtureGamma]);
 
-    const error = await rejection(registry.setEnabled("fixture_alpha", false));
+    const error = await rejection(registry.setEnabled("fixture_alpha", false, allGrants));
 
     expect(error.code).toBe("module_has_enabled_dependents");
     expect(error.params).toEqual({ module: "fixture_alpha", dependents: ["fixture_beta"] });
@@ -165,9 +165,9 @@ describe("module registry", () => {
     expect(registry.isEnabled("fixture_alpha")).toBe(true);
 
     // Dependents first, then the dependency.
-    await registry.setEnabled("fixture_gamma", false);
-    await registry.setEnabled("fixture_beta", false);
-    await registry.setEnabled("fixture_alpha", false);
+    await registry.setEnabled("fixture_gamma", false, allGrants);
+    await registry.setEnabled("fixture_beta", false, allGrants);
+    await registry.setEnabled("fixture_alpha", false, allGrants);
     expect(registry.list().map((info) => info.enabled)).toEqual([false, false, false]);
   });
 
@@ -177,19 +177,21 @@ describe("module registry", () => {
 
     // Stored as enabled (no state), but its dependency is off, so it is effectively off.
     expect(registry.isEnabled("fixture_beta")).toBe(false);
-    const error = await rejection(registry.setEnabled("fixture_beta", true));
+    const error = await rejection(registry.setEnabled("fixture_beta", true, allGrants));
 
     expect(error.code).toBe("module_dependency_disabled");
     expect(error.params).toEqual({ module: "fixture_beta", dependencies: ["fixture_alpha"] });
 
-    await registry.setEnabled("fixture_alpha", true);
+    await registry.setEnabled("fixture_alpha", true, allGrants);
     expect(registry.isEnabled("fixture_beta")).toBe(true);
   });
 
   it("rejects state changes of an unknown module", async () => {
     const { registry } = await build([fixtureAlpha]);
 
-    expect((await rejection(registry.setEnabled("nope", false))).code).toBe("module_not_found");
+    expect((await rejection(registry.setEnabled("nope", false, allGrants))).code).toBe(
+      "module_not_found",
+    );
     expect(registry.isEnabled("nope")).toBe(false);
   });
 
@@ -235,9 +237,9 @@ describe("module registry", () => {
       (await registry.hooks.applyFilters("mcp.tools", [])).map((t) => t.name);
 
     expect(await tools()).toEqual(["fixture_beta_list"]);
-    await registry.setEnabled("fixture_beta", false);
+    await registry.setEnabled("fixture_beta", false, allGrants);
     expect(await tools()).toEqual([]);
-    await registry.setEnabled("fixture_beta", true);
+    await registry.setEnabled("fixture_beta", true, allGrants);
     expect(await tools()).toEqual(["fixture_beta_list"]);
   });
 
@@ -245,7 +247,7 @@ describe("module registry", () => {
     const store = createMemoryModuleStateStore();
     const { registry } = await build([fixtureAlpha, fixtureBeta], store);
 
-    await store.setEnabled("fixture_beta", false);
+    await store.setEnabled("fixture_beta", false, allGrants);
     expect(registry.isEnabled("fixture_beta")).toBe(true);
     await registry.refresh();
     expect(registry.isEnabled("fixture_beta")).toBe(false);
@@ -309,8 +311,8 @@ describe("public module API", () => {
         expect.objectContaining({ code: "module_disabled" }),
       );
 
-      await registry.setEnabled("fixture_alpha", true);
-      await registry.setEnabled("eager", true);
+      await registry.setEnabled("fixture_alpha", true, allGrants);
+      await registry.setEnabled("eager", true, allGrants);
       expect(await greeting(registry)).toBe("hi +alpha +eager(hello x)");
     }
   });

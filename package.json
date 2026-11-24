@@ -20,8 +20,9 @@
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:status": "supabase status",
-    "db:reset": "supabase db reset",
-    "db:seed": "supabase db query --file supabase/seed.sql",
+    "db:reset": "supabase db reset --no-seed && npm run db:seed",
+    "db:seed": "npm run db:sync-permissions && supabase db query --file supabase/seed.sql",
+    "db:sync-permissions": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx scripts/db/sync-permissions.mts",
     "env:local": "node scripts/env-local.mjs",
     "security": "npm run security:secrets && npm run security:audit && npm run security:tests",
     "security:secrets": "node scripts/security/secrets.mts",
@@ -31,6 +32,7 @@
   },
   "dependencies": {
     "next": "16.4.6",
+    "postgres": "3.4.9",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "server-only": "0.0.1",
@@ -49,6 +51,7 @@
     "prettier": "^3.10.1",
     "supabase": "^3.3.0",
     "tailwindcss": "4.3.3",
+    "tsx": "4.23.15",
     "typescript": "^5",
     "vitest": "^5.1.1"
   }

@@ -33,6 +33,7 @@ describe("manifest validation", () => {
       webhookEvents: ["contacts.contact.merged"],
       permissions: {
         capabilities: ["contacts_merge"],
+        keyAllowed: ["contacts_merge"],
         defaults: { sales: { contact: "write", contacts_merge: "read" } },
       },
       api: { find: () => null },

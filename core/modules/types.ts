@@ -20,6 +20,11 @@ export type ModuleWithApi = keyof ModuleApiMap & string;
 export interface ModulePermissions {
   /** Capability names this module adds, besides its models. */
   readonly capabilities?: readonly string[];
+  /**
+   * Capabilities of this module that access keys (MCP, REST) may carry. Others stay with
+   * people; keep admin-like capabilities out of this list (DIRECTRICES 2.6).
+   */
+  readonly keyAllowed?: readonly string[];
   /** Default level per role, per model or capability: `{ sales: { contacts: "write" } }`. */
   readonly defaults?: Readonly<Record<string, Readonly<Record<string, PermissionLevel>>>>;
 }

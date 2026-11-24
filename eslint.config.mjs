@@ -27,6 +27,26 @@ const eslintConfig = defineConfig([
   // Another module's manifest.ts only with `import type` (DIRECTRICES 1.3).
   manifestTypeOnlyConfig(import.meta.dirname),
   {
+    // The database only through the transactions of core/db (as an actor or anonymous): the raw
+    // client and the driver would bypass the actor context and RLS (DIRECTRICES 2.7).
+    files: ["**/*.{ts,tsx,mts,cts,js,mjs,cjs,jsx}"],
+    ignores: ["core/db/**", "tests/**", "e2e/**", "**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [{ name: "postgres", message: "Use withActor / withAnonymous from core/db." }],
+          patterns: [
+            {
+              group: ["**/db/client", "**/db/client.*", "postgres/*"],
+              message: "Use withActor / withAnonymous from core/db.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Tests and CLI helper scripts may print to the console.
     files: ["**/*.test.ts", "**/*.test.tsx", "tests/**", "e2e/**", "scripts/**"],
     rules: { "no-console": "off" },

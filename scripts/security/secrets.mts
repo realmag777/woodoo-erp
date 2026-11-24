@@ -31,6 +31,9 @@ function randomText(length: number): string {
 const fakeGithubToken = () => `ghp_${randomText(36)}`;
 // Split so that no literal key prefix sits next to key-like text in this file.
 const fakeSupabaseKey = (kind: "secret" | "publishable") => `sb_${kind}_${randomText(31)}`;
+// A WooDoo access key (core/keys/format.ts), joined so no key-shaped literal sits in this file.
+const fakeAccessKey = (type: "mcp" | "rest") =>
+  ["wd", type, randomText(8), randomText(43)].join("_");
 const postgresUrl = (user: string, password: string, host: string) =>
   ["postgresql:", "", `${user}:${password}@${host}`, "postgres"].join("/");
 // `<target> process.env.X ?? "<value>"`; the operator is joined in so no fallback sits in this file.
@@ -105,6 +108,24 @@ function selfTest(scratch: string): void {
       "app/db.ts",
       `createClient(url, "${fakeSupabaseKey("publishable")}");`,
       false,
+    ],
+    [
+      "WooDoo MCP access key in code",
+      "app/mcp.ts",
+      `await verifyKey("${fakeAccessKey("mcp")}", "mcp");`,
+      true,
+    ],
+    [
+      "WooDoo REST access key in a test file",
+      "tests/keys.test.ts",
+      `const presented = ["${fakeAccessKey("rest")}"];`,
+      true,
+    ],
+    [
+      "WooDoo access key glued to other text on both sides",
+      "app/backup.ts",
+      `const id = "x_${fakeAccessKey("mcp")}_backup2";`,
+      true,
     ],
     [
       "Postgres URL with a password in code",

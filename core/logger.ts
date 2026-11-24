@@ -10,9 +10,9 @@
 //   at any depth, including Maps, Headers and Error causes;
 // - strings that hold JSON (objects, arrays, or JSON-encoded strings, up to 3 nested encodings
 //   and MAX_JSON_LENGTH characters): parsed, redacted by key the same way, re-serialized;
-// - in other text: user:password@ in URLs, Bearer/Basic values, JWTs, Supabase secret keys, and
-//   the whole value after a sensitive name — to the end of the line for "name: value" and
-//   headers, to the next & ; or newline for "name=value".
+// - in other text: user:password@ in URLs, Bearer/Basic values, JWTs, Supabase secret keys,
+//   WooDoo access keys, and the whole value after a sensitive name — to the end of the line
+//   for "name: value" and headers, to the next & ; or newline for "name=value".
 // Limits: deliberate obfuscation (string concatenation, base64, custom encodings) and secrets
 // without a telling name or known format are not detected.
 import "server-only";
@@ -59,6 +59,7 @@ const TEXT_RULES: Array<[RegExp, string]> = [
   [/\b(bearer|basic)\s+[\w~+/.=-]+/gi, `$1 ${REDACTED}`], // Authorization header values
   [/\beyJ[\w-]*\.[\w-]+\.[\w-]*/g, REDACTED], // JWTs
   [/\bsb_secret_[\w-]+/g, REDACTED], // Supabase secret keys
+  [/wd_(?:mcp|rest)_[0-9A-Za-z_]{8,}/g, REDACTED], // WooDoo access keys (core/keys)
   // Headers and "name: value": everything to the end of the line.
   [new RegExp(String.raw`(${NAME}[ \t]*:[ \t]*)[^\r\n]+`, "gi"), `$1${REDACTED}`],
   // Query and form style "name=value": everything to the next & ; or line break.

@@ -41,6 +41,13 @@ description = "Supabase secret API key (sb_secret_…)"
 regex = '''\bsb_secret_[A-Za-z0-9_-]{16,}'''
 keywords = ["sb_secret_"]
 
+# WooDoo access keys for MCP and REST (core/keys/format.ts); only their hash is stored.
+[[rules]]
+id = "woodoo-access-key"
+description = "WooDoo access key (wd_mcp_… / wd_rest_…)"
+regex = '''wd_(?:mcp|rest)_[0-9A-Za-z]{8}_[0-9A-Za-z]{43}'''
+keywords = ["wd_mcp_", "wd_rest_"]
+
 # Any URL with a non-empty password in its user-info part, any scheme: postgres, mysql, mariadb,
 # redis (also with an empty user name), mongodb(+srv), amqp(s), smtp(s), ftp, http(s) basic auth.
 [[rules]]

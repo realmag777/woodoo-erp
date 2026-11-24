@@ -347,6 +347,18 @@ describe("redaction", () => {
     expect(JSON.parse(lines[0]?.line ?? "{}").msg).toBe(`createClient failed for ${REDACTED}`);
   });
 
+  it("redacts WooDoo access keys anywhere in text", async () => {
+    const { generateKey } = await import("@/core/keys/format");
+    const { plaintext } = generateKey("rest");
+    const secret = plaintext.split("_")[3] ?? "";
+    const { logger, lines } = capture();
+
+    logger.warn(`rejected ${plaintext} from 10.0.0.1`, { presented: `x_${plaintext}_old` });
+
+    expect(lines[0]?.line).not.toContain(secret);
+    expect(JSON.parse(lines[0]?.line ?? "{}").msg).toBe(`rejected ${REDACTED} from 10.0.0.1`);
+  });
+
   it("leaves ordinary text alone", () => {
     const text = 'Pedido 42 enviado a ana@example.es; total 120,50 EUR {"status":"ok"}';
 

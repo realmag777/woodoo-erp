@@ -32,6 +32,11 @@
       "undeclaredSlot": "Module \"{module}\" fills the slot \"{slot}\", which its manifest does not declare.",
       "contextClosed": "Module \"{module}\" called {call} after its registration ended; register everything inside register().",
       "registerFailed": "Module \"{module}\" failed to register."
+    },
+    "permissions": {
+      "forbidden": "You do not have permission for this action.",
+      "invalidInput": "The data is not valid: {issues}.",
+      "defaultsInvalid": "The default permissions of module \"{module}\" are invalid: {problem}."
     }
   }
 }

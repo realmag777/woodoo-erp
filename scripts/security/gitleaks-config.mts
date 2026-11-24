@@ -92,6 +92,13 @@ const NOT_A_SECRET_VALUE = [
   String.raw`^\.{0,2}/`,
 ];
 
+/**
+ * WooDoo access keys for MCP and REST: wd_<mcp|rest>_<8 base62>_<43 base62> (core/keys/format.ts).
+ * Exported for the unit test that checks it against generated keys. No word boundaries: a key
+ * glued to other text (`x_wd_mcp_…`, `…_backup`) is still a key.
+ */
+export const ACCESS_KEY_REGEX = String.raw`wd_(?:mcp|rest)_[0-9A-Za-z]{8}_[0-9A-Za-z]{43}`;
+
 const tomlList = (items: string[]) => `[\n${items.map((i) => `    '''${i}''',`).join("\n")}\n  ]`;
 
 export function renderGitleaksConfig(): string {
@@ -137,6 +144,13 @@ id = "supabase-secret-key"
 description = "Supabase secret API key (sb_secret_…)"
 regex = '''\\bsb_secret_[A-Za-z0-9_-]{16,}'''
 keywords = ["sb_secret_"]
+
+# WooDoo access keys for MCP and REST (core/keys/format.ts); only their hash is stored.
+[[rules]]
+id = "woodoo-access-key"
+description = "WooDoo access key (wd_mcp_… / wd_rest_…)"
+regex = '''${ACCESS_KEY_REGEX}'''
+keywords = ["wd_mcp_", "wd_rest_"]
 
 # Any URL with a non-empty password in its user-info part, any scheme: postgres, mysql, mariadb,
 # redis (also with an empty user name), mongodb(+srv), amqp(s), smtp(s), ftp, http(s) basic auth.

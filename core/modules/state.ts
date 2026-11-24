@@ -1,9 +1,10 @@
-// Port for the enabled state of modules (DIRECTRICES 1.7). Stage 2.2 adds the Postgres store.
+// Port for the enabled state of modules (DIRECTRICES 1.7). The Postgres store is in
+// postgres-state.ts; `Ctx` says who changes the state (the Postgres store needs an actor).
 
-export interface ModuleStateStore {
+export interface ModuleStateStore<Ctx = unknown> {
   /** Stored states by module id. A module without a stored state is enabled. */
   getEnabled(): Promise<Readonly<Record<string, boolean>>>;
-  setEnabled(id: string, enabled: boolean): Promise<void>;
+  setEnabled(id: string, enabled: boolean, ctx: Ctx): Promise<void>;
 }
 
 /** In-memory store for tests. */

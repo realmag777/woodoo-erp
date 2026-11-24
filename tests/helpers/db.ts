@@ -1,0 +1,137 @@
+// Fixtures for tests against the LOCAL Supabase database (DIRECTRICES 8.3), through the pooler
+// in transaction mode (DATABASE_URL), like the app. The fixture connection runs as the
+// connection's own role to create and remove test users; it is test code only and never
+// shipped (the app's privileged path is withSystem, see docs/service-role-usage.md).
+import { randomUUID } from "node:crypto";
+
+import postgres, { type Sql } from "postgres";
+
+import type { Actor } from "@/core/db";
+import { computePermissionDefaults, type Role } from "@/core/permissions";
+import { modules } from "@/modules";
+
+/** Set SKIP_SUPABASE_TESTS=1 only where the local stack cannot be reached at all. */
+export const skipDb = process.env.SKIP_SUPABASE_TESTS === "1";
+
+let fixtureSql: Sql | undefined;
+
+export function fixtureDb(): Sql {
+  if (!fixtureSql) {
+    const url = process.env.DATABASE_URL;
+    if (!url) throw new Error("DATABASE_URL is not set: run `npm run env:local`");
+    fixtureSql = postgres(url, { prepare: false, max: 4, onnotice: () => {} });
+  }
+  return fixtureSql;
+}
+
+export async function closeFixtureDb(): Promise<void> {
+  const sql = fixtureSql;
+  fixtureSql = undefined;
+  await sql?.end({ timeout: 5 });
+}
+
+/** The permission defaults of the real module list, as `npm run db:sync-permissions` writes them. */
+export const moduleDefaults = () => computePermissionDefaults(modules);
+
+export interface TestUser {
+  readonly userId: string;
+  readonly actor: Actor & { kind: "human" };
+}
+
+/** Creates an auth user with a profile. Remove it with deleteTestUsers (cascades keys too). */
+export async function createTestUser(role: Role, options: { active?: boolean } = {}) {
+  const userId = randomUUID();
+  const sql = fixtureDb();
+  await sql`
+    insert into auth.users (id, instance_id, aud, role, email, created_at, updated_at)
+    values (${userId}, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+      ${`test-${userId}@woodoo.test`}, now(), now())
+  `;
+  await sql`
+    insert into app.core_profiles (user_id, display_name, role, is_active)
+    values (${userId}, ${`Prueba ${role}`}, ${role}, ${options.active ?? true})
+  `;
+  const user: TestUser = { userId, actor: { kind: "human", userId } };
+  return user;
+}
+
+export async function deleteTestUsers(users: readonly TestUser[]): Promise<void> {
+  const ids = users.map((user) => user.userId);
+  if (ids.length === 0) return;
+  await fixtureDb()`delete from auth.users where id in ${fixtureDb()(ids)}`;
+}
+
+export async function setProfile(
+  user: TestUser,
+  changes: { role?: Role; active?: boolean },
+): Promise<void> {
+  const sql = fixtureDb();
+  if (changes.role) {
+    await sql`update app.core_profiles set role = ${changes.role} where user_id = ${user.userId}`;
+  }
+  if (changes.active !== undefined) {
+    await sql`
+      update app.core_profiles set is_active = ${changes.active} where user_id = ${user.userId}
+    `;
+  }
+}
+
+/**
+ * Writes a key row directly (any map, even one createKey would refuse) and returns its id. The
+ * secret is not usable: these keys are for app.can and RLS tests through a forged actor.
+ */
+export async function insertKey(
+  owner: TestUser,
+  type: "mcp" | "rest",
+  permissions: object,
+  extra: { revoked?: boolean; expired?: boolean } = {},
+): Promise<string> {
+  const sql = fixtureDb();
+  const prefix = Math.random().toString(36).slice(2, 10).padEnd(8, "x");
+  const [row] = await sql<{ id: string }[]>`
+    insert into app.core_access_keys
+      (user_id, type, name, prefix, secret_hash, permissions, revoked_at, expires_at)
+    values (${owner.userId}, ${type}, 'prueba', ${prefix}, ${Buffer.alloc(32, 1)},
+      ${sql.json(permissions as Record<string, never>)},
+      ${extra.revoked ? new Date() : null},
+      ${extra.expired ? new Date(Date.now() - 60_000) : null})
+    returning id
+  `;
+  return row?.id ?? "";
+}
+
+/** A subject name no other test uses, e.g. for fixture model permissions. */
+export function uniqueSubject(prefix = "t"): string {
+  return `${prefix}_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
+}
+
+/** Declares a fixture subject and writes role levels for it; remove it with deleteSubjects. */
+export async function grantSubject(
+  subject: string,
+  kind: "model" | "capability",
+  levels: Partial<Record<Role, string>>,
+  options: { keyAllowed?: boolean } = {},
+): Promise<void> {
+  const rows = Object.entries(levels).map(([role, level]) => ({ role, subject, kind, level }));
+  const sql = fixtureDb();
+  await sql`
+    insert into app.core_permission_subjects (subject, kind, key_allowed)
+    values (${subject}, ${kind}, ${options.keyAllowed ?? false})
+    on conflict (subject) do nothing
+  `;
+  if (rows.length === 0) return;
+  await sql`
+    insert into app.core_role_permissions (role, subject, kind, level, source)
+    select r.role, r.subject, r.kind, r.level, 'override'
+    from jsonb_to_recordset(${sql.json(rows)}) as r(role text, subject text, kind text, level text)
+    on conflict (role, subject) do update set level = excluded.level
+  `;
+}
+
+export async function deleteSubjects(subjects: readonly string[]): Promise<void> {
+  if (subjects.length === 0) return;
+  // Role rows go with their subject (foreign key, on delete cascade).
+  await fixtureDb()`
+    delete from app.core_permission_subjects where subject in ${fixtureDb()(subjects)}
+  `;
+}
