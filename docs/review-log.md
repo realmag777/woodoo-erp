@@ -47,3 +47,9 @@ Commit: c7b1abd
 - Round 2: Testing FAIL — an undo whose restores all became no-ops between preview and apply crashed with the wrong error and left its operation stuck in `applying`.
 - Round 3: Testing PASS — operations always closed with a DB-computed status, typed `stale` refusal; undo may touch only the target's records plus declared compensation inserts; heartbeat-based cleanup; all attacks refused; all checks green (931 tests, coverage L 98.2 %).
 Commit: 6608c02
+
+## 2026-11-24 — 2.4 Model engine, field types, generic list and form, generated access suite
+- Round 1: Testing FAIL — write on `core.user` is admin-equivalent but keys were kept off it only by a row flag, not by name; the new audit exception for Auth admin user deletion had no test; a page past the end of a list showed the empty state and a wrong range ("24951–5 de 5").
+- Round 2: Testing FAIL — the 2.2b sign-in rate-limit e2e test raced the busy submit button under the full suite; in URL (lenient) mode one invalid query part (e.g. `page=0`) discarded the search and filters too.
+- Round 3: Testing PASS — fixes probed (key maps with `core.user` refused in DB and TS, per-part query repair, full e2e twice in a row 148/148); `Error: aborted` in the dev log reproduced as Next.js client-disconnect noise; access suite proven non-vacuous by weakening a real RLS policy; all checks green (1087 tests, coverage L 97.6 %, Linux).
+Commit: 5b0279b

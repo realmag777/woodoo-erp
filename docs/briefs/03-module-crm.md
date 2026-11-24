@@ -25,6 +25,12 @@ First real module. Proves that adding a module folder + one line in `modules/ind
 5. Module can be disabled in Settings → Modules: menu, pages (404/disabled state), widgets, palette results and tabs disappear; re-enable restores them (1.7) — e2e.
 6. All checks green: typecheck, lint, format:check, test, test:e2e (dev + prod), security, build, Linux unit-test run.
 
+## Carried over from 2.4 (do in this task)
+
+- Soft delete must respect the delete level in the DB: a trigger on every module table refuses a change of `deleted_at` unless `app.can(subject, 'delete')` (today a role with write can set it under RLS). Add it to the module table recipe in `modules/README.md` and to the generated access suite.
+- The `core.user` e-mail search calls `app.user_email` per row: do not copy this per-row function pattern to large module tables.
+
+
 ## DIRECTRICES sections
 
 1.1–1.9, 2.3–2.5, 3.1–3.4, 3.6, 4.1–4.4, 5.1–5.5, 8.1, 8.2, 11, 12, 14.1, 14.2.

@@ -25,6 +25,11 @@ Acceptance 4a: generated access suite green for all models; DB tests: moves appe
 
 Acceptance 4b: unit tests for each bulk operation (rounding, %, copy, find/replace, type compatibility), change-set generation; DB tests (13.4): preview count = applied count, wrong count refused, undo restores all values, partial batch report; e2e desktop (grid) + mobile (grid falls back to a list with the toolbar, per design.md): select by filter "category = Camisetas", increase price 10 %, round .99, preview shows N records with before → after, type count (> 50 in a seeded scenario) → apply → history → undo → values restored; keyboard-only edit of 3 cells → review → apply; a user without `bulk` gets the refused state; `prod` project: no CSP violations on the grid; measured gzip size of the grid bundle recorded in design.md; all checks green.
 
+## Carried over from 2.4
+
+- 4b: "select all matching the filter" in the generic list (2.4 has page selection only) feeds the bulk editor and bulk operations.
+- 4b: 2.4 lists are a server-rendered table without TanStack Table; the bulk grid adds TanStack Table + Virtual and records the measured bundle size in design.md.
+
 ## DIRECTRICES sections
 
 1.1–1.9, 2.3–2.5, 3.1–3.6, 4.1–4.4, 5.1–5.5, 11, 13.1–13.4, 14.1, 14.2, 14.5.

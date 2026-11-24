@@ -18,6 +18,11 @@ DIRECTRICES 6 (MCP), 2.6 (keys), 3.4/3.6 (audit, operations, undo), 14.6 (prompt
 
 - **Audit `core_access_keys`** with `excluded_columns = {secret_hash, last_used_at}` (subject `core.access_key`): create and revoke through the record service (one operation each). `access_key_touch` (last_used_at) must not require an operation — adjust the audit trigger so a write that changes only excluded columns is skipped before the operation check, with a test.
 
+## Carried over from 2.4 (do in this task)
+
+- Fields hidden from an actor by the resolver (`visibleTo`) must not be writable either: enforce it in the generated adapter / record service (`core/models/adapter.ts` builds writable fields without `visibleTo` today), with tests through MCP and the record service. Same rule applies to REST (stage 8).
+
+
 ## Acceptance criteria
 
 1. Unit/integration: tool generation per model and permissions (a key with read-only on contacts sees only list/get; nothing for a model with none), custom field appears as a tool input field, module tool validation against manifest, apply/undo token rules, rate limits, auth failures (no key, wrong type `wd_rest_`, revoked, expired), data-as-data wrapping, error format.

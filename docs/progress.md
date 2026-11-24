@@ -4,7 +4,7 @@ Updated: 2026-11-24
 
 ## Current stage
 
-**Stage 2 — Core**: 2.1–2.3 done; task 2.4 (model engine, generic list/form, generated access tests) in progress. Stages 0 and 1 done (tags `stage-0`, `stage-1`).
+**Stage 2 — Core**: 2.1–2.4 done; task 2.5 (custom fields without code) in progress. Stages 0 and 1 done (tags `stage-0`, `stage-1`).
 
 ## Stages
 
@@ -23,6 +23,8 @@ Updated: 2026-11-24
 | 10 | Deployment readiness (prepare only, no cloud) | pending |
 
 ## Done
+
+- 2.4 Model engine: defineModel, 14 field types, schema resolver, generic data service with CSV export, generic list/record/form with undo preview, `core.user` at /settings/users (admin only), generated access-control suite (every model × role × action, services + DB + HTTP) — Testing PASS in round 3.
 
 - 2.3 Audit by triggers, operations, record service, change-set engine (preview → token + count → apply → undo) — Testing PASS in round 3.
 
@@ -59,13 +61,16 @@ Updated: 2026-11-24
 
 ## Next
 
-- Stage 2.1 (`docs/briefs/02.1-hooks-slots-registry.md`), then 2.2a / 2.2b (briefs ready; 2.2 split into server foundation and auth + UI foundation).
+- 2.5 custom fields (`docs/briefs/02.5-custom-fields.md`), then 2.6, 2.7, 2.8 and stage 3. Carry-overs from 2.4 are written into the briefs of 2.5, 2.6, 2.7, 3, 4 and 7.
 
 ## Stubs (deliberate simplifications for the localhost demo)
 
 - None yet.
 
 ## Carry-overs for later tasks
+
+- From 2.4 (in the briefs): self-edit of own profile/locale (2.6/2.7), last-admin guard and admin-equivalence note for `core.user` write (2.6), refuse forged `system` actor from user sessions (2.6), real 404/redirect status codes (2.6), date picker / density / form error summary (2.7), soft-delete guarded by the delete level in the DB (3), select-all-matching and TanStack grid (4b), `visibleTo` fields not writable via MCP/REST (7/8).
+- Note: an empty stray file `D:projects_claudescr.mjs` was created outside the project by Develop in 2.4; outside-project deletes are Ross's call.
 
 - Hardening idea (non-blocking): `operation_mark_undone` could also compare restored values with the target's before-values.
 
