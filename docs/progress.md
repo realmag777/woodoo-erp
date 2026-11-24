@@ -4,7 +4,7 @@ Updated: 2026-11-24
 
 ## Current stage
 
-**Stage 2 — Core**: 2.1 and 2.2a done; task 2.2b (auth, UI foundation, demo users) in progress. Stages 0 and 1 done (tags `stage-0`, `stage-1`).
+**Stage 2 — Core**: 2.1, 2.2a, 2.2b done; task 2.2c (coverage gate) in progress. Stages 0 and 1 done (tags `stage-0`, `stage-1`).
 
 ## Stages
 
@@ -23,6 +23,8 @@ Updated: 2026-11-24
 | 10 | Deployment readiness (prepare only, no cloud) | pending |
 
 ## Done
+
+- 2.2b Auth (server-only httpOnly sessions, sign-in/out, password reset via Mailpit), UI foundation (shadcn/Base UI, tokens, Inter, light/dark), next-intl, demo users per role — Testing PASS in round 2. Login: http://127.0.0.1:3300/login, users and password in `docs/demo-credentials.md`.
 
 - 2.2a DB access as acting user, roles/permissions, access keys, rate limiter — Testing PASS in round 5 (rounds 3–4 red from host load / network suspension, not code).
 
@@ -60,6 +62,10 @@ Updated: 2026-11-24
 - None yet.
 
 ## Carry-overs for later tasks
+
+- Stage 10: measure reset-request timing with real SMTP; if existing accounts answer slower, add the same response-time floor to `forgotPasswordFlow`. Document the per-account sign-in cap (10 / 15 min) and its lockout trade-off.
+
+- Stage 10 (cloud): client IP comes from `X-Forwarded-For` — trustworthy only behind a proxy that overwrites it (Vercel does); a bare `next start` exposed directly would let clients spoof it (per-account sign-in cap limits the impact). Set Supabase Auth rate limits deliberately (raised locally for e2e), add `<app>/reset-password` to the Auth redirect allow-list, configure SMTP.
 
 - Stage 7/8: validate `mcp.tools` / `rest.routes` filter output against the owner module's manifest (declared names only; names without dots, 6.2).
 - Lint: absolute file-system import specifiers into module roots are not resolved by the manifest rule (low risk, machine-specific paths).
