@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test";
 
 import es from "../messages/es.json";
 
-test("home page renders its heading without console errors", async ({ page }) => {
+test("the home page sends guests to sign-in, which renders without console errors", async ({
+  page,
+}) => {
   const errors: string[] = [];
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
@@ -12,8 +14,9 @@ test("home page renders its heading without console errors", async ({ page }) =>
   const response = await page.goto("/");
 
   expect(response?.status()).toBe(200);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(es.home.title);
-  await expect(page).toHaveTitle(es.home.title);
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(es.auth.login.title);
+  await expect(page).toHaveTitle(`${es.auth.login.title} · ${es.common.appName}`);
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
   expect(errors).toEqual([]);
 });

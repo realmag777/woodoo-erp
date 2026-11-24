@@ -38,5 +38,88 @@
       "invalidInput": "The data is not valid: {issues}.",
       "defaultsInvalid": "The default permissions of module \"{module}\" are invalid: {problem}."
     }
+  },
+  "common": {
+    "appName": "WooDoo",
+    "close": "Close",
+    "skipToContent": "Skip to content",
+    "language": "Language",
+    "theme": {
+      "label": "Theme",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "requiredNote": "Fields marked * are required.",
+    "errorPage": {
+      "title": "Something went wrong",
+      "text": "We could not show this page. Try again in a moment.",
+      "reference": "Error reference: {id}",
+      "retry": "Try again",
+      "home": "Go to the start page"
+    },
+    "loading": "Loading…"
+  },
+  "auth": {
+    "login": {
+      "title": "Sign in",
+      "description": "Sign in with your email and password.",
+      "email": "Email",
+      "password": "Password",
+      "submit": "Sign in",
+      "forgot": "Forgot your password?"
+    },
+    "forgot": {
+      "title": "Reset your password",
+      "description": "Enter your email and we will send you a link to create a new password.",
+      "submit": "Send link",
+      "sent": "If the account exists, we sent you an email with a link. The link expires in one hour.",
+      "back": "Back to sign in"
+    },
+    "reset": {
+      "title": "Create a new password",
+      "description": "Choose the password you will sign in with from now on.",
+      "password": "New password",
+      "confirm": "Repeat the new password",
+      "hint": "At least {min} characters, with letters and numbers.",
+      "submit": "Save password",
+      "linkInvalid": "The link is not valid or has expired. Ask for a new one.",
+      "requestNew": "Ask for a new link"
+    },
+    "home": {
+      "greeting": "Hello, {name}",
+      "placeholder": "You are signed in. The dashboard is coming soon.",
+      "signOut": "Sign out"
+    },
+    "notices": {
+      "signedOut": "You have signed out.",
+      "passwordUpdated": "Password changed. Sign in with the new one."
+    },
+    "errors": {
+      "invalidCredentials": "Email or password is incorrect.",
+      "rateLimited": "Too many attempts. Wait a few minutes and try again.",
+      "requestRefused": "We could not process the request. Reload the page and try again.",
+      "linkInvalid": "The link is not valid or has expired. Ask for a new one.",
+      "resetSameAsOld": "The new password was the same as the old one. This link has been used: ask for a new one and choose another password.",
+      "resetFailed": "We could not save the password, and this link has been used. Ask for a new one."
+    }
+  },
+  "validation": {
+    "emailRequired": "Enter your email.",
+    "emailInvalid": "Enter a valid email, for example name@company.com.",
+    "passwordRequired": "Enter your password.",
+    "passwordTooShort": "Use at least {min} characters.",
+    "passwordTooLong": "Use at most {max} characters.",
+    "passwordLettersAndDigits": "Use letters and numbers.",
+    "passwordMismatch": "The two passwords do not match.",
+    "invalid": "Check this field."
+  },
+  "email": {
+    "recovery": {
+      "subject": "Reset your WooDoo password",
+      "intro": "You asked to reset your WooDoo password. Open the link to create a new password. It expires in one hour.",
+      "action": "Create a new password",
+      "ignore": "If you did not ask for this, ignore this email: your password does not change."
+    }
   }
 }

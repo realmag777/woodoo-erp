@@ -1,25 +1,324 @@
+/* WooDoo design tokens and base styles (docs/design.md sections 6–8, 13.6). Components use
+   token utilities only (bg-card, text-muted-foreground, border-input…), never colour literals. */
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "./styles/variants.css";
 
-/* Placeholder theme until the design system lands in stage 1 (docs/design.md). */
+/* Dark utilities follow the server-rendered data-theme, and the OS when it is "system" (6.5). */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where([data-theme="system"], [data-theme="system"] *) {
+      @slot;
+    }
+  }
+}
+
+/* Light tokens (default and data-theme="light"). */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --radius: 0.5rem;
+
+  --background: oklch(0.985 0.002 265);
+  --foreground: oklch(0.21 0.02 265);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--foreground);
+  --sidebar: oklch(0.975 0.004 265);
+  --muted: oklch(0.965 0.005 265);
+  --muted-foreground: oklch(0.5 0.02 265);
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --border: oklch(0.91 0.008 265);
+  --input: oklch(0.64 0.015 265);
+  --primary: oklch(0.5 0.19 277);
+  --primary-foreground: oklch(0.99 0.003 277);
+  --accent: oklch(0.955 0.02 277);
+  --accent-foreground: oklch(0.38 0.15 277);
+  --ring: oklch(0.55 0.19 277);
+  --destructive: oklch(0.54 0.21 27);
+  --destructive-foreground: oklch(0.99 0.003 27);
+
+  --success: oklch(0.52 0.13 152);
+  --success-soft: oklch(0.95 0.04 152);
+  --warning: oklch(0.52 0.11 65);
+  --warning-soft: oklch(0.96 0.04 85);
+  --danger: oklch(0.54 0.21 27);
+  --danger-soft: oklch(0.95 0.02 27);
+  --info: oklch(0.51 0.115 245);
+  --info-soft: oklch(0.95 0.02 245);
+  --grid-pending: oklch(0.965 0.045 95);
+  --grid-selected: oklch(0.955 0.018 277);
+
+  --chart-1: var(--primary);
+  --chart-2: oklch(0.55 0.095 180);
+  --chart-3: oklch(0.64 0.13 70);
+  --chart-4: oklch(0.52 0.17 305);
+  --chart-5: var(--info);
+
+  --status-draft-bg: oklch(0.95 0.005 265);
+  --status-draft-fg: oklch(0.42 0.02 265);
+  --status-sent-bg: oklch(0.95 0.02 245);
+  --status-sent-fg: oklch(0.45 0.11 245);
+  --status-confirmed-bg: oklch(0.95 0.022 277);
+  --status-confirmed-fg: oklch(0.45 0.17 277);
+  --status-partially-delivered-bg: oklch(0.95 0.035 200);
+  --status-partially-delivered-fg: oklch(0.45 0.07 200);
+  --status-delivered-bg: oklch(0.95 0.04 175);
+  --status-delivered-fg: oklch(0.45 0.08 175);
+  --status-issued-bg: oklch(0.95 0.022 305);
+  --status-issued-fg: oklch(0.45 0.16 305);
+  --status-paid-bg: oklch(0.95 0.045 152);
+  --status-paid-fg: oklch(0.45 0.115 152);
+  --status-overdue-bg: oklch(0.95 0.02 27);
+  --status-overdue-fg: oklch(0.48 0.19 27);
+  --status-cancelled-bg: oklch(0.95 0.003 265);
+  --status-cancelled-fg: oklch(0.5 0.01 265);
+
+  --shadow-color-xs: 0 1px 2px 0 oklch(0.21 0.02 265 / 0.06);
+  --shadow-color-sm:
+    0 1px 3px 0 oklch(0.21 0.02 265 / 0.08), 0 1px 2px -1px oklch(0.21 0.02 265 / 0.08);
+  --shadow-color-md: 0 4px 12px -2px oklch(0.21 0.02 265 / 0.1);
+  --shadow-color-lg: 0 12px 32px -4px oklch(0.21 0.02 265 / 0.16);
+  --overlay: oklch(0 0 0 / 0.4);
+}
+
+/* Dark tokens. Keep this block and the "system" block below identical
+   (tests/ui/theme-css.test.ts checks it). */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: oklch(0.17 0.012 265);
+  --foreground: oklch(0.95 0.005 265);
+  --card: oklch(0.205 0.014 265);
+  --popover: oklch(0.23 0.015 265);
+  --sidebar: oklch(0.19 0.013 265);
+  --muted: oklch(0.25 0.015 265);
+  --muted-foreground: oklch(0.72 0.015 265);
+  --border: oklch(0.3 0.015 265);
+  --input: oklch(0.52 0.02 265);
+  --primary: oklch(0.7 0.15 277);
+  --primary-foreground: oklch(0.18 0.04 277);
+  --accent: oklch(0.27 0.04 277);
+  --accent-foreground: oklch(0.88 0.05 277);
+  --ring: oklch(0.7 0.15 277);
+  --destructive: oklch(0.68 0.19 25);
+  --destructive-foreground: oklch(0.18 0.04 25);
+  --success: oklch(0.76 0.15 155);
+  --success-soft: oklch(0.28 0.05 155);
+  --warning: oklch(0.82 0.14 80);
+  --warning-soft: oklch(0.29 0.05 75);
+  --danger: oklch(0.72 0.17 25);
+  --danger-soft: oklch(0.28 0.06 25);
+  --info: oklch(0.75 0.12 240);
+  --info-soft: oklch(0.28 0.05 245);
+  --grid-pending: oklch(0.3 0.06 85);
+  --grid-selected: oklch(0.27 0.05 277);
+  --chart-2: oklch(0.74 0.11 180);
+  --chart-3: oklch(0.8 0.13 75);
+  --chart-4: oklch(0.72 0.13 305);
+  --status-draft-bg: oklch(0.28 0.012 265);
+  --status-draft-fg: oklch(0.82 0.01 265);
+  --status-sent-bg: oklch(0.29 0.05 245);
+  --status-sent-fg: oklch(0.84 0.08 245);
+  --status-confirmed-bg: oklch(0.29 0.06 277);
+  --status-confirmed-fg: oklch(0.85 0.065 277);
+  --status-partially-delivered-bg: oklch(0.29 0.04 200);
+  --status-partially-delivered-fg: oklch(0.84 0.07 200);
+  --status-delivered-bg: oklch(0.29 0.045 175);
+  --status-delivered-fg: oklch(0.84 0.08 175);
+  --status-issued-bg: oklch(0.29 0.06 305);
+  --status-issued-fg: oklch(0.85 0.08 305);
+  --status-paid-bg: oklch(0.29 0.05 152);
+  --status-paid-fg: oklch(0.84 0.1 152);
+  --status-overdue-bg: oklch(0.3 0.07 27);
+  --status-overdue-fg: oklch(0.85 0.08 27);
+  --status-cancelled-bg: oklch(0.26 0.005 265);
+  --status-cancelled-fg: oklch(0.72 0.01 265);
+  --shadow-color-xs: 0 1px 2px 0 oklch(0 0 0 / 0.4);
+  --shadow-color-sm: 0 1px 3px 0 oklch(0 0 0 / 0.5);
+  --shadow-color-md: 0 4px 12px -2px oklch(0 0 0 / 0.55);
+  --shadow-color-lg: 0 12px 32px -4px oklch(0 0 0 / 0.6);
+  --overlay: oklch(0 0 0 / 0.6);
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-theme="system"] {
+    color-scheme: dark;
+    --background: oklch(0.17 0.012 265);
+    --foreground: oklch(0.95 0.005 265);
+    --card: oklch(0.205 0.014 265);
+    --popover: oklch(0.23 0.015 265);
+    --sidebar: oklch(0.19 0.013 265);
+    --muted: oklch(0.25 0.015 265);
+    --muted-foreground: oklch(0.72 0.015 265);
+    --border: oklch(0.3 0.015 265);
+    --input: oklch(0.52 0.02 265);
+    --primary: oklch(0.7 0.15 277);
+    --primary-foreground: oklch(0.18 0.04 277);
+    --accent: oklch(0.27 0.04 277);
+    --accent-foreground: oklch(0.88 0.05 277);
+    --ring: oklch(0.7 0.15 277);
+    --destructive: oklch(0.68 0.19 25);
+    --destructive-foreground: oklch(0.18 0.04 25);
+    --success: oklch(0.76 0.15 155);
+    --success-soft: oklch(0.28 0.05 155);
+    --warning: oklch(0.82 0.14 80);
+    --warning-soft: oklch(0.29 0.05 75);
+    --danger: oklch(0.72 0.17 25);
+    --danger-soft: oklch(0.28 0.06 25);
+    --info: oklch(0.75 0.12 240);
+    --info-soft: oklch(0.28 0.05 245);
+    --grid-pending: oklch(0.3 0.06 85);
+    --grid-selected: oklch(0.27 0.05 277);
+    --chart-2: oklch(0.74 0.11 180);
+    --chart-3: oklch(0.8 0.13 75);
+    --chart-4: oklch(0.72 0.13 305);
+    --status-draft-bg: oklch(0.28 0.012 265);
+    --status-draft-fg: oklch(0.82 0.01 265);
+    --status-sent-bg: oklch(0.29 0.05 245);
+    --status-sent-fg: oklch(0.84 0.08 245);
+    --status-confirmed-bg: oklch(0.29 0.06 277);
+    --status-confirmed-fg: oklch(0.85 0.065 277);
+    --status-partially-delivered-bg: oklch(0.29 0.04 200);
+    --status-partially-delivered-fg: oklch(0.84 0.07 200);
+    --status-delivered-bg: oklch(0.29 0.045 175);
+    --status-delivered-fg: oklch(0.84 0.08 175);
+    --status-issued-bg: oklch(0.29 0.06 305);
+    --status-issued-fg: oklch(0.85 0.08 305);
+    --status-paid-bg: oklch(0.29 0.05 152);
+    --status-paid-fg: oklch(0.84 0.1 152);
+    --status-overdue-bg: oklch(0.3 0.07 27);
+    --status-overdue-fg: oklch(0.85 0.08 27);
+    --status-cancelled-bg: oklch(0.26 0.005 265);
+    --status-cancelled-fg: oklch(0.72 0.01 265);
+    --shadow-color-xs: 0 1px 2px 0 oklch(0 0 0 / 0.4);
+    --shadow-color-sm: 0 1px 3px 0 oklch(0 0 0 / 0.5);
+    --shadow-color-md: 0 4px 12px -2px oklch(0 0 0 / 0.55);
+    --shadow-color-lg: 0 12px 32px -4px oklch(0 0 0 / 0.6);
+    --overlay: oklch(0 0 0 / 0.6);
+  }
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-grid-pending: var(--grid-pending);
+  --color-grid-selected: var(--grid-selected);
+  --color-overlay: var(--overlay);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-status-draft-bg: var(--status-draft-bg);
+  --color-status-draft-fg: var(--status-draft-fg);
+  --color-status-sent-bg: var(--status-sent-bg);
+  --color-status-sent-fg: var(--status-sent-fg);
+  --color-status-confirmed-bg: var(--status-confirmed-bg);
+  --color-status-confirmed-fg: var(--status-confirmed-fg);
+  --color-status-partially-delivered-bg: var(--status-partially-delivered-bg);
+  --color-status-partially-delivered-fg: var(--status-partially-delivered-fg);
+  --color-status-delivered-bg: var(--status-delivered-bg);
+  --color-status-delivered-fg: var(--status-delivered-fg);
+  --color-status-issued-bg: var(--status-issued-bg);
+  --color-status-issued-fg: var(--status-issued-fg);
+  --color-status-paid-bg: var(--status-paid-bg);
+  --color-status-paid-fg: var(--status-paid-fg);
+  --color-status-overdue-bg: var(--status-overdue-bg);
+  --color-status-overdue-fg: var(--status-overdue-fg);
+  --color-status-cancelled-bg: var(--status-cancelled-bg);
+  --color-status-cancelled-fg: var(--status-cancelled-fg);
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+
+  --shadow-xs: var(--shadow-color-xs);
+  --shadow-sm: var(--shadow-color-sm);
+  --shadow-md: var(--shadow-color-md);
+  --shadow-lg: var(--shadow-color-lg);
+
+  --font-sans: var(--font-inter), var(--font-inter-ext), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+
+  /* Compact table and grid cells (7). */
+  --text-cell: 0.8125rem;
+  --text-cell--line-height: 1.125rem;
+
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* Base UI marks elements whose scrollbar it would hide with an inline <style>; that style is
+   off (CSPProvider disableStyleElements, design.md 4.2), so the rule lives here. */
+.base-ui-disable-scrollbar {
+  scrollbar-width: none;
+}
+.base-ui-disable-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    @apply font-sans;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  /* One visible focus style for every interactive element (13.6). */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: ui-sans-serif, system-ui, sans-serif;
+/* Reduced motion: no slides, no durations (8.6). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

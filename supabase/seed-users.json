@@ -1,0 +1,36 @@
+{
+  "about": "Demo users, one per role (DIRECTRICES 2.1: demo credentials are not secrets; this file and docs/demo-credentials.md are the only places that hold them). Created or updated by `npm run db:seed-users` (part of db:seed and db:reset), local databases only.",
+  "password": "WooDoo-Demo-2026",
+  "users": [
+    {
+      "email": "admin@woodoo.test",
+      "role": "admin",
+      "displayName": "Lucía Fernández",
+      "locale": "es"
+    },
+    {
+      "email": "manager@woodoo.test",
+      "role": "manager",
+      "displayName": "Javier Moreno",
+      "locale": "es"
+    },
+    {
+      "email": "ventas@woodoo.test",
+      "role": "sales",
+      "displayName": "Carmen Ruiz",
+      "locale": "es"
+    },
+    {
+      "email": "almacen@woodoo.test",
+      "role": "warehouse",
+      "displayName": "Pablo Gómez",
+      "locale": "es"
+    },
+    {
+      "email": "lectura@woodoo.test",
+      "role": "readonly",
+      "displayName": "Elena Navarro",
+      "locale": "es"
+    }
+  ]
+}

@@ -38,10 +38,13 @@ export function withAnonymous<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
  * The system jobs allowed to bypass RLS. Each one is listed, with its call site, in
  * docs/service-role-usage.md; tests/security/with-system-guard.test.ts keeps both in sync.
  */
-export const systemJobs = ["permissions-sync"] as const;
+export const systemJobs = ["permissions-sync", "session-lookup", "demo-users-seed"] as const;
 export type SystemJob = (typeof systemJobs)[number];
 
 const systemJobSchema = z.enum(systemJobs);
+
+// Jobs that run on every request log at debug level, so the log is not one line per page view.
+const perRequestJobs: ReadonlySet<SystemJob> = new Set(["session-lookup"]);
 
 /**
  * Runs `fn` in a transaction as the connection's own role, which bypasses RLS. Only for jobs
@@ -50,7 +53,7 @@ const systemJobSchema = z.enum(systemJobs);
  */
 export async function withSystem<T>(job: SystemJob, fn: (tx: Tx) => Promise<T>): Promise<T> {
   const parsed = systemJobSchema.parse(job);
-  logger.info("system job", { job: parsed });
+  (perRequestJobs.has(parsed) ? logger.debug : logger.info)("system job", { job: parsed });
   return transaction(async (tx) => {
     await setLocal(tx, { "app.actor_type": "system", "app.system_job": parsed });
     return fn(tx);

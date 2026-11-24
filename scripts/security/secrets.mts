@@ -84,6 +84,24 @@ function selfTest(scratch: string): void {
   const treeCases: Array<[string, string, string, boolean]> = [
     ["key in supabase/seed.sql (allow-listed)", "supabase/seed.sql", `select '${token}';`, false],
     [
+      "key in supabase/seed-users.json (allow-listed)",
+      "supabase/seed-users.json",
+      `{ "password": "${token}" }`,
+      false,
+    ],
+    [
+      "key in another supabase JSON file",
+      "supabase/other.json",
+      `{ "password": "${token}" }`,
+      true,
+    ],
+    [
+      "key in a seed JSON file outside supabase/",
+      "scripts/seed-users.json",
+      `{ "password": "${token}" }`,
+      true,
+    ],
+    [
       "key in docs/demo-credentials.md (allow-listed)",
       "docs/demo-credentials.md",
       `| admin | ${token} |`,
@@ -215,6 +233,18 @@ function selfTest(scratch: string): void {
       "SMTP_PASS fallback",
       "app/mail.ts",
       `const SMTP_PASS = ${envFallback("", randomText(20)).trim()};`,
+      true,
+    ],
+    [
+      "Supabase password policy name in config.toml",
+      "supabase/config.toml",
+      `[auth]\n${pair("password_requirements", '"lower_upper_letters_digits"', " = ")}\n`,
+      false,
+    ],
+    [
+      "password literal next to a policy-like name in config.toml",
+      "supabase/config.toml",
+      `[auth]\n${pair("password_requirements", `"${randomText(20)}"`, " = ")}\n`,
       true,
     ],
     [

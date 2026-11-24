@@ -168,9 +168,17 @@ site_url = "http://127.0.0.1:3300"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-additional_redirect_urls = ["http://127.0.0.1:3300"]
+# The password reset e-mail links to <origin>/reset-password (core/auth/flows.ts): dev server on
+# 3300, the production build used by the e2e "prod" project on 3301.
+additional_redirect_urls = [
+  "http://127.0.0.1:3300",
+  "http://127.0.0.1:3300/reset-password",
+  "http://127.0.0.1:3301/reset-password",
+]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
-jwt_expiry = 3600
+# WooDoo: 10 minutes (DIRECTRICES 14.3). proxy.ts refreshes the session cookie when needed, and a
+# signed-out session is refused at once anyway (core/auth/authenticate.ts checks auth.sessions).
+jwt_expiry = 600
 # JWT issuer URL. If not set, defaults to auth.external_url.
 # jwt_issuer = ""
 # Path to JWT signing key. DO NOT commit your signing keys file to git.
@@ -188,10 +196,11 @@ enable_anonymous_sign_ins = false
 # Allow/disallow testing manual linking of accounts
 enable_manual_linking = false
 # Passwords shorter than this value will be rejected as weak. Minimum 6, recommended 8 or more.
-minimum_password_length = 6
+# WooDoo: 12, mirrored in core/auth/schemas.ts (passwordPolicy).
+minimum_password_length = 12
 # Passwords that do not meet the following requirements will be rejected as weak. Supported values
 # are: `letters_digits`, `lower_upper_letters_digits`, `lower_upper_letters_digits_symbols`
-password_requirements = ""
+password_requirements = "letters_digits"
 
 # Configure passkey sign-ins.
 # [auth.passkey]
@@ -203,19 +212,23 @@ password_requirements = ""
 # rp_id = "localhost"
 # rp_origins = ["http://127.0.0.1:3000"]
 
+# WooDoo calls Supabase Auth from the server, so Auth sees the server address for every user and
+# these per-IP limits are shared by all clients. Per-client limits are WooDoo's own, in Postgres
+# (core/auth/limits.ts: sign-in, password reset). Locally they are raised so the e2e suite (all
+# clients on one machine) does not hit them; the cloud project needs the same review (stage 10).
 [auth.rate_limit]
 # Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
-email_sent = 2
+email_sent = 100
 # Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
 sms_sent = 30
 # Number of anonymous sign-ins that can be made per hour per IP address. Requires enable_anonymous_sign_ins = true.
 anonymous_users = 30
 # Number of sessions that can be refreshed in a 5 minute interval per IP address.
-token_refresh = 150
+token_refresh = 1000
 # Number of sign up and sign-in requests that can be made in a 5 minute interval per IP address (excludes anonymous users).
-sign_in_sign_ups = 30
+sign_in_sign_ups = 1000
 # Number of OTP / Magic link verifications that can be made in a 5 minute interval per IP address.
-token_verifications = 30
+token_verifications = 300
 # Number of Web3 logins that can be made in a 5 minute interval per IP address.
 web3 = 30
 
@@ -255,6 +268,13 @@ otp_expiry = 3600
 # pass = "env(SENDGRID_API_KEY)"
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
+
+# Password reset e-mail (both languages, text from messages/*.json "email.recovery"; checked by
+# tests/i18n/email-templates.test.ts). The link carries a token hash that /reset-password
+# verifies on the server, so it works in any browser (no PKCE verifier cookie needed).
+[auth.email.template.recovery]
+subject = "Restablecer la contraseña de WooDoo · Reset your WooDoo password"
+content_path = "./supabase/templates/recovery.html"
 
 # Uncomment to customize email template
 # [auth.email.template.invite]

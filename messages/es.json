@@ -38,5 +38,88 @@
       "invalidInput": "Los datos no son válidos: {issues}.",
       "defaultsInvalid": "Los permisos por defecto del módulo \"{module}\" no son válidos: {problem}."
     }
+  },
+  "common": {
+    "appName": "WooDoo",
+    "close": "Cerrar",
+    "skipToContent": "Saltar al contenido",
+    "language": "Idioma",
+    "theme": {
+      "label": "Tema",
+      "light": "Claro",
+      "dark": "Oscuro",
+      "system": "Sistema"
+    },
+    "requiredNote": "Los campos con * son obligatorios.",
+    "errorPage": {
+      "title": "Algo ha salido mal",
+      "text": "No hemos podido mostrar esta página. Vuelve a intentarlo dentro de un momento.",
+      "reference": "Referencia del error: {id}",
+      "retry": "Reintentar",
+      "home": "Ir al inicio"
+    },
+    "loading": "Cargando…"
+  },
+  "auth": {
+    "login": {
+      "title": "Iniciar sesión",
+      "description": "Entra con tu correo y tu contraseña.",
+      "email": "Correo electrónico",
+      "password": "Contraseña",
+      "submit": "Entrar",
+      "forgot": "¿Has olvidado la contraseña?"
+    },
+    "forgot": {
+      "title": "Restablecer la contraseña",
+      "description": "Escribe tu correo y te enviaremos un enlace para crear una contraseña nueva.",
+      "submit": "Enviar enlace",
+      "sent": "Si la cuenta existe, te hemos enviado un correo con un enlace. El enlace caduca en una hora.",
+      "back": "Volver a iniciar sesión"
+    },
+    "reset": {
+      "title": "Crear una contraseña nueva",
+      "description": "Elige la contraseña con la que entrarás a partir de ahora.",
+      "password": "Contraseña nueva",
+      "confirm": "Repite la contraseña nueva",
+      "hint": "Al menos {min} caracteres, con letras y números.",
+      "submit": "Guardar la contraseña",
+      "linkInvalid": "El enlace no es válido o ha caducado. Pide uno nuevo.",
+      "requestNew": "Pedir un enlace nuevo"
+    },
+    "home": {
+      "greeting": "Hola, {name}",
+      "placeholder": "Has iniciado sesión. El panel llegará pronto.",
+      "signOut": "Cerrar sesión"
+    },
+    "notices": {
+      "signedOut": "Has cerrado sesión.",
+      "passwordUpdated": "Contraseña cambiada. Entra con la nueva."
+    },
+    "errors": {
+      "invalidCredentials": "El correo o la contraseña no son correctos.",
+      "rateLimited": "Demasiados intentos. Espera unos minutos y vuelve a intentarlo.",
+      "requestRefused": "No hemos podido procesar la solicitud. Recarga la página y vuelve a intentarlo.",
+      "linkInvalid": "El enlace no es válido o ha caducado. Pide uno nuevo.",
+      "resetSameAsOld": "La contraseña nueva era igual a la anterior. Este enlace ya se ha usado: pide uno nuevo y elige otra contraseña.",
+      "resetFailed": "No hemos podido guardar la contraseña y este enlace ya se ha usado. Pide uno nuevo."
+    }
+  },
+  "validation": {
+    "emailRequired": "Escribe tu correo electrónico.",
+    "emailInvalid": "Escribe un correo válido, por ejemplo nombre@empresa.es.",
+    "passwordRequired": "Escribe tu contraseña.",
+    "passwordTooShort": "Usa al menos {min} caracteres.",
+    "passwordTooLong": "Usa como máximo {max} caracteres.",
+    "passwordLettersAndDigits": "Usa letras y números.",
+    "passwordMismatch": "Las dos contraseñas no coinciden.",
+    "invalid": "Revisa este campo."
+  },
+  "email": {
+    "recovery": {
+      "subject": "Restablecer la contraseña de WooDoo",
+      "intro": "Has pedido restablecer la contraseña de WooDoo. Abre el enlace para crear una contraseña nueva. Caduca en una hora.",
+      "action": "Crear una contraseña nueva",
+      "ignore": "Si no lo has pedido tú, ignora este correo: tu contraseña no cambia."
+    }
   }
 }

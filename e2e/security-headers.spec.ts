@@ -2,13 +2,23 @@ import { expect, test, type APIResponse, type Page } from "@playwright/test";
 
 import es from "../messages/es.json";
 
+import { closeHelpers, demoUser, field, forgedResetPath, signIn, signOut } from "./helpers/auth";
+
 // DIRECTRICES 14.7: security headers on every response, CSP with a per-request nonce.
 // The `prod` Playwright project runs this file against a production build as well, where the
 // CSP has no inline-style allowance and HSTS is sent (also unit-tested in
 // tests/security/headers.test.ts).
 
 const pages = [
-  { path: "/", status: 200, heading: es.home.title },
+  // Guests are redirected to sign-in; the checks apply to the page they end on.
+  { path: "/", status: 200, heading: es.auth.login.title },
+  { path: "/login", status: 200, heading: es.auth.login.title },
+  { path: "/forgot-password", status: 200, heading: es.auth.forgot.title },
+  {
+    path: forgedResetPath(),
+    status: 200,
+    heading: es.auth.reset.title,
+  },
   { path: "/this-page-does-not-exist", status: 404, heading: es.notFound.title },
 ];
 
@@ -120,3 +130,32 @@ test("build assets carry nosniff", async ({ request }) => {
   expect(response.status()).toBe(200);
   expect(response.headers()["x-content-type-options"]).toBe("nosniff");
 });
+
+test("signed-in page, server actions and toasts run with no CSP violations", async ({ page }) => {
+  const problems = await watchViolations(page);
+
+  await signIn(page, demoUser("admin"));
+  await page.waitForLoadState("load");
+  await signOut(page);
+  await expect(page.getByRole("region").getByText(es.auth.notices.signedOut)).toBeVisible();
+  await page.getByRole("button", { name: es.common.theme.dark }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await field(page, es.auth.login.email).fill("x");
+  await page.getByRole("button", { name: es.auth.login.submit }).click();
+  await expect(page.getByText(es.validation.emailInvalid)).toBeVisible();
+
+  expect(problems).toEqual([]);
+});
+
+test("a production build sends session cookies with Secure", async ({ page }) => {
+  test.skip(test.info().project.name !== "prod", "production build only (prod project)");
+
+  await signIn(page, demoUser("readonly"));
+  const session = (await page.context().cookies()).filter((c) => c.name.startsWith("sb-"));
+  expect(session.length).toBeGreaterThan(0);
+  for (const cookie of session) {
+    expect(cookie, cookie.name).toMatchObject({ httpOnly: true, secure: true, sameSite: "Lax" });
+  }
+});
+
+test.afterAll(closeHelpers);

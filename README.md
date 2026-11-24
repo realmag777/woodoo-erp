@@ -20,8 +20,12 @@ npm ci                                       # install dependencies, including t
 npx playwright install --only-shell chromium # headless Chromium for the end-to-end tests
 npm run db:start                             # start local Supabase (first run pulls Docker images)
 npm run env:local                            # write .env.local from `supabase status`
+npm run db:reset                             # migrations, permissions, seed and demo users
 npm run dev                                  # http://127.0.0.1:3300
 ```
+
+Sign in at <http://127.0.0.1:3300/login> with one of the demo users, one per role: see
+[docs/demo-credentials.md](docs/demo-credentials.md). There is no sign-up.
 
 Stop the database with `npm run db:stop`.
 
@@ -45,13 +49,14 @@ stack is for local development only: never expose this machine's ports or reuse 
 `npm run env:local` writes `.env.local` (git-ignored). `.env.example` lists the same names with
 empty values:
 
-| Variable                   | Meaning                                                            |
-| -------------------------- | ------------------------------------------------------------------ |
-| `SUPABASE_URL`             | Supabase API gateway                                               |
-| `SUPABASE_PUBLISHABLE_KEY` | Publishable (anon) key                                             |
-| `SUPABASE_SECRET_KEY`      | Secret (service-role) key — server only, never sent to the browser |
-| `DATABASE_URL`             | Postgres through the pooler in transaction mode — used by the app  |
-| `DATABASE_DIRECT_URL`      | Direct Postgres connection — for migrations only                   |
+| Variable                   | Meaning                                                                                      |
+| -------------------------- | -------------------------------------------------------------------------------------------- |
+| `SUPABASE_URL`             | Supabase API gateway                                                                         |
+| `SUPABASE_PUBLISHABLE_KEY` | Publishable (anon) key                                                                       |
+| `SUPABASE_SECRET_KEY`      | Secret (service-role) key — server only, never sent to the browser                           |
+| `DATABASE_URL`             | Postgres through the pooler in transaction mode — used by the app                            |
+| `DATABASE_DIRECT_URL`      | Direct Postgres connection — for migrations only                                             |
+| `ALLOW_DEMO_SEED`          | Optional, `1` lets `npm run db:seed-users` seed a non-local Supabase (demo deployments only) |
 
 No variable has the `NEXT_PUBLIC_` prefix: Supabase is used only from server code.
 
@@ -68,7 +73,8 @@ No variable has the `NEXT_PUBLIC_` prefix: Supabase is used only from server cod
 | `npm run test:e2e`                           | Playwright, headless Chromium, 2 workers (`E2E_WORKERS` overrides); see [End-to-end tests](#end-to-end-tests) |
 | `npm run db:start` / `db:stop` / `db:status` | Local Supabase stack                                                                                          |
 | `npm run db:reset`                           | Recreate the local database: migrations, permission sync, then seed                                           |
-| `npm run db:seed`                            | Permission sync, then `supabase/seed.sql` against the local database (idempotent)                             |
+| `npm run db:seed`                            | Permission sync, `supabase/seed.sql`, then the demo users (idempotent)                                        |
+| `npm run db:seed-users`                      | Create or update the demo users and their profiles (`supabase/seed-users.json`); local Supabase only          |
 | `npm run db:sync-permissions`                | Write the default role permissions (core + module manifests) to the database; keeps admin overrides           |
 | `npm run env:local`                          | Write `.env.local` from `supabase status`                                                                     |
 | `npm run security`                           | Secret scan + dependency audit + security unit tests                                                          |
@@ -88,16 +94,19 @@ Layout:
 
 `npm run test:e2e` runs three Playwright projects in one go:
 
-| Project   | Server                                                        | Specs                          |
-| --------- | ------------------------------------------------------------- | ------------------------------ |
-| `desktop` | `npm run dev` on `127.0.0.1:3300` (reused if already running) | all of `e2e/`                  |
-| `mobile`  | same dev server, 360 px wide                                  | all of `e2e/`                  |
-| `prod`    | fresh `npm run build`, then `next start` on `127.0.0.1:3301`  | `e2e/security-headers.spec.ts` |
+| Project   | Server                                                        | Specs                                                       |
+| --------- | ------------------------------------------------------------- | ----------------------------------------------------------- |
+| `desktop` | `npm run dev` on `127.0.0.1:3300` (reused if already running) | all of `e2e/`                                               |
+| `mobile`  | same dev server, 360 px wide                                  | all of `e2e/`                                               |
+| `prod`    | fresh `npm run build`, then `next start` on `127.0.0.1:3301`  | `e2e/security-headers.spec.ts`, `e2e/client-bundle.spec.ts` |
 
 The `prod` project exists because `next dev` allows inline styles in the CSP and a production
 build does not, so only a build catches a library that injects `<style>` or inline scripts
 (`docs/design.md` section 4). Playwright starts both servers on every run, even with
-`--project`, and stops them at the end; port 3301 must be free.
+`--project`, and stops them at the end; port 3301 must be free. For a quick local run of the dev
+projects only, `E2E_SKIP_PROD=1` leaves out the production build. The auth tests sign in as the
+demo users (`npm run db:reset` first), read the password reset e-mail from Mailpit, and clear the
+sign-in rate-limit counters of the local machine before each sign-in.
 
 ### Data access and permissions
 
@@ -117,6 +126,25 @@ model; capabilities such as `users` or `bulk` are granted as `write`), called by
 `core/permissions` mirrors it for the server. Access keys (`core/keys`, format
 `wd_<mcp|rest>_<prefix>_<secret>`) are stored as a sha256 of the secret and act with the
 intersection of their own map and their owner's role. `core/rate-limit` counts hits in Postgres.
+
+### Authentication
+
+Supabase Auth runs only on the server (DIRECTRICES 14.3): `@supabase/ssr` keeps the session in
+cookies forced to `HttpOnly`, `SameSite=Lax`, `Path=/` and `Secure` in production
+(`core/auth/cookies.ts`); no Supabase client or key reaches the browser. Access tokens live 10
+minutes; `proxy.ts` refreshes them before a page renders. `requireUser()` (`core/auth/session.ts`)
+verifies the token's signature, checks that its session still exists in `auth.sessions` (so a
+signed-out session is dead at once) and that the profile is active, and returns the `Actor` for
+`withActor`. Sign-in, password reset and sign-out are server actions (`core/auth/actions.ts`) that
+check the request origin, validate with Zod and are rate limited in Postgres (sign-in 5 per 5 min
+per e-mail and IP, 20 per IP; reset request 3 per 15 min per e-mail, 10 per IP). Answers never say
+whether an e-mail has an account. The client IP comes from `X-Forwarded-For`, which the platform
+in front of the app must set (Vercel does).
+
+The UI follows [docs/design.md](docs/design.md): shadcn/ui components on Base UI in `core/ui/`,
+design tokens in `app/globals.css`, Inter from `app/fonts/`, next-intl for texts
+(`messages/`; language from the profile, then the `woodoo_locale` cookie, then Spanish), and
+the theme from the `woodoo_theme` cookie, rendered on the server.
 
 ### Architecture boundaries
 
@@ -147,10 +175,10 @@ to secret-named variables, properties or keys (password, pass, pwd, pw, passphra
 credential, secret "key" compounds such as apiKey or serviceRoleKey) as a quoted literal, as an
 unquoted value in env/YAML/shell/config files, or as a `??`/`||` fallback. Narrow, rule-scoped
 exceptions: the local default `postgres` password on 127.0.0.1/localhost, `${…}` placeholders,
-references such as `${VAR}` or `env(VAR)`, plain URLs and file paths, translation files, and
+references such as `${VAR}` or `env(VAR)`, plain URLs and file paths, translation files, the names of Supabase password policies, and
 literals with entropy below 3.0 (so a weak direct value such as "changeme" is not reported; a
 fallback always is). The only file allow-list is by path, for the demo seed credentials
-(`supabase/seed*.sql` and [docs/demo-credentials.md](docs/demo-credentials.md)); gitleaks skips
+(`supabase/seed*.sql`, `supabase/seed*.json` and [docs/demo-credentials.md](docs/demo-credentials.md)); gitleaks skips
 those files entirely, so put nothing else in them. Service-role uses are listed in
 [docs/service-role-usage.md](docs/service-role-usage.md).
 

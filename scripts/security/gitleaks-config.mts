@@ -125,9 +125,9 @@ title = "WooDoo"
 useDefault = true
 
 [[allowlists]]
-description = "Demo seed users: supabase/seed*.sql and docs/demo-credentials.md"
+description = "Demo seed users: supabase/seed*.sql, supabase/seed*.json and docs/demo-credentials.md"
 paths = [
-  '''^supabase/seed[^/]*\\.sql$''',
+  '''^supabase/seed[^/]*\\.(?:sql|json)$''',
   '''^docs/demo-credentials\\.md$''',
 ]
 
@@ -206,6 +206,11 @@ entropy = 3.0
   [[rules.allowlists]]
   description = "Translation files hold UI labels (the label of a password field is not a secret)"
   paths = ['''^messages/[^/]+\\.json$''', '''^modules/[^/]+/i18n/[^/]+\\.json$''']
+
+  # supabase/config.toml: \`password_requirements\` names a policy, it holds no password.
+  [[rules.allowlists]]
+  description = "Names of the Supabase Auth password policies"
+  regexes = ['''^(?:letters_digits|lower_upper_letters_digits|lower_upper_letters_digits_symbols)$''']
 
 # Unquoted value in env, YAML/compose, shell, ini and Docker files: \`SMTP_PASS: …\`,
 # \`DB_PASSWORD=…\`, \`- SMTP_PASS=…\`, \`export API_TOKEN=…\`.

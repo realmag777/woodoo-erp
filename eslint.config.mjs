@@ -8,6 +8,28 @@ import {
   moduleBoundaryZones,
 } from "./scripts/eslint/module-boundaries.mjs";
 
+const dbMessage = "Use withActor / withAnonymous from core/db.";
+const dbPaths = [{ name: "postgres", message: dbMessage }];
+const dbPatterns = [
+  { group: ["**/db/client", "**/db/client.*", "postgres/*"], message: dbMessage },
+];
+const supabase = {
+  group: ["@supabase/*"],
+  message:
+    "Supabase is used only in core/auth (server only); use requireUser() / getCurrentUser().",
+};
+
+const baseUi = {
+  group: ["@base-ui/*", "@base-ui/**"],
+  message: "Modules use the components of @/core/ui, not Base UI directly (docs/design.md 2.2).",
+};
+
+// A Tailwind palette colour utility (`bg-blue-500`, `text-white`, `ring-red-300/50`…), checked in
+// string literals and template parts (tests/lint/ui-rules.test.ts).
+const paletteClass = String.raw`/(^|[\s:"'\x60])!?(bg|text|border|ring|outline|fill|stroke|from|via|to|divide|placeholder|decoration|shadow|accent|caret)-(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|black|white)(-\d{2,3})?(\/\d+)?($|[\s"'\x60])/`;
+const paletteMessage =
+  "Use design tokens (bg-card, text-muted-foreground, text-danger…), not palette colours (docs/design.md 2.2).";
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -29,20 +51,41 @@ const eslintConfig = defineConfig([
   {
     // The database only through the transactions of core/db (as an actor or anonymous): the raw
     // client and the driver would bypass the actor context and RLS (DIRECTRICES 2.7).
+    // Supabase only through core/auth (server only, httpOnly cookies, DIRECTRICES 14.3): a
+    // Supabase client anywhere else could end up in a browser bundle.
     files: ["**/*.{ts,tsx,mts,cts,js,mjs,cjs,jsx}"],
     ignores: ["core/db/**", "tests/**", "e2e/**", "**/*.test.{ts,tsx}"],
     rules: {
+      "no-restricted-imports": ["error", { paths: dbPaths, patterns: [...dbPatterns, supabase] }],
+    },
+  },
+  {
+    // Modules build UI from core/ui only, never from the primitive library (docs/design.md 2.2).
+    files: ["modules/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    rules: {
       "no-restricted-imports": [
         "error",
-        {
-          paths: [{ name: "postgres", message: "Use withActor / withAnonymous from core/db." }],
-          patterns: [
-            {
-              group: ["**/db/client", "**/db/client.*", "postgres/*"],
-              message: "Use withActor / withAnonymous from core/db.",
-            },
-          ],
-        },
+        { paths: dbPaths, patterns: [...dbPatterns, supabase, baseUi] },
+      ],
+    },
+  },
+  {
+    // core/auth and the seed script are the Supabase users; the database rule still applies.
+    files: ["core/auth/**/*.{ts,tsx}", "scripts/seed-users.mts"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": ["error", { paths: dbPaths, patterns: dbPatterns }],
+    },
+  },
+  {
+    // Colour only through design tokens (docs/design.md 2.2, 6): no Tailwind palette colours.
+    files: ["app/**/*.{ts,tsx}", "core/**/*.{ts,tsx}", "modules/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        { selector: `Literal[value=${paletteClass}]`, message: paletteMessage },
+        { selector: `TemplateElement[value.raw=${paletteClass}]`, message: paletteMessage },
       ],
     },
   },

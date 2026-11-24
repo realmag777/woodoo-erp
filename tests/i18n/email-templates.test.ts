@@ -1,0 +1,44 @@
+// Auth e-mails are rendered by Supabase Auth from supabase/templates/*.html, outside next-intl.
+// Their text must be the text of messages/*.json (DIRECTRICES 4.1), in every language.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+import en from "@/messages/en.json";
+import es from "@/messages/es.json";
+
+const root = join(import.meta.dirname, "..", "..");
+const html = readFileSync(join(root, "supabase", "templates", "recovery.html"), "utf8");
+const config = readFileSync(join(root, "supabase", "config.toml"), "utf8");
+
+// Text content with tags removed and whitespace collapsed.
+const text = html
+  .replace(/<!--[\s\S]*?-->/g, " ")
+  .replace(/<[^>]+>/g, " ")
+  .replace(/\s+/g, " ");
+
+describe("password reset e-mail", () => {
+  it.each([
+    ["es", es],
+    ["en", en],
+  ])("contains every %s text of email.recovery", (_locale, messages) => {
+    const { subject, ...body } = messages.email.recovery;
+    for (const value of Object.values(body)) expect(text).toContain(value);
+    expect(config).toContain(subject);
+  });
+
+  it("links to /reset-password with the token hash and nothing else from the request", () => {
+    const links = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      expect(link).toBe("{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=recovery");
+    }
+  });
+
+  it("is the configured recovery template", () => {
+    expect(config).toMatch(
+      /\[auth\.email\.template\.recovery\][^[]*content_path = "\.\/supabase\/templates\/recovery\.html"/,
+    );
+  });
+});

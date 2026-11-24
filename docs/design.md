@@ -74,6 +74,23 @@ All licences allow commercial use without fees. Font licence text (`OFL.txt`) is
 | Table (lists) | `data-table` (TanStack Table, same cells as the grid, read-only) | — |
 | Grid (bulk editor) | `data-grid` (section 3) | — |
 
+### 2.4 Measured sizes (stage 2.2b)
+
+Measured on 2026-11-24 from the production build (`next build`, Turbopack) with `next analyze`: the client-side bytes each package contributes to `/login` (the page with the most UI so far), minified, and gzip summed per module (a slight over-estimate against whole-file gzip). Whole build: 18 client JS chunks, 271.7 kB gzip in total (React and Next.js runtime included), CSS 9.5 kB gzip; fonts 47.1 kB (latin, preloaded) + 83.1 kB (latin-ext, on demand).
+
+| Package (version) | Used for | Client, minified | Client, gzip |
+|---|---|---|---|
+| `@base-ui/react` 1.9.0 (+ `@base-ui/utils`, `@floating-ui/utils`) | Button, Input, Field, Form, Toast, CSPProvider | 51.7 kB | 28.0 kB |
+| `cn` 0.5.2 (`cn/config`, for the `text-cell` size) | class merging in every component | 158.3 kB | 26.9 kB |
+| `zod` 4.6.7 (`zod/mini` only, see `core/lib/zod.ts`) | shared auth schemas, client validation | 49.7 kB | 16.8 kB |
+| `next-intl` 4.16.1 (+ `use-intl`, `intl-messageformat`, `@formatjs/*`) | client translations | 41.3 kB | 14.2 kB |
+| `lucide-react` 1.79.0 | icons of the sign-in pages | 5.6 kB | 3.6 kB |
+| `class-variance-authority` 0.7.1 (+ `clsx`) | component variants | 1.1 kB | 0.6 kB |
+| `tw-animate-css` 1.4.0 | animation utilities, build-time CSS | — | in the CSS total |
+| `@supabase/ssr` 0.12.7, `@supabase/supabase-js` 2.119.2 | server only | 0 | 0 (checked by `e2e/client-bundle.spec.ts`) |
+
+Zod's chainable API would add about 90 kB gzip to every page with a form, hence Zod Mini for anything a client component imports (server-only code may use `zod`). `cn/config` is the largest UI helper; if bundles grow, its build-time tables (`cn build`) or `tailwind-merge` are the alternatives.
+
 ## 3. Data grid
 
 ### 3.1 Comparison
@@ -89,7 +106,7 @@ All licences allow commercial use without fees. Font licence text (`OFL.txt`) is
 | CSP (14.7) | Nothing injected; virtualisation uses `style` attributes (allowed) | Static CSS file, canvas | Theming API injects `<style>`; needs `styleNonce` passed to the client |
 | React 19 | Yes (`react >= 18`) | Peer range stops at React 18 (last release 2024) | Yes |
 | Range selection, clipboard, fill handle | Ours if needed | Built-in | Enterprise only (paid) |
-| Bundle (gzip, estimate — measure in stage 2) | Small: core + only the features we enable, plus a few kB for Virtual | Medium (+ peer deps lodash, marked, react-responsive-carousel) | Large: several hundred kB for the community bundle |
+| Bundle (gzip, estimate — measured when the grid is installed, stage 4; other UI libraries in 2.4) | Small: core + only the features we enable, plus a few kB for Virtual | Medium (+ peer deps lodash, marked, react-responsive-carousel) | Large: several hundred kB for the community bundle |
 | Licence | MIT | MIT | MIT (Community); Enterprise is commercial |
 
 **Decision: TanStack Table v9 + TanStack Virtual, own cells.** The editor is a core component reused by every model (SPEC bulk editor): column definitions are built from the effective schema (DIRECTRICES 1.6), and each cell's display and editor come from the field type registry, so a custom field appears in the grid with no extra code. Glide is rejected for its React 18 peer range, canvas accessibility and separate theming; AG Grid for bundle size, its own styling system and the nonce it needs on the client. Also considered: `react-data-grid` 7 (MIT, DOM, built-in editing) — still beta in 11/2026.
@@ -215,6 +232,11 @@ Our policy (`core/security/headers.ts`): scripts only with the per-request nonce
 | Floating UI (via Base UI) | `style` attributes for positioning | OK (`style-src-attr`) |
 | TanStack Table / Virtual | `style` attributes we render (height, transform) | OK |
 | lucide-react | Inline `<svg>` elements | OK |
+| next-intl 4.16 (+ use-intl, intl-messageformat) | None: messages reach client components as props of `NextIntlClientProvider`; ICU messages are parsed, not evaluated | OK (2.2b, prod CSP test) |
+| cn 0.5, class-variance-authority 0.7 | String helpers, no DOM access | OK |
+| tw-animate-css 1.4 | Static CSS imported at build time | OK |
+| zod 4 (in the browser) | Probes `new Function` on first object parse (JIT); the blocked probe is reported as a CSP violation | OK with `jitless` in the browser (`core/lib/zod.ts`); found by the prod CSP test in 2.2b |
+| @supabase/ssr, supabase-js | Server only; never in a client bundle | OK (`e2e/client-bundle.spec.ts`) |
 | react-day-picker 10 | None (MIT, peer `react >= 16.8`; no runtime style or script) if we style with Tailwind (do not import its CSS at runtime) | OK |
 | @dnd-kit/core 6 | `style` attributes on drag; hidden live region with `style` attributes | OK — confirm in stage 3 with the CSP test |
 | Sonner | Toaster injects its stylesheet at runtime without a nonce (sonner issue #394; the fix only ships a static CSS copy) | **Rejected** → Base UI Toast |
@@ -714,6 +736,7 @@ Single saves (a form, a kanban stage move, a settings section) apply directly wi
 ### 13.4 Toasts
 
 - Base UI Toast; position bottom-right on desktop (24 px from edges), bottom-centre on mobile above the safe area and above sticky bars; max 3 visible, older ones stack.
+- Announcement: Base UI renders each toast as `role="dialog"` (`alertdialog` for `priority: "high"`) inside a polite live region, which plays the part of `role="status"`; errors use `priority: "high"`, announced at once like `role="alert"`.
 - Types and timing: success/info 5 s; with an action (Undo, View) 10 s; error stays until dismissed. Every successful write (single save or bulk apply) shows a success toast with the "Undo" action, so in practice save toasts last 10 s; "Undo" opens the undo preview (13.3), it never undoes silently. Pause on hover and focus. `role="status"` for success/info, `role="alert"` for errors.
 - Toasts confirm or offer a follow-up; they never carry the only copy of an error that needs action (form errors stay on the form, failures in dialogs stay in the dialog). Toast text is one line plus optional action; no record dumps.
 
