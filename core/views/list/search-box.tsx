@@ -1,7 +1,9 @@
 "use client";
 
 // List search (docs/design.md 11.2): updates `?q=` 300 ms after typing stops, at once on Enter;
-// the page goes back to 1. The URL is the state, so the server renders the result.
+// the page goes back to 1. The URL is the state, so the server renders the result. The box shows
+// the term the server searched (`term`: trimmed, at most 200 characters), also after back and
+// forward navigation.
 import { Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
@@ -10,12 +12,27 @@ import { Input } from "@/core/ui/input";
 
 const DEBOUNCE_MS = 300;
 
-export function SearchBox({ label, placeholder }: { label: string; placeholder: string }) {
+export function SearchBox({
+  label,
+  placeholder,
+  term,
+}: {
+  label: string;
+  placeholder: string;
+  /** The search the server ran. */
+  term: string;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const current = params.get("q") ?? "";
-  const [text, setText] = React.useState(current);
+  const [text, setText] = React.useState(term);
+  const [searched, setSearched] = React.useState(term);
+  // A new search from the server (typing settled, back/forward): show it, unless the box
+  // already says the same (trailing spaces while typing are kept).
+  if (term !== searched) {
+    setSearched(term);
+    if (term !== text.trim()) setText(term);
+  }
   const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const go = React.useCallback(

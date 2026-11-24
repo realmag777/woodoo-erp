@@ -1,9 +1,10 @@
 // The schema resolver (DIRECTRICES 1.6, 11.2): the effective schema of a model for one actor —
 // its code definition, plus its active custom fields from a CustomFieldSource, minus what the
-// actor may not see or do. Every surface (list, record, form, filters, CSV; later REST, OpenAPI
-// and MCP) reads models only through it. Cached per actor object (one per request); custom
-// field changes invalidate through `invalidate` (2.5 calls it).
-import type { Actor } from "../db";
+// actor may not see or do. Every surface (list, record, form, filters, CSV, JSON Schema; later
+// REST, OpenAPI and MCP) reads models only through it. Cached per actor object (one per
+// request); custom field changes invalidate through `invalidate`.
+import type { Actor, Tx } from "../db";
+import { fieldTypes } from "../fields/registry";
 import type { FieldDef, ResolvedField } from "../fields/types";
 import { RecordError } from "../records/errors";
 import type { RequiredLevel } from "../permissions/types";
@@ -11,18 +12,31 @@ import type { RequiredLevel } from "../permissions/types";
 import { canCreate, canDelete, idColumnOf, pageSizesOf, type ModelRegistry } from "./registry";
 import type { FormSection, ModelDefinition, ModelFieldDef, SortDirection } from "./types";
 
-/** A custom field as its source delivers it (2.5: from the metadata table). */
-export type CustomFieldDef = FieldDef & { readonly key: string };
+/** A custom field as its source delivers it (core/custom-fields: from the metadata table). */
+export type CustomFieldDef = FieldDef & {
+  readonly key: string;
+  /** A column of the list (11.2). */
+  readonly showInList?: boolean;
+  /** Offered as a filter (and in the free-text search for text types, 11.5). */
+  readonly searchable?: boolean;
+  /** Value of a new record that gives none. */
+  readonly defaultValue?: unknown;
+};
 
-/** Port: where custom field definitions come from. 2.4 ships an empty source. */
+/** Port: where custom field definitions come from (core/custom-fields has the Postgres one). */
 export interface CustomFieldSource {
-  /** Active (not archived) custom fields of a model, in their configured order. */
-  fieldsOf(subject: string): Promise<readonly CustomFieldDef[]>;
+  /** Active (not archived) custom fields of a model the actor may read, in configured order. */
+  fieldsOf(subject: string, actor: Actor): Promise<readonly CustomFieldDef[]>;
+  /** The same inside a transaction that already runs as the actor (validation of a write). */
+  fieldsIn?(tx: Tx, subject: string): Promise<readonly CustomFieldDef[]>;
   /** Forget cached definitions (all models when `subject` is omitted). */
   invalidate?(subject?: string): void;
 }
 
-export const emptyCustomFieldSource: CustomFieldSource = { fieldsOf: async () => [] };
+export const emptyCustomFieldSource: CustomFieldSource = {
+  fieldsOf: async () => [],
+  fieldsIn: async () => [],
+};
 
 export interface ModelAccess {
   readonly read: boolean;
@@ -78,12 +92,20 @@ export interface SchemaResolver {
   invalidate(subject?: string): void;
 }
 
-function resolveCustom(field: CustomFieldDef): ResolvedField {
+/** A custom field as every surface sees it: its type's definition, stored under its key. */
+export function resolveCustomField(field: CustomFieldDef): ResolvedField {
+  // The list and filter flags are the resolver's business, not the field's.
+  const definition: Record<string, unknown> = { ...field };
+  delete definition.showInList;
+  delete definition.searchable;
+  delete definition.defaultValue;
+  const defaultValue = field.defaultValue;
   return {
-    ...field,
+    ...definition,
     storage: { kind: "custom", key: field.key },
     custom: true,
     writable: !field.readOnly,
+    ...(defaultValue !== undefined && defaultValue !== null ? { defaultValue } : {}),
   } as ResolvedField;
 }
 
@@ -102,7 +124,7 @@ export function createSchemaResolver({
       can(actor, subject, "read"),
       can(actor, subject, "write"),
       can(actor, subject, "delete"),
-      customFields.fieldsOf(subject),
+      customFields.fieldsOf(subject, actor),
     ]);
 
     const builtin = models.builtinFields(subject);
@@ -115,10 +137,11 @@ export function createSchemaResolver({
       }),
     );
     const builtinKeys = new Set(builtin.map((field) => field.key));
-    // A custom field never shadows a built-in one (2.5 refuses such keys at creation).
-    const customFieldsResolved = custom
-      .filter((field) => !builtinKeys.has(field.key))
-      .map(resolveCustom);
+    // A custom field never shadows a built-in one (the service refuses such keys at creation).
+    const active = custom.filter((field) => !builtinKeys.has(field.key));
+    const customFieldsResolved = active.map(resolveCustomField);
+    const customKeys = (keep: (field: CustomFieldDef) => boolean) =>
+      active.filter(keep).map((field) => field.key);
     const fields = [...builtin.filter((field) => !hidden.has(field.key)), ...customFieldsResolved];
     const byKey = new Map(fields.map((field) => [field.key, field]));
     const pick = (keys: readonly string[]) =>
@@ -153,14 +176,20 @@ export function createSchemaResolver({
       recordPath: definition.recordPath,
       fields,
       list: {
-        columns: pick(definition.list.columns),
+        columns: pick([...definition.list.columns, ...customKeys((f) => f.showInList === true)]),
         defaultSort: sortField,
         pageSizes: pageSizesOf(definition),
       },
       form: sections,
       custom: customFieldsResolved,
-      search: pick(definition.search),
-      filters: pick(definition.filters),
+      search: pick([
+        ...definition.search,
+        ...customKeys((f) => f.searchable === true && fieldTypes[f.type].searchable),
+      ]),
+      filters: pick([
+        ...definition.filters,
+        ...customKeys((f) => f.searchable === true && fieldTypes[f.type].operators.length > 0),
+      ]),
       access: {
         read,
         create: write && canCreate(definition),

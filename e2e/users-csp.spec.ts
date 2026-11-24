@@ -93,3 +93,25 @@ test("users list, filters, record form, toast and undo dialog raise no CSP viola
 
   expect(problems).toEqual([]);
 });
+
+test("custom fields page: dialog, selects, switches and preview raise no CSP violation", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const c = es.customFields;
+  const problems = await watch(page);
+  await signIn(page, demoUser("admin"));
+  await page.goto("/settings/custom-fields");
+  await page.getByRole("button", { name: c.add }).click();
+  const dialog = page.getByRole("dialog", { name: c.form.createTitle });
+  await dialog.getByRole("textbox", { name: /^Etiqueta \(español\)/ }).fill("CSP");
+  await dialog.getByRole("combobox", { name: c.form.type }).click();
+  await page.getByRole("option", { name: c.types.multichoice, exact: true }).click();
+  await dialog.getByRole("switch", { name: c.form.searchable }).click();
+  // An invalid option (no value) comes back as a field error: preview, nothing written.
+  await dialog.getByRole("button", { name: c.form.review }).click();
+  await expect(dialog.getByText(c.form.fixErrors)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  expect(problems).toEqual([]);
+});

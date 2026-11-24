@@ -204,6 +204,24 @@ function references(definition: ModelDefinition): string[] {
   return problems;
 }
 
+/**
+ * Checks the relations between registered models: every relation field must point at one of
+ * them (a model of another module included). Throws ModelDefinitionError for the first model
+ * with a problem, listing all of its problems.
+ */
+export function validateRelationTargets(definitions: readonly ModelDefinition[]): void {
+  const subjects = new Set(definitions.map((definition) => definition.subject));
+  for (const definition of definitions) {
+    const problems = Object.entries(definition.fields)
+      .filter(([, field]) => field.type === "relation" && !subjects.has(field.target))
+      .map(([key, field]) => {
+        const target = field.type === "relation" ? field.target : "";
+        return `fields.${key}: relation to unknown model "${target}"`;
+      });
+    if (problems.length > 0) throw new ModelDefinitionError(definition.subject, problems);
+  }
+}
+
 /** Checks one definition; throws ModelDefinitionError with every problem. */
 export function validateModelDefinition(definition: unknown): ModelDefinition {
   const parsed = definitionSchema.safeParse(definition);

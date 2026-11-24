@@ -38,7 +38,10 @@ Tables and writes (DIRECTRICES 2.3, 3.3, 3.4, 3.6):
 - Every table of a module is created in the module's own migration with RLS policies that call
   `app.can('<module>.<model>', level)` (read for select, write for insert and update; no hard
   delete: models soft-delete), plus `created_at`, `created_by`, `updated_at`, `updated_by`,
-  `deleted_at` and `custom jsonb not null default '{}'` with one GIN index on it (11.1).
+  `deleted_at` and `custom jsonb not null default '{}'` with one GIN index on it (11.1):
+  `create index <table>_custom_gin on app.<table> using gin (custom jsonb_path_ops);`. Custom
+  fields are added to the model in Settings, without code; the generated adapter writes their
+  values as per-key patches of `custom` (core/README.md, stage 2.5).
 - The same migration registers it for audit:
   `select app.enable_audit('app.<table>', '<module>.<model>');`
   — this installs `app.touch_row` (housekeeping columns) and `app.audit_row` (one append-only

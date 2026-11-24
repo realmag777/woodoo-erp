@@ -61,7 +61,7 @@ describe("default role permissions", () => {
       coreCapabilities.filter((capability) => levelOf(rows, role, capability) === "write");
 
     expect(granted("admin")).toEqual([...coreCapabilities]);
-    expect(granted("manager")).toEqual(["audit", "custom_fields", "bulk", "undo"]);
+    expect(granted("manager")).toEqual(["audit", "bulk", "undo"]);
     expect(granted("sales")).toEqual(["undo"]);
     expect(granted("warehouse")).toEqual(["bulk", "undo"]);
     expect(granted("readonly")).toEqual([]);

@@ -89,7 +89,7 @@ Measured on 2026-11-24 from the production build (`next build`, Turbopack) with 
 | `tw-animate-css` 1.4.0 | animation utilities, build-time CSS | — | in the CSS total |
 | `@supabase/ssr` 0.12.7, `@supabase/supabase-js` 2.119.2 | server only | 0 | 0 (checked by `e2e/client-bundle.spec.ts`) |
 
-Stage 2.4 (model engine, generic list and form) added no package: Select, Switch, Checkbox, Dialog, Popover and Drawer are Base UI parts already counted above; the list table is server-rendered.
+Stage 2.4 (model engine, generic list and form) added no package: Select, Switch, Checkbox, Dialog, Popover and Drawer are Base UI parts already counted above; the list table is server-rendered. Stage 2.5 (the custom fields page in Settings) added none either: it is built from the same parts.
 
 Zod's chainable API would add about 90 kB gzip to every page with a form, hence Zod Mini for anything a client component imports (server-only code may use `zod`). `cn/config` is the largest UI helper; if bundles grow, its build-time tables (`cn build`) or `tailwind-merge` are the alternatives.
 

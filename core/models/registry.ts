@@ -4,7 +4,7 @@ import type { ResolvedField } from "../fields/types";
 
 import { isModelSubject } from "./subject";
 import type { ModelDefinition, ModelFieldDef } from "./types";
-import { ModelDefinitionError, validateModelDefinition } from "./validate";
+import { ModelDefinitionError, validateModelDefinition, validateRelationTargets } from "./validate";
 
 export interface ModelRegistry {
   all(): readonly ModelDefinition[];
@@ -57,15 +57,7 @@ export function createModelRegistry(definitions: readonly ModelDefinition[]): Mo
     }
     bySubject.set(definition.subject, definition);
   }
-  for (const definition of bySubject.values()) {
-    for (const [key, field] of Object.entries(definition.fields)) {
-      if (field.type === "relation" && !bySubject.has(field.target)) {
-        throw new ModelDefinitionError(definition.subject, [
-          `fields.${key}: relation to unknown model "${field.target}"`,
-        ]);
-      }
-    }
-  }
+  validateRelationTargets([...bySubject.values()]);
 
   const resolved = new Map<string, readonly ResolvedField[]>(
     [...bySubject].map(([subject, definition]) => [

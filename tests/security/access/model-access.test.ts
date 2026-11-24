@@ -1,7 +1,8 @@
 // Generated access-control suite (DIRECTRICES 14.1, 2.3, 2.4): every registered model (the
 // core's, the modules', and a fixture model with every field type) × every role × list, get,
 // create, update, delete, CSV export — through the services, directly in the database under RLS,
-// and through the HTTP surface (CSV route handler, form server action) — plus IDOR attempts. The
+// and through the HTTP surface (CSV route handler, form server action) — plus IDOR attempts and
+// the custom field definitions of every model (capability + model levels, 2.5). The
 // expectation of each case comes from the model definition (expectedAccess). A last test proves
 // the suite is not vacuous: with one permission default changed in a copy of a definition, the
 // same observations no longer match.
@@ -17,6 +18,7 @@ import { formFields } from "@/core/views/record-actions";
 import { modules } from "@/modules";
 import { createAllTypesModel, type AllTypesModel } from "@/tests/fixtures/models/all-types";
 import {
+  asSystem,
   closeFixtureDb,
   createTestUser,
   deleteTestUsers,
@@ -27,8 +29,10 @@ import {
 import {
   actions,
   expectedAccess,
+  expectedCustomFields,
   expectedDatabase,
   fixtureTableName,
+  observeCustomFields,
   observeDatabase,
   prepareModel,
   sampleValues,
@@ -263,6 +267,48 @@ describe.skipIf(skipDb)("generated access-control suite", () => {
     expect(outcomes.some((o) => o.actual)).toBe(true);
     expect(outcomes.some((o) => !o.actual)).toBe(true);
   }, 300_000);
+
+  it("gives custom field definitions the custom_fields capability and the model's own levels", async () => {
+    // One definition per model (as the admin, through the service), so readers have one to see.
+    const seen: string[] = [];
+    try {
+      for (const definition of definitions) {
+        const preview = await engine.customFields.previewCreate(users.admin.actor, {
+          subject: definition.subject,
+          key: `acc_visible_${Math.random().toString(36).slice(2, 8)}`,
+          type: "text",
+          labels: { es: "Visible" },
+        });
+        await engine.customFields.apply(users.admin.actor, preview.token as string, preview.count);
+        seen.push(definition.subject);
+      }
+      const mismatches: unknown[] = [];
+      let allowed = 0;
+      for (const definition of definitions) {
+        for (const role of roles) {
+          const expected = expectedCustomFields(definition, role);
+          const actual = await observeCustomFields(engine, definition, users[role].actor, role);
+          const wanted = {
+            read: expected.read,
+            createService: expected.create,
+            createDatabase: expected.create,
+          };
+          if (JSON.stringify(actual) !== JSON.stringify(wanted)) {
+            mismatches.push({ model: definition.subject, role, expected: wanted, actual });
+          }
+          if (actual.createService) allowed++;
+        }
+      }
+      expect(mismatches).toEqual([]);
+      // Both answers occur: only the admin manages fields by default.
+      expect(allowed).toBe(definitions.length);
+    } finally {
+      await asSystem(
+        (tx) =>
+          tx`delete from app.core_custom_fields where subject in ${tx(seen.length > 0 ? seen : [""])}`,
+      );
+    }
+  }, 120_000);
 
   it("is not vacuous: a changed permission default in a copy of a definition is caught", async () => {
     expect(outcomes.length).toBeGreaterThan(0);

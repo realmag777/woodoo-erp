@@ -1,19 +1,29 @@
 // The wired engine (DIRECTRICES 1.6, 1.9, 10.9): one model registry, one schema resolver, one
 // data service, and one record service and change-set engine built from the generated adapters
-// of every enabled model, all sharing the module registry's hooks (events reach module handlers
-// and the Postgres outbox in the write transaction). The app creates one instance per server
-// process from the module list (app/_engine); tests create their own.
+// of every enabled model (plus the adapter of custom field definitions), all sharing the module
+// registry's hooks (events reach module handlers and the Postgres outbox in the write
+// transaction), and the custom field service on top. Custom fields come from app.core_custom_fields
+// (core/custom-fields) into the resolver and into every generated adapter's validation (11.2,
+// 11.3). The app creates one instance per server process from the module list (app/_engine);
+// tests create their own.
 import "server-only";
 
 import type { Actor } from "../db";
 import { createChangeEngine, type ChangeEngine } from "../changes";
 import { createDataService, type DataService } from "../data/service";
+import {
+  createCustomFieldAdapter,
+  createCustomFieldService,
+  createPostgresCustomFieldSource,
+  CUSTOM_FIELD_SUBJECT,
+  type CustomFieldService,
+} from "../custom-fields";
 import { createModelAdapter } from "../models/adapter";
 import { coreModels } from "../models/core";
 import { createModelRegistry, type ModelRegistry } from "../models/registry";
 import {
   createSchemaResolver,
-  emptyCustomFieldSource,
+  resolveCustomField,
   type CustomFieldSource,
   type SchemaResolver,
 } from "../models/resolver";
@@ -44,10 +54,11 @@ export interface Engine {
   readonly data: DataService;
   readonly records: RecordService;
   readonly changes: ChangeEngine;
+  readonly customFields: CustomFieldService;
 }
 
 export interface EngineOptions {
-  /** Custom field definitions (2.5 plugs the metadata table in). Default: none. */
+  /** Custom field definitions. Default: app.core_custom_fields, read as the actor. */
   readonly customFields?: CustomFieldSource;
   /** Default: the Postgres module state (app.core_module_state). */
   readonly moduleState?: ModuleStateStore<Actor>;
@@ -86,22 +97,48 @@ export async function createEngine(
     return !moduleIds.has(owner) || modules.isEnabled(owner);
   };
 
-  const all = createAdapterRegistry(
-    models
-      .all()
-      .map((definition) =>
-        createModelAdapter(definition, { fields: models.builtinFields(definition.subject) }),
-      ),
-  );
+  const customFields = options.customFields ?? createPostgresCustomFieldSource();
+  const all = createAdapterRegistry([
+    ...models.all().map((definition) =>
+      createModelAdapter(definition, {
+        fields: models.builtinFields(definition.subject),
+        // The same definitions the resolver shows, read in the write's own transaction.
+        customFields: async (tx) =>
+          (customFields.fieldsIn ? await customFields.fieldsIn(tx, definition.subject) : []).map(
+            resolveCustomField,
+          ),
+      }),
+    ),
+    createCustomFieldAdapter({
+      builtinKeys: (subject) =>
+        models.get(subject)
+          ? new Set(models.builtinFields(subject).map((field) => field.key))
+          : undefined,
+    }),
+  ]);
   const adapters: AdapterSource = {
-    get: (subject) => (models.get(subject) && isAvailable(subject) ? all.get(subject) : undefined),
+    get: (subject) =>
+      subject === CUSTOM_FIELD_SUBJECT || (models.get(subject) && isAvailable(subject))
+        ? all.get(subject)
+        : undefined,
   };
-  const resolver = createSchemaResolver({
-    models,
-    customFields: options.customFields ?? emptyCustomFieldSource,
-    can,
-    isAvailable,
+  const resolver = createSchemaResolver({ models, customFields, can, isAvailable });
+  const engineChanges = createChangeEngine({
+    adapters,
+    hooks: modules.hooks,
+    ...(options.batchSize ? { batchSize: options.batchSize } : {}),
   });
+  const changes: ChangeEngine = {
+    ...engineChanges,
+    async apply(actor, token, count) {
+      const result = await engineChanges.apply(actor, token, count);
+      // A definition changed (an undo included): cached schemas rebuild on their next use.
+      if (result.written.some((item) => item.subject === CUSTOM_FIELD_SUBJECT)) {
+        resolver.invalidate();
+      }
+      return result;
+    },
+  };
 
   return {
     modules,
@@ -110,10 +147,7 @@ export async function createEngine(
     adapters,
     data: createDataService({ models, resolver }),
     records: createRecordService({ adapters, hooks: modules.hooks }),
-    changes: createChangeEngine({
-      adapters,
-      hooks: modules.hooks,
-      ...(options.batchSize ? { batchSize: options.batchSize } : {}),
-    }),
+    changes,
+    customFields: createCustomFieldService({ models, adapters, changes }),
   };
 }

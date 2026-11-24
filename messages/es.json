@@ -66,6 +66,19 @@
     },
     "data": {
       "invalidQuery": "La búsqueda o los filtros no son válidos."
+    },
+    "customFields": {
+      "notFound": "El campo no existe o no puedes verlo.",
+      "notAModel": "Este modelo no admite campos personalizados.",
+      "invalid": "Revisa los datos del campo.",
+      "keyTaken": "Ya hay un campo con la clave «{key}» en este modelo.",
+      "typeLocked": "Hay registros con valor en «{key}»: el tipo no puede cambiar.",
+      "optionInUse": "La opción «{value}» está en uso: su valor no puede cambiar.",
+      "notArchived": "Archiva el campo «{key}» antes de eliminarlo definitivamente.",
+      "tooManyValues": "Hay demasiados registros con valor ({count}) para eliminarlo de una vez.",
+      "firstOrLast": "El campo ya está en ese extremo.",
+      "noChange": "No hay nada que cambiar.",
+      "tooManyFields": "Este modelo ya tiene {max} campos personalizados (los archivados cuentan). Elimina alguno archivado antes de añadir otro."
     }
   },
   "common": {
@@ -189,7 +202,15 @@
       "deleted": "Registro eliminado",
       "saved": "Cambio guardado",
       "changeSet": "{count, plural, one {# registro modificado} other {# registros modificados}}",
-      "undo": "Deshacer ({count, plural, one {# registro} other {# registros}})"
+      "undo": "Deshacer ({count, plural, one {# registro} other {# registros}})",
+      "customField": {
+        "created": "Campo «{field}» creado",
+        "updated": "Campo «{field}» actualizado",
+        "archived": "Campo «{field}» archivado",
+        "restored": "Campo «{field}» restaurado",
+        "moved": "Campo «{field}» movido",
+        "deleted": "Campo «{field}» eliminado"
+      }
     }
   },
   "models": {
@@ -320,6 +341,138 @@
     },
     "errors": {
       "generic": "No se pudo completar la acción. Inténtalo de nuevo."
+    }
+  },
+  "customFields": {
+    "title": "Campos personalizados",
+    "singular": "Campo personalizado",
+    "description": "Añade campos a un modelo sin programar. Aparecen en el formulario, la lista, los filtros, la exportación CSV y la API.",
+    "model": "Modelo",
+    "add": "Añadir campo",
+    "activeTitle": "Campos activos",
+    "archivedTitle": "Campos archivados",
+    "archivedDescription": "Ocultos en todas partes; sus valores se conservan.",
+    "emptyTitle": "Todavía no hay campos personalizados",
+    "emptyText": "Añade el primer campo de {model}.",
+    "emptyArchived": "No hay campos archivados.",
+    "key": "Clave",
+    "archived": "Archivado",
+    "flags": {
+      "required": "Obligatorio",
+      "showInList": "En la lista",
+      "searchable": "Filtrable"
+    },
+    "missingTranslation": "Falta traducción: {languages}",
+    "actions": {
+      "edit": "Editar «{field}»",
+      "moveUp": "Subir «{field}»",
+      "moveDown": "Bajar «{field}»",
+      "archive": "Archivar «{field}»",
+      "restore": "Restaurar «{field}»",
+      "delete": "Eliminar «{field}» definitivamente",
+      "more": "Más acciones de «{field}»"
+    },
+    "types": {
+      "text": "Texto",
+      "longtext": "Texto largo",
+      "number": "Número",
+      "money": "Importe",
+      "date": "Fecha",
+      "boolean": "Sí / No",
+      "choice": "Opción única",
+      "multichoice": "Opción múltiple"
+    },
+    "columns": {
+      "subject": "Modelo",
+      "key": "Clave",
+      "type": "Tipo",
+      "labels": "Etiqueta",
+      "help": "Ayuda",
+      "required": "Obligatorio",
+      "default_value": "Valor por defecto",
+      "options": "Opciones",
+      "show_in_list": "En la lista",
+      "searchable": "Filtrable",
+      "position": "Posición",
+      "archived_at": "Archivado",
+      "deleted_at": "Eliminado"
+    },
+    "form": {
+      "createTitle": "Nuevo campo",
+      "editTitle": "Editar «{field}»",
+      "label": "Etiqueta ({language})",
+      "labelFallback": "Si la dejas vacía, se muestra la etiqueta en {language}.",
+      "keyHelp": "Minúsculas, números y _. No se puede cambiar después.",
+      "type": "Tipo",
+      "typeHelp": "El tipo solo puede cambiar mientras ningún registro tenga un valor.",
+      "help": "Texto de ayuda ({language})",
+      "required": "Obligatorio",
+      "requiredHelp": "Los registros que ya existen lo pedirán la próxima vez que se guarden.",
+      "showInList": "Mostrar como columna de la lista",
+      "searchable": "Usar en filtros y búsqueda",
+      "defaultValue": "Valor por defecto",
+      "defaultHelp": "Lo reciben los registros nuevos que no indiquen otro valor.",
+      "options": "Opciones",
+      "optionValue": "Valor de la opción {number}",
+      "optionLabel": "Texto de la opción {number} ({language})",
+      "optionsHelp": "El valor no cambia una vez usado; el texto sí puede cambiar.",
+      "addOption": "Añadir opción",
+      "removeOption": "Quitar la opción {number}",
+      "review": "Revisar cambios",
+      "cancel": "Cancelar",
+      "none": "Ninguno",
+      "fixErrors": "Revisa los campos marcados."
+    },
+    "review": {
+      "title": "Revisar cambios",
+      "description": "{count, plural, one {Se escribirá # registro en una operación que podrás deshacer.} other {Se escribirán # registros en una operación que podrás deshacer.}}",
+      "apply": "{count, plural, one {Aplicar a # registro} other {Aplicar a # registros}}",
+      "cancel": "Cancelar",
+      "loading": "Preparando la vista previa…",
+      "field": "Campo",
+      "before": "Antes",
+      "after": "Después",
+      "values": "Valores guardados",
+      "valuesHeld": "{count, plural, one {# registro con valor} other {# registros con valor}}",
+      "valuesRemoved": "Se eliminan",
+      "partial": "Solo se aplicó una parte. Revisa el historial.",
+      "failed": "No se pudo completar. Inténtalo de nuevo.",
+      "deleteTitle": "¿Eliminar «{field}» definitivamente?",
+      "deleteText": "Se elimina el campo y su valor en {count, plural, =0 {ningún registro} one {# registro} other {# registros}}. Justo después puedes deshacerlo desde el aviso o el historial.",
+      "typeCount": "Escribe {count} para confirmar",
+      "deleteConfirm": "{count, plural, =0 {Eliminar el campo} one {Eliminar el campo y # valor} other {Eliminar el campo y # valores}}"
+    },
+    "done": {
+      "create": "Campo creado",
+      "update": "Campo actualizado",
+      "archive": "Campo archivado",
+      "restore": "Campo restaurado",
+      "delete": "Campo eliminado",
+      "move": "Orden actualizado"
+    },
+    "undo": "Deshacer",
+    "errors": {
+      "keyFormat": "Usa de 2 a 40 caracteres: minúsculas, números y _, empezando por una letra.",
+      "keyReserved": "Esta clave está reservada. Elige otra.",
+      "keyBuiltin": "El modelo ya tiene un campo con esta clave. Elige otra.",
+      "keyTaken": "Ya hay un campo con esta clave en este modelo (también cuenta si se archivó o eliminó). Elige otra.",
+      "labelRequired": "Escribe la etiqueta en el idioma principal.",
+      "labelTooLong": "Usa como máximo 120 caracteres.",
+      "helpTooLong": "Usa como máximo 500 caracteres.",
+      "optionsRequired": "Añade al menos una opción.",
+      "optionValue": "Usa de 1 a 40 caracteres: minúsculas, números, - o _.",
+      "optionDuplicate": "Otra opción ya tiene este valor.",
+      "optionLabelRequired": "Escribe el texto en el idioma principal.",
+      "defaultInvalid": "El valor por defecto no es válido para este tipo de campo.",
+      "typeLocked": "Hay registros con valor, así que el tipo no puede cambiar. Crea un campo nuevo.",
+      "optionInUse": "Una opción que quitas o cambias está en uso: mantén su valor (su texto sí puede cambiar)."
+    },
+    "buttons": {
+      "edit": "Editar",
+      "archive": "Archivar",
+      "restore": "Restaurar",
+      "delete": "Eliminar",
+      "back": "Volver"
     }
   }
 }

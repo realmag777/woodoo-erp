@@ -7,6 +7,12 @@ import { SUBJECT_MAX_LENGTH, subjectPattern } from "../models/subject";
 /** Records per change set: a bulk selection or an MCP call never exceeds this. */
 export const MAX_CHANGE_ITEMS = 10_000;
 
+/**
+ * Operation kinds a caller may not name: an undo comes only from previewUndo, a custom field
+ * change only from the custom field service (core/custom-fields).
+ */
+export const RESERVED_KINDS: readonly string[] = ["undo", "custom_field"];
+
 const name = /^[a-z][a-z0-9_]*$/;
 const subject = z.string().max(SUBJECT_MAX_LENGTH).regex(subjectPattern);
 const kind = z.string().max(64).regex(name);
@@ -43,7 +49,7 @@ export const changeItemSchema = z.discriminatedUnion("op", [updateInput, createI
 export const changeSetSchema = z
   .strictObject({
     subject,
-    kind: kind.refine((value) => value !== "undo", "undo is reserved").optional(),
+    kind: kind.refine((value) => !RESERVED_KINDS.includes(value), "reserved kind").optional(),
     summary: summarySchema.optional(),
     items: z.array(changeItemSchema).min(1).max(MAX_CHANGE_ITEMS),
   })
@@ -68,6 +74,18 @@ const plannedItemSchema = z.discriminatedUnion("op", [
   z.strictObject({ op: z.literal("delete"), subject, id: z.uuid() }),
   z.strictObject({ op: z.literal("restore"), subject, id: z.uuid(), values }),
   z.strictObject({ op: z.literal("cancel_create"), subject, id: z.uuid() }),
+  z.strictObject({
+    op: z.literal("restore_custom"),
+    subject,
+    id: z.uuid(),
+    values: z.strictObject({ custom: z.record(z.string().max(40).regex(name), z.unknown()) }),
+  }),
+  z.strictObject({
+    op: z.literal("unset_custom"),
+    subject,
+    id: z.uuid(),
+    keys: z.array(z.string().max(40).regex(name)).min(1).max(50),
+  }),
 ]);
 
 export const plannedChangeSetSchema = z.strictObject({

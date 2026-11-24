@@ -264,8 +264,11 @@ export async function ListView({
         <SearchBox
           label={t("views.list.searchLabel")}
           placeholder={t("views.list.searchPlaceholder")}
+          term={query.q}
         />
         <FilterPanel
+          // A new filter set remounts the panel: its uncontrolled inputs start from the URL.
+          key={searchParamsOf({ filters: query.filters }).toString()}
           filters={filterDescriptors(schema, query, context)}
           activeCount={query.filters.length}
           sort={{

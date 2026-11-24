@@ -20,7 +20,7 @@ import { logger } from "../logger";
 import { canInTransaction, requirePermission } from "../permissions/can";
 import { PermissionError } from "../permissions/errors";
 import type { RequiredLevel } from "../permissions/types";
-import { requireAdapter, type AdapterSource } from "../records/adapter";
+import { requireAdapter, requirePublicAdapter, type AdapterSource } from "../records/adapter";
 import { emitRecordSaved, type WriteContext } from "../records/context";
 import { translateWriteError } from "../records/db-errors";
 import { RecordError } from "../records/errors";
@@ -32,6 +32,7 @@ import {
   readOperation,
   resumeOperation,
   type OperationReport,
+  type OperationRow,
   type OperationSummary,
 } from "../records/operations";
 
@@ -49,7 +50,13 @@ import type {
   PreviewResult,
   UndoPreviewResult,
 } from "./types";
-import { buildUndoPlan, checkUndoable, findOverwrites, readAuditEntries } from "./undo";
+import {
+  buildUndoPlan,
+  checkUndoable,
+  findOverwrites,
+  readAuditEntries,
+  type AuditEntry,
+} from "./undo";
 import { writeItem, type Written } from "./write";
 
 /** Records per batch transaction (DIRECTRICES 13.3). */
@@ -62,8 +69,23 @@ export interface ChangeEngineDeps {
   readonly batchSize?: number;
 }
 
+/** A change set built by a core service (custom fields), with requests it planned itself. */
+export interface ServicePlanInput {
+  /** A registered kind other than `undo`. */
+  readonly kind: string;
+  readonly subject: string;
+  readonly summary: OperationSummary;
+  readonly requests: readonly PlanRequest[];
+}
+
 export interface ChangeEngine {
   preview(actor: Actor, changeSet: ChangeSetInput): Promise<PreviewResult>;
+  /**
+   * Preview of a change set a core service built (it may hold `unset_custom` and target
+   * internal-only adapters). Same rights, plan, token and count as `preview`; never reachable
+   * from MCP or REST input.
+   */
+  previewPlan(actor: Actor, input: ServicePlanInput): Promise<PreviewResult>;
   previewUndo(actor: Actor, operationId: string): Promise<UndoPreviewResult>;
   apply(actor: Actor, token: string, confirmedCount: number): Promise<ApplyResult>;
 }
@@ -80,10 +102,18 @@ function requiredLevels(kind: string, items: readonly { op: string; subject: str
   return levels;
 }
 
-/** Capability a change set needs besides model rights: `undo`, or `bulk` for > 1 record. */
+/** Capabilities that come with an operation kind, whatever the number of records. */
+const kindCapabilities: Readonly<Record<string, string>> = {
+  undo: "undo",
+  custom_field: "custom_fields",
+};
+
+/**
+ * Capability a change set needs besides model rights: the kind's own (`undo`, `custom_fields`),
+ * or `bulk` for more than one record.
+ */
 function requiredCapability(kind: string, count: number): string | null {
-  if (kind === "undo") return "undo";
-  return count > 1 ? "bulk" : null;
+  return kindCapabilities[kind] ?? (count > 1 ? "bulk" : null);
 }
 
 async function checkRightsInTransaction(
@@ -98,6 +128,35 @@ async function checkRightsInTransaction(
   for (const [subject, level] of requiredLevels(kind, items)) {
     if (!(await canInTransaction(tx, subject, level))) {
       throw new PermissionError("forbidden", { subject, level });
+    }
+  }
+}
+
+/**
+ * An undo needs what the operation it undoes needed (besides `undo` and write on every subject):
+ * the kind's capability (`custom_fields`, or `bulk` for more than one record) and `delete` on
+ * every subject where it set or cleared `deleted_at` (a soft delete, or a custom field's hard
+ * delete, which app.can gives only to the admin in person). Checked at preview and again at
+ * apply, so a key or a role that could not have done the change cannot undo it either.
+ */
+export async function checkUndoRights(
+  tx: Tx,
+  operation: Pick<OperationRow, "kind" | "recordCount">,
+  entries: readonly AuditEntry[],
+): Promise<void> {
+  const capability =
+    operation.kind === "undo" ? null : requiredCapability(operation.kind, operation.recordCount);
+  if (capability && !(await canInTransaction(tx, capability, "write"))) {
+    throw new PermissionError("forbidden", { subject: capability, level: "write" });
+  }
+  const deleting = new Set(
+    entries
+      .filter((entry) => entry.changedFields.includes("deleted_at"))
+      .map((entry) => entry.subject),
+  );
+  for (const subject of deleting) {
+    if (!(await canInTransaction(tx, subject, "delete"))) {
+      throw new PermissionError("forbidden", { subject, level: "delete" });
     }
   }
 }
@@ -219,6 +278,11 @@ export function createChangeEngine({
     if (planned.items.length !== preview.record_count)
       throw new ChangeError("confirmation_invalid");
     await checkRightsInTransaction(tx, planned.kind, planned.items);
+    if (planned.undoOf) {
+      const origin = await readOperation(tx, planned.undoOf);
+      if (!origin) throw new ChangeError("operation_not_found");
+      await checkUndoRights(tx, origin, await readAuditEntries(tx, planned.undoOf));
+    }
 
     const recheck = await planRequests(tx, adapters, planned.items.map(requestOf), {
       lock: false,
@@ -337,6 +401,36 @@ export function createChangeEngine({
     });
   }
 
+  /** Rights, plan (strict) and stored preview of a change set; shared by both previews. */
+  async function planAndStore(
+    actor: Actor,
+    kind: string,
+    subject: string,
+    summaryOf: ((count: number) => OperationSummary) | OperationSummary,
+    requests: readonly PlanRequest[],
+  ): Promise<PreviewResult> {
+    const capability = requiredCapability(kind, requests.length);
+    if (capability) await requirePermission(actor, capability, "write");
+    for (const [target, level] of requiredLevels(kind, requests)) {
+      await requirePermission(actor, target, level);
+    }
+
+    return run(actor, subject, async (tx) => {
+      // Only registered kinds: history labels cannot be invented through MCP or REST.
+      if (!(await isOperationKind(tx, kind))) {
+        throw new ChangeError("invalid_change_set", { issues: ["kind"] });
+      }
+      const plan = await planRequests(tx, adapters, requests, { lock: false, strict: true });
+      const planned: PlannedChangeSet = {
+        kind,
+        subject,
+        summary: typeof summaryOf === "function" ? summaryOf(plan.planned.length) : summaryOf,
+        items: plan.planned.map((entry) => entry.item),
+      };
+      return storePreview(tx, actor, planned, plan);
+    });
+  }
+
   return {
     async preview(actor, input) {
       const parsed = changeSetSchema.safeParse(input);
@@ -347,33 +441,30 @@ export function createChangeEngine({
       const requests: PlanRequest[] = changeSet.items.map(
         (item) => ({ ...item, subject: item.subject ?? changeSet.subject }) as PlanRequest,
       );
-      requireAdapter(adapters, changeSet.subject);
-      requests.forEach((request) => requireAdapter(adapters, request.subject));
+      // Internal-only models (custom field definitions) change only through their service.
+      requirePublicAdapter(adapters, changeSet.subject);
+      requests.forEach((request) => requirePublicAdapter(adapters, request.subject));
       const kind = changeSet.kind ?? (requests.length > 1 ? "bulk" : "save");
-      const capability = requiredCapability(kind, requests.length);
-      if (capability) await requirePermission(actor, capability, "write");
-      for (const [subject, level] of requiredLevels(kind, requests)) {
-        await requirePermission(actor, subject, level);
-      }
+      return planAndStore(
+        actor,
+        kind,
+        changeSet.subject,
+        changeSet.summary ??
+          ((count) => ({
+            key: kind === "save" ? "operations.summary.saved" : "operations.summary.changeSet",
+            params: { subject: changeSet.subject, count },
+          })),
+        requests,
+      );
+    },
 
-      return run(actor, changeSet.subject, async (tx) => {
-        // Only registered kinds: history labels cannot be invented through MCP or REST.
-        if (!(await isOperationKind(tx, kind))) {
-          throw new ChangeError("invalid_change_set", { issues: ["kind"] });
-        }
-        const plan = await planRequests(tx, adapters, requests, { lock: false, strict: true });
-        const summary: OperationSummary = changeSet.summary ?? {
-          key: kind === "save" ? "operations.summary.saved" : "operations.summary.changeSet",
-          params: { subject: changeSet.subject, count: plan.planned.length },
-        };
-        const planned: PlannedChangeSet = {
-          kind,
-          subject: changeSet.subject,
-          summary,
-          items: plan.planned.map((entry) => entry.item),
-        };
-        return storePreview(tx, actor, planned, plan);
-      });
+    async previewPlan(actor, input) {
+      if (input.kind === "undo" || input.requests.length === 0) {
+        throw new ChangeError("invalid_change_set", { issues: ["kind"] });
+      }
+      requireAdapter(adapters, input.subject);
+      input.requests.forEach((request) => requireAdapter(adapters, request.subject));
+      return planAndStore(actor, input.kind, input.subject, input.summary, input.requests);
     },
 
     async previewUndo(actor, operationId) {
@@ -398,7 +489,8 @@ export function createChangeEngine({
         if (entries.length !== total)
           throw new PermissionError("forbidden", { subject: operation.subject });
 
-        const undo = await buildUndoPlan(tx, adapters, entries);
+        await checkUndoRights(tx, operation, entries);
+        const undo = await buildUndoPlan(tx, adapters, entries, operation);
         for (const [subject] of requiredLevels("undo", undo.requests)) {
           if (!(await canInTransaction(tx, subject, "write"))) {
             throw new PermissionError("forbidden", { subject, level: "write" });

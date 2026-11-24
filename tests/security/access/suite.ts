@@ -14,7 +14,7 @@ import type { ResolvedField } from "@/core/fields/types";
 import { runQuery } from "@/core/models/query";
 import { canCreate, canDelete, idColumnOf } from "@/core/models/registry";
 import type { ModelDefinition } from "@/core/models/types";
-import { roles, type PermissionLevel, type Role } from "@/core/permissions";
+import { coreCapabilityDefaults, roles, type PermissionLevel, type Role } from "@/core/permissions";
 import { asSystem, createTestUser, type TestUser } from "@/tests/helpers/db";
 
 export const actions = ["list", "get", "create", "update", "delete", "export"] as const;
@@ -275,4 +275,65 @@ export async function observeDatabase(
 /** A unique table name for a fixture model. */
 export function fixtureTableName(): string {
   return `t_acc_${randomUUID().replace(/-/g, "").slice(0, 10)}`;
+}
+
+// --- Custom field definitions (DIRECTRICES 11, 2.6) ----------------------------------------------
+
+/**
+ * What `role` may do with the custom fields of a model, from the defaults alone: read the
+ * definitions with read on the model; create them with the `custom_fields` capability (admin by
+ * default) and write on the model — a field never reaches further than the model itself.
+ */
+export function expectedCustomFields(definition: ModelDefinition, role: Role) {
+  const level = rank[defaultLevel(definition, role)];
+  const capability =
+    role === "admin" || coreCapabilityDefaults[role].includes("custom_fields" as never);
+  return { read: level >= rank.read, create: capability && level >= rank.write };
+}
+
+export interface CustomFieldObservation {
+  /** The definitions of the model are visible under RLS. */
+  readonly read: boolean;
+  /** The service accepted a preview of a new field. */
+  readonly createService: boolean;
+  /** RLS let an insert of a definition through (the audit trigger then wants an operation). */
+  readonly createDatabase: boolean;
+}
+
+export async function observeCustomFields(
+  engine: Engine,
+  definition: ModelDefinition,
+  actor: Actor,
+  role: Role,
+): Promise<CustomFieldObservation> {
+  const visible = await withActor(actor, (tx) =>
+    runQuery<{ n: number }>(
+      tx,
+      sql`select count(*)::int as n from app.core_custom_fields where subject = ${definition.subject}`,
+    ),
+  );
+  let createService = true;
+  try {
+    await engine.customFields.previewCreate(actor, {
+      subject: definition.subject,
+      key: `acc_${role}`,
+      type: "text",
+      labels: { es: `Acceso ${role}` },
+    });
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "forbidden")) throw error;
+    createService = false;
+  }
+  const insertError = await attempt(actor, (tx) =>
+    runQuery(
+      tx,
+      sql`insert into app.core_custom_fields (subject, key, type, labels)
+        values (${definition.subject}, ${`acc_sql_${role}`}, 'text', '{"es":"SQL"}'::jsonb)`,
+    ),
+  );
+  return {
+    read: (visible[0]?.n ?? 0) > 0,
+    createService,
+    createDatabase: !rlsRefusal(insertError),
+  };
 }

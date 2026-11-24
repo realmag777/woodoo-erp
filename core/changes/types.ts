@@ -55,7 +55,24 @@ export type PlannedItem =
       readonly values: Readonly<Record<string, unknown>>;
     }
   /** Undo of a create. */
-  | { readonly op: "cancel_create"; readonly subject: string; readonly id: string };
+  | { readonly op: "cancel_create"; readonly subject: string; readonly id: string }
+  /** Removes custom field values (hard delete of a custom field, DIRECTRICES 11.6). */
+  | {
+      readonly op: "unset_custom";
+      readonly subject: string;
+      readonly id: string;
+      readonly keys: readonly string[];
+    }
+  /**
+   * Undo of an unset_custom: puts the removed values back (a per-key patch of `custom`), also
+   * into a soft-deleted record, which stays deleted.
+   */
+  | {
+      readonly op: "restore_custom";
+      readonly subject: string;
+      readonly id: string;
+      readonly values: { readonly custom: Readonly<Record<string, unknown>> };
+    };
 
 export type PlannedOp = PlannedItem["op"];
 

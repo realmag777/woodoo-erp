@@ -5,13 +5,16 @@
 import type { ChangeSetInput } from "../changes/types";
 import type { Tx } from "../db";
 import type { ErrorParams } from "../errors";
+import type { ResolvedField } from "../fields/types";
 import { isSubject } from "../models/subject";
 
 import { RecordError } from "./errors";
 
 /**
  * Stored values keyed by column name (custom fields live inside the `custom` column). The
- * audit log stores rows the same way, so undo writes back exactly what it read.
+ * audit log stores rows the same way, so undo writes back exactly what it read. In the values
+ * of `update` and `restore`, `custom` is a per-key patch: a key set to null is removed, keys not
+ * named stay as they are (records/values.ts).
  */
 export type FieldValues = Readonly<Record<string, unknown>>;
 
@@ -25,6 +28,14 @@ export interface AdapterRecord {
 }
 
 export type ValidationMode = "create" | "update";
+
+/**
+ * What validation needs besides the input, loaded once per transaction by `prepare` (e.g. the
+ * model's active custom fields, read as the actor).
+ */
+export interface ValidationContext {
+  readonly customFields?: readonly ResolvedField[];
+}
 
 /** A field-level validation problem: an i18n key, never a raw message (DIRECTRICES 2.5, 4.1). */
 export interface FieldIssue {
@@ -52,9 +63,23 @@ export interface ModelAdapter {
   /**
    * Validates user input with the model's Zod schema. "create" checks required fields;
    * "update" checks a partial patch (with the current record for cross-field rules).
-   * Returns only known fields, normalised.
+   * Returns only known fields, normalised. `context` comes from `prepare` in the same
+   * transaction; without it the adapter validates its built-in fields only.
    */
-  validate(input: unknown, mode: ValidationMode, current?: AdapterRecord): ValidationResult;
+  validate(
+    input: unknown,
+    mode: ValidationMode,
+    current?: AdapterRecord,
+    context?: ValidationContext,
+  ): ValidationResult;
+  /** Loads what `validate` needs, in the caller's transaction (as the actor). */
+  prepare?(tx: Tx): Promise<ValidationContext>;
+  /**
+   * Written only through its own core service (custom field definitions): the generic record
+   * service and change-set preview refuse it; previews that service builds, apply and undo
+   * accept it.
+   */
+  readonly internalOnly?: boolean;
   /** The records with these ids the actor can see; `lock` takes row locks (FOR UPDATE). */
   read(
     tx: Tx,
@@ -100,4 +125,25 @@ export function requireAdapter(source: AdapterSource, subject: string): ModelAda
   const adapter = source.get(subject);
   if (!adapter) throw new RecordError("unknown_subject", { subject });
   return adapter;
+}
+
+/** The adapter of `subject` for a generic write path: never an internal-only one. */
+export function requirePublicAdapter(source: AdapterSource, subject: string): ModelAdapter {
+  const adapter = requireAdapter(source, subject);
+  if (adapter.internalOnly) throw new RecordError("unsupported", { subject });
+  return adapter;
+}
+
+/** Validation contexts of the adapters of `subjects`, loaded once each in `tx`. */
+export async function prepareAdapters(
+  tx: Tx,
+  source: AdapterSource,
+  subjects: Iterable<string>,
+): Promise<Map<string, ValidationContext>> {
+  const contexts = new Map<string, ValidationContext>();
+  for (const subject of new Set(subjects)) {
+    const adapter = requireAdapter(source, subject);
+    contexts.set(subject, adapter.prepare ? await adapter.prepare(tx) : {});
+  }
+  return contexts;
 }

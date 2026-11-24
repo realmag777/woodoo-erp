@@ -8,6 +8,7 @@ export {
   type FieldValues,
   type ModelAdapter,
   type UndoStrategy,
+  type ValidationContext,
   type ValidationMode,
   type ValidationResult,
 } from "./adapter";

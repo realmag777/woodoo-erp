@@ -24,11 +24,13 @@ export default async function SettingsLayout({ children }: LayoutProps<"/setting
     getLocale(),
     getMessages(),
   ]);
-  // The generic views' client texts (form, undo dialog, filters) go only to these pages.
+  // The generic views' client texts (form, undo dialog, filters) and the custom fields page's
+  // go only to these pages.
   const clientMessages = {
     common: messages.common,
     validation: messages.validation,
     views: messages.views,
+    customFields: messages.customFields,
   };
   const theme = parseTheme(store.get(THEME_COOKIE)?.value);
 
@@ -52,10 +54,12 @@ export default async function SettingsLayout({ children }: LayoutProps<"/setting
           </form>
         </div>
       </header>
+      {/* Below 768 px toasts sit at the bottom centre (design.md 13.4): the extra bottom space
+          lets every action scroll clear of a visible toast (10 s with Undo). */}
       <main
         id="content"
         tabIndex={-1}
-        className="flex min-w-0 flex-1 flex-col px-4 py-6 outline-none md:px-6"
+        className="flex min-w-0 flex-1 flex-col px-4 pt-6 pb-40 outline-none md:px-6 md:pb-6"
       >
         <NextIntlClientProvider locale={locale} messages={clientMessages}>
           {children}

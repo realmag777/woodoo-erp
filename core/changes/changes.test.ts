@@ -244,6 +244,7 @@ describe("planning", () => {
 });
 
 describe("undo planning", () => {
+  const save = { kind: "save" };
   const operation = (overrides: Partial<OperationRow>): OperationRow => ({
     id: A,
     kind: "bulk",
@@ -298,11 +299,16 @@ describe("undo planning", () => {
     const adapters = createAdapterRegistry([
       memoryAdapter("t_x", [record(A, { name: "A", qty: 5 }), record(B, { name: "B" })]),
     ]);
-    const plan = await buildUndoPlan(tx, adapters, [
-      entry(1, A, "update", { qty: 1, name: "A0" }, { qty: 2, name: "A0" }, ["qty"]),
-      entry(2, B, "insert", null, { name: "B" }, ["name"]),
-      entry(3, A, "update", { qty: 2, name: "A0" }, { qty: 3, name: "A" }, ["name", "qty"]),
-    ]);
+    const plan = await buildUndoPlan(
+      tx,
+      adapters,
+      [
+        entry(1, A, "update", { qty: 1, name: "A0" }, { qty: 2, name: "A0" }, ["qty"]),
+        entry(2, B, "insert", null, { name: "B" }, ["name"]),
+        entry(3, A, "update", { qty: 2, name: "A0" }, { qty: 3, name: "A" }, ["name", "qty"]),
+      ],
+      save,
+    );
     expect(plan.requests).toEqual([
       { op: "cancel_create", subject: "t_x", id: B },
       { op: "restore", subject: "t_x", id: A, values: { name: "A0", qty: 1 } },
@@ -331,9 +337,12 @@ describe("undo planning", () => {
     const adapters = createAdapterRegistry([
       memoryAdapter("t_x", [record(A, { qty: 5 })], { undoStrategy: strategy }),
     ]);
-    const plan = await buildUndoPlan(tx, adapters, [
-      entry(1, A, "update", { qty: 10 }, { qty: 4 }, ["qty"]),
-    ]);
+    const plan = await buildUndoPlan(
+      tx,
+      adapters,
+      [entry(1, A, "update", { qty: 10 }, { qty: 4 }, ["qty"])],
+      save,
+    );
     expect(plan.requests).toEqual([{ op: "update", subject: "t_x", id: A, patch: { qty: 11 } }]);
   });
 
@@ -352,17 +361,23 @@ describe("undo planning", () => {
       memoryAdapter("t_x", [record(A, { qty: 1, locked })], extra),
     ]);
     await expect(
-      buildUndoPlan(tx, adapters, [
-        entry(1, A, action, { qty: 0 }, action === "delete" ? null : { qty: 1 }, ["qty"]),
-      ]),
+      buildUndoPlan(
+        tx,
+        adapters,
+        [entry(1, A, action, { qty: 0 }, action === "delete" ? null : { qty: 1 }, ["qty"])],
+        save,
+      ),
     ).rejects.toMatchObject({ code: "undo_refused", params: { reason } });
   });
 
   it("refuses a model without an adapter", async () => {
     await expect(
-      buildUndoPlan(tx, createAdapterRegistry([]), [
-        entry(1, A, "update", { qty: 0 }, { qty: 1 }, ["qty"]),
-      ]),
+      buildUndoPlan(
+        tx,
+        createAdapterRegistry([]),
+        [entry(1, A, "update", { qty: 0 }, { qty: 1 }, ["qty"])],
+        save,
+      ),
     ).rejects.toMatchObject({
       code: "undo_refused",
       params: { reason: undoRefusalKeys.notSupported },

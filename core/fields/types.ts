@@ -152,6 +152,8 @@ export type ResolvedField = FieldDef & {
   readonly custom: boolean;
   /** Writable through forms, REST and MCP. */
   readonly writable: boolean;
+  /** Value a new record gets when the caller gives none (custom fields, 2.5). */
+  readonly defaultValue?: unknown;
 };
 
 /** Filter operators. Each field type offers a subset (the registry says which). */

@@ -4,8 +4,9 @@
 // per type, the same for built-in and custom fields. Each validates on blur with the type's own
 // rules (fields/validate.ts, the same the server applies) and shows localized messages; server
 // errors arrive through <Form errors> under the field's key.
+import { AlertCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
-import type * as React from "react";
+import * as React from "react";
 
 import { Checkbox } from "@/core/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/core/ui/field";
@@ -25,6 +26,11 @@ export interface FieldInputProps {
   readonly value: unknown;
   readonly context: InputContext;
   readonly disabled?: boolean;
+  /**
+   * Server errors of the field. Single-control fields get them through <Form errors>; a group
+   * of checkboxes (multiple choice) shows them itself.
+   */
+  readonly errors?: readonly string[];
 }
 
 const unreadableKey: Partial<Record<FieldTypeName, ValidationKey>> = {
@@ -168,12 +174,25 @@ function ChoiceInput({ field, value, context, disabled }: FieldInputProps) {
   );
 }
 
-function MultiChoiceInput({ field, value, disabled }: FieldInputProps) {
+function MultiChoiceInput({ field, value, disabled, errors }: FieldInputProps) {
   const selected = new Set(Array.isArray(value) ? value.map(String) : []);
   const options = "options" in field ? field.options : [];
+  const errorId = `${React.useId()}-error`;
+  const invalid = (errors?.length ?? 0) > 0;
   return (
-    <fieldset className="flex min-w-0 flex-col gap-1.5">
-      <legend className="text-sm leading-5 font-medium text-foreground">{field.label}</legend>
+    <fieldset
+      className="flex min-w-0 flex-col gap-1.5"
+      aria-invalid={invalid || undefined}
+      aria-describedby={invalid ? errorId : undefined}
+    >
+      <legend className="text-sm leading-5 font-medium text-foreground">
+        {field.label}
+        {field.required ? (
+          <span aria-hidden="true" className="ms-0.5 text-danger">
+            *
+          </span>
+        ) : null}
+      </legend>
       <div className="flex flex-wrap gap-x-4 gap-y-2 pt-1">
         {options.map((option) => (
           <label key={option.value} className="flex items-center gap-2 text-sm">
@@ -188,6 +207,12 @@ function MultiChoiceInput({ field, value, disabled }: FieldInputProps) {
         ))}
       </div>
       {field.help ? <p className="text-xs text-muted-foreground">{field.help}</p> : null}
+      {invalid ? (
+        <div id={errorId} className="flex items-start gap-1 text-xs text-danger">
+          <AlertCircle aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
+          <span>{errors?.join(" ")}</span>
+        </div>
+      ) : null}
     </fieldset>
   );
 }

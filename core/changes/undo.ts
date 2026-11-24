@@ -5,6 +5,8 @@
 import type { Tx } from "../db";
 import { requireAdapter, type AdapterRecord, type AdapterSource } from "../records/adapter";
 import type { OperationRow } from "../records/operations";
+import { CUSTOM_COLUMN, customDiff } from "../records/values";
+import { CUSTOM_FIELD_KIND, CUSTOM_FIELD_SUBJECT } from "../custom-fields/types";
 
 import { ChangeError, undoRefusalKeys } from "./errors";
 import type { PlanRequest } from "./plan";
@@ -81,13 +83,21 @@ function groupByRecord(entries: readonly AuditEntry[]): RecordGroup[] {
   return [...groups.values()];
 }
 
+/** How a custom field appears in touched fields and overwrite warnings: `custom.<key>`. */
+export function customFieldName(key: string): string {
+  return `${CUSTOM_COLUMN}.${key}`;
+}
+
 function pick(values: Readonly<Record<string, unknown>> | null, fields: readonly string[]) {
   return Object.fromEntries(fields.map((field) => [field, values?.[field] ?? null]));
 }
 
 export interface UndoPlan {
   readonly requests: readonly PlanRequest[];
-  /** Restored fields per record ("*" for a cancelled create), for the overwrite check. */
+  /**
+   * Restored fields per record ("*" for a cancelled create; custom fields as `custom.<key>`),
+   * for the overwrite check.
+   */
   readonly touched: ReadonlyMap<string, ReadonlySet<string>>;
   readonly titles: ReadonlyMap<string, string>;
 }
@@ -120,8 +130,18 @@ export async function buildUndoPlan(
   tx: Tx,
   adapters: AdapterSource,
   entries: readonly AuditEntry[],
+  operation: Pick<OperationRow, "kind">,
 ): Promise<UndoPlan> {
-  const groups = groupByRecord(entries).reverse();
+  const removedValues = operation.kind === CUSTOM_FIELD_KIND;
+  // Last change first; for a custom field operation the definition first, so a refused
+  // definition never leaves values restored under a field that stays deleted.
+  const groups = groupByRecord(entries)
+    .reverse()
+    .sort(
+      (a, b) =>
+        Number(removedValues && b.subject === CUSTOM_FIELD_SUBJECT) -
+        Number(removedValues && a.subject === CUSTOM_FIELD_SUBJECT),
+    );
   for (const group of groups) {
     if (!adapters.get(group.subject)) {
       throw new ChangeError("undo_refused", {
@@ -162,10 +182,33 @@ export async function buildUndoPlan(
     const fields = [...new Set(recordEntries.flatMap((entry) => entry.changedFields))].sort();
     const before = pick(first.before, fields);
     const after = pick((recordEntries.at(-1) as AuditEntry).after, fields);
-    touched.set(key, new Set(fields));
+    // Custom field values: only the keys this operation changed go back (a per-key patch), so
+    // values of other custom fields written since stay (3.6 overwrites only the same fields).
+    const restored: Record<string, unknown> = { ...before };
+    const touchedFields = fields.filter((field) => field !== CUSTOM_COLUMN);
+    if (CUSTOM_COLUMN in restored) {
+      const keys = customDiff(after[CUSTOM_COLUMN], before[CUSTOM_COLUMN]);
+      if (Object.keys(keys).length > 0) restored[CUSTOM_COLUMN] = keys;
+      else delete restored[CUSTOM_COLUMN];
+      touchedFields.push(...Object.keys(keys).map(customFieldName));
+    }
+    touched.set(key, new Set(touchedFields));
     const strategy = adapter.undoStrategy ? adapter.undoStrategy(record, before, after) : "restore";
-    if (strategy === "restore") {
-      requests.push({ op: "restore", subject, id: recordId, values: before });
+    if (removedValues && subject !== CUSTOM_FIELD_SUBJECT) {
+      // The values a field's hard delete removed (unset_custom changes nothing but `custom`):
+      // they go back even into a soft-deleted record, and only on this path (planner).
+      const custom = restored[CUSTOM_COLUMN];
+      if (fields.some((field) => field !== CUSTOM_COLUMN) || !custom) {
+        throw new ChangeError("undo_refused", { reason: undoRefusalKeys.notSupported, subject });
+      }
+      requests.push({
+        op: "restore_custom",
+        subject,
+        id: recordId,
+        values: { custom: custom as Record<string, unknown> },
+      });
+    } else if (strategy === "restore") {
+      requests.push({ op: "restore", subject, id: recordId, values: restored });
     } else if ("refuse" in strategy) {
       throw new ChangeError("undo_refused", { reason: strategy.refuse, subject });
     } else {
@@ -192,9 +235,17 @@ export async function findOverwrites(
     return { subject, record_id: recordId };
   });
   const later = await tx<
-    { subject: string; record_id: string; changed_fields: string[]; operation_id: string | null }[]
+    {
+      subject: string;
+      record_id: string;
+      changed_fields: string[];
+      operation_id: string | null;
+      before_custom: unknown;
+      after_custom: unknown;
+    }[]
   >`
-    select a.subject, a.record_id, a.changed_fields, a.operation_id
+    select a.subject, a.record_id, a.changed_fields, a.operation_id,
+      a.before -> 'custom' as before_custom, a.after -> 'custom' as after_custom
     from app.core_audit_log a
     join jsonb_to_recordset(${tx.json(pairs)}) as p(subject text, record_id uuid)
       on p.subject = a.subject and p.record_id = a.record_id
@@ -205,9 +256,13 @@ export async function findOverwrites(
   for (const row of later) {
     const key = `${row.subject}:${row.record_id}`;
     const restored = plan.touched.get(key) ?? new Set<string>();
-    const fields = restored.has("*")
-      ? row.changed_fields
-      : row.changed_fields.filter((field) => restored.has(field));
+    // A later change of `custom` counts per custom field it changed.
+    const changed = row.changed_fields.flatMap((field) =>
+      field === CUSTOM_COLUMN
+        ? Object.keys(customDiff(row.before_custom, row.after_custom)).map(customFieldName)
+        : [field],
+    );
+    const fields = restored.has("*") ? changed : changed.filter((field) => restored.has(field));
     if (fields.length === 0) continue;
     const warning = warnings.get(key) ?? {
       fields: new Set<string>(),

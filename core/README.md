@@ -92,7 +92,65 @@ The shared foundation of WooDoo. It knows nothing about specific modules (DIRECT
   undo dialog, screen states, slot outlets, and the server logic of the form, undo and CSV
   actions (the app wraps it in server actions and a route handler).
 
-Planned next: custom fields,
-settings and the app shell.
+## Custom fields without code (stage 2.5)
+
+- Database (`supabase/migrations/20261126120000_*`): `app.core_custom_fields` (definitions in
+  metadata, DIRECTRICES 11.1), audited as `core.custom_field`. RLS: read with read on the model;
+  insert and update with the `custom_fields` capability and write on the model, so a field never
+  opens values to anyone the model refuses. `app.can('core.custom_field', level)` follows the
+  capability (allowed on keys: the MCP `custom_fields_*` tools); its `delete` level — the hard
+  delete — only for a person, without key, whose role is admin. A guard keeps the identity (id,
+  subject, key) fixed, refuses a type change while records hold a value and the removal or
+  renaming of an option value in use, keeps a tombstone unchanged, and asks `delete` for any
+  change of `deleted_at`. `app.custom_field_value_count` counts records holding a value.
+- `custom-fields/` — `types.ts` (names, limits, shapes shared with the browser),
+  `definition.ts` (Zod validation of a definition in its stored columns, normalisation, the
+  field definition the resolver merges), `source.ts` (the Postgres `CustomFieldSource`: active
+  fields read as the actor), `adapter.ts` (the internal-only `ModelAdapter` of definitions),
+  `service.ts` (`previewCreate`, `previewUpdate`, `previewArchive`, `previewRestore`,
+  `previewMove`, `previewDelete`, `apply`, `list`, `managedModels`, `valueCount`),
+  `describe.ts` / `view.ts` / `components/` (the Settings page at /settings/custom-fields).
+- Every definition change is a change set of kind `custom_field` on `core.custom_field`, built by
+  the service and previewed with `changes.previewPlan` (the public `preview` refuses the kind and
+  the internal-only adapter): token + exact count → apply → one operation → undo from the audit
+  log. The kind carries the `custom_fields` capability instead of `bulk`.
+- Values live in each model table's `custom` JSONB. Writes of `custom` are **per-key patches**
+  (a key set to null is removed; `records/values.ts`), in the generated adapter's `update` and
+  `restore` alike, so writes to different custom fields of a record never overwrite each other.
+  Undo restores only the keys an operation changed (`customDiff` of its audit before/after), and
+  the overwrite warning names custom fields as `custom.<key>`. Empty values and a custom "no"
+  are stored as no key (a custom yes/no without a key reads as "no").
+- Validation: the generated adapter's `prepare(tx)` loads the model's active custom fields in
+  the write's transaction (as the actor); `validate` checks their values with the field type
+  registry (type, required, choices), refuses archived or unknown keys, and gives new records the
+  field's default. Required fields added later do not invalidate existing records; a save that
+  sends the field (the form sends all) must give a value.
+- Surfaces: the schema resolver merges active fields after the built-in ones (form section
+  "Custom fields" in configured order — `position` orders fields only inside that section, never
+  between built-in sections, list column if `show_in_list`, filter — and free-text
+  search for text types — if `searchable`); CSV, the record page and `models/json-schema.ts`
+  (served at `/api/models/<subject>/schema`, later OpenAPI and MCP) follow. Equality filters on
+  custom choices, yes, numbers, amounts and days use `custom @> …` (the GIN index).
+- Archive hides a field everywhere and keeps its values; restore brings it back. **Hard delete**
+  (admin, of an archived field): one operation that tombstones the definition (`deleted_at`; the
+  key is never reused) and removes the key from every record of the model, soft-deleted ones
+  included, with `unset_custom` items in batches (13.3). Its undo is the ordinary undo of that
+  operation: the definition's `deleted_at` and each record's removed value come back from the
+  audit before-values (3.6) — no snapshot is kept anywhere else. The undo restores the definition
+  first, then the values with `restore_custom` items: the only undo item that may write into a
+  soft-deleted record (only `custom`, the record stays deleted), and only for the model records
+  of a `custom_field` operation, which change nothing but `custom`. Every other undo leaves a
+  record soft-deleted since alone (reason `deleted`). Undo of a creation archives the field
+  (values written since stay).
+- At most 50 definitions per model (`MAX_CUSTOM_FIELDS`; archived ones count, tombstones do
+  not), checked by the service with a localized error and by the guard (`app.custom_field_limit()`,
+  under a transaction advisory lock per model).
+- Undo rights (all kinds, `changes/engine.ts` `checkUndoRights`): an undo needs what the operation
+  it undoes needed, besides `undo` and write on every subject — the kind's capability
+  (`custom_fields`, or `bulk` for more than one record) and `delete` on every subject where it
+  set or cleared `deleted_at` (a soft delete; a custom field's hard delete, admin only). Checked at
+  preview and again at apply, so a key or role that could not have made a change cannot undo it.
+
+Planned next: settings and the app shell.
 
 Core translations live in `messages/` at the repository root.

@@ -432,14 +432,25 @@ describe.skipIf(skipDb)("change-set engine", () => {
         items: [update(id, { qty: 2 })],
       }),
     ).rejects.toMatchObject({ code: "invalid_change_set", params: { issues: ["kind"] } });
-    const custom = await engine.preview(manager.actor, {
+    // Reserved kinds come only from their own path: undo from previewUndo, custom_field from
+    // the custom field service (it carries the custom_fields capability instead of bulk).
+    for (const reserved of ["undo", "custom_field"]) {
+      await expect(
+        engine.preview(manager.actor, {
+          subject: model.subject,
+          kind: reserved,
+          items: [update(id, { qty: 2 })],
+        }),
+      ).rejects.toMatchObject({ code: "invalid_change_set" });
+    }
+    const named = await engine.preview(manager.actor, {
       subject: model.subject,
-      kind: "custom_field",
+      kind: "bulk",
       items: [update(id, { qty: 2 })],
     });
-    const result = await engine.apply(manager.actor, custom.token as string, 1);
+    const result = await engine.apply(manager.actor, named.token as string, 1);
     const [operation] =
       await sql()`select kind from app.core_operations where id = ${result.operationId}`;
-    expect(operation).toEqual({ kind: "custom_field" });
+    expect(operation).toEqual({ kind: "bulk" });
   });
 });

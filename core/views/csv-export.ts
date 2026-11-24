@@ -16,6 +16,14 @@ import type { ViewContext } from "./format";
 
 const log = logger.child({ area: "csv-export" });
 
+/** The client went away: the export stops at its next batch, nothing is logged as a failure. */
+class ExportCancelled extends Error {
+  constructor() {
+    super("csv export cancelled");
+    this.name = "ExportCancelled";
+  }
+}
+
 function jsonError(status: number, code: string, message: string): Response {
   return Response.json(
     { error: { code, message } },
@@ -53,9 +61,14 @@ export async function csvExportResponse(
 
   // start() runs inside the constructor, so the controller is set right away.
   let controller!: ReadableStreamDefaultController<Uint8Array>;
+  let cancelled = false;
   const stream = new ReadableStream<Uint8Array>({
     start(streamController) {
       controller = streamController;
+    },
+    // The client disconnected: the next write throws, which ends the export's transaction.
+    cancel() {
+      cancelled = true;
     },
   });
   let started!: () => void;
@@ -65,6 +78,7 @@ export async function csvExportResponse(
   const run = engine.data.exportCsv(actor, subject, listInputFromSearchParams(params), {
     context,
     write: (chunk) => {
+      if (cancelled) throw new ExportCancelled();
       controller.enqueue(encoder.encode(chunk));
       started();
     },
@@ -78,10 +92,22 @@ export async function csvExportResponse(
     return exportError(error, context, subject);
   }
   run.then(
-    () => controller.close(),
+    () => {
+      // A stream the client already cancelled refuses close(); nothing is left to send.
+      try {
+        controller.close();
+      } catch {
+        // already closed or cancelled
+      }
+    },
     (error: unknown) => {
+      if (error instanceof ExportCancelled || cancelled) return;
       log.error("csv export failed while streaming", { subject, error });
-      controller.error(new Error("export failed"));
+      try {
+        controller.error(new Error("export failed"));
+      } catch {
+        // already closed or cancelled
+      }
     },
   );
 

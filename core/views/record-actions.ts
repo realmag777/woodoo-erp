@@ -8,6 +8,8 @@ import { z } from "zod";
 
 import { ChangeError } from "../changes";
 import type { FieldChange, UndoPreviewResult } from "../changes/types";
+import { describeDefinitionChanges } from "../custom-fields/describe";
+import { CUSTOM_FIELD_SUBJECT } from "../custom-fields/types";
 import type { Actor } from "../db";
 import { DataError } from "../data/errors";
 import type { Engine } from "../engine";
@@ -165,6 +167,19 @@ function describeChanges(
   return views;
 }
 
+/** Label of a stored column or of a custom field (`custom.<key>`, core/changes/undo). */
+function fieldLabel(schema: ModelSchema, name: string, context: ViewContext): string {
+  const field = name.startsWith("custom.")
+    ? schema.custom.find(
+        (candidate) =>
+          candidate.storage.kind === "custom" && candidate.storage.key === name.slice(7),
+      )
+    : schema.fields.find(
+        (candidate) => candidate.storage.kind === "column" && candidate.storage.column === name,
+      );
+  return field ? context.label(field.label) : name;
+}
+
 const operationIdSchema = z.uuid();
 
 /** The undo preview of an operation, for the confirmation dialog (design.md 13.3). */
@@ -193,6 +208,18 @@ export async function previewUndoForView(
   };
   const items = [];
   for (const item of preview.items) {
+    // Custom field definitions are not a model with a schema: their own describer labels them.
+    if (item.subject === CUSTOM_FIELD_SUBJECT) {
+      items.push({
+        title: item.title ?? context.t("customFields.singular"),
+        changes: describeDefinitionChanges(item.changes, context).map((change) => ({
+          field: change.field,
+          current: change.before,
+          restored: change.after,
+        })),
+      });
+      continue;
+    }
     const schema = await schemaOf(item.subject);
     items.push({
       title: item.title ?? context.label(schema.label.singular),
@@ -201,15 +228,17 @@ export async function previewUndoForView(
   }
   const overwrites = [];
   for (const warning of preview.overwrites.slice(0, 10)) {
+    if (warning.subject === CUSTOM_FIELD_SUBJECT) {
+      overwrites.push({
+        title: warning.title ?? context.t("customFields.singular"),
+        fields: warning.fields.map((column) => context.t(`customFields.columns.${column}`)),
+      });
+      continue;
+    }
     const schema = await schemaOf(warning.subject);
     overwrites.push({
       title: warning.title ?? context.label(schema.label.singular),
-      fields: warning.fields.map((column) => {
-        const field = schema.fields.find(
-          (candidate) => candidate.storage.kind === "column" && candidate.storage.column === column,
-        );
-        return field ? context.label(field.label) : column;
-      }),
+      fields: warning.fields.map((name) => fieldLabel(schema, name, context)),
     });
   }
   return {

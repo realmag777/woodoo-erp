@@ -3,9 +3,14 @@
 // Preview plans strictly (a change that changes nothing is excluded); apply re-plans leniently
 // to check that the same records are still applicable, with their current values.
 import type { Tx } from "../db";
-import type { AdapterRecord, AdapterSource, ModelAdapter } from "../records/adapter";
-import { requireAdapter } from "../records/adapter";
-import { changedEntries, sameValue } from "../records/values";
+import type {
+  AdapterRecord,
+  AdapterSource,
+  ModelAdapter,
+  ValidationContext,
+} from "../records/adapter";
+import { prepareAdapters, requireAdapter } from "../records/adapter";
+import { CUSTOM_COLUMN, changedEntries, isBag, mergeCustom, sameValue } from "../records/values";
 
 import { exclusionMessageKeys } from "./errors";
 import type { ExcludedItem, ExclusionReason, FieldChange, PlannedItem, PreviewItem } from "./types";
@@ -31,7 +36,19 @@ export type PlanRequest =
       readonly id: string;
       readonly values: Readonly<Record<string, unknown>>;
     }
-  | { readonly op: "cancel_create"; readonly subject: string; readonly id: string };
+  | { readonly op: "cancel_create"; readonly subject: string; readonly id: string }
+  | {
+      readonly op: "unset_custom";
+      readonly subject: string;
+      readonly id: string;
+      readonly keys: readonly string[];
+    }
+  | {
+      readonly op: "restore_custom";
+      readonly subject: string;
+      readonly id: string;
+      readonly values: { readonly custom: Readonly<Record<string, unknown>> };
+    };
 
 export interface PlannedEntry {
   readonly index: number;
@@ -81,6 +98,7 @@ function exclusion(
   };
 }
 
+/** Before → after per column; `custom` shows whole objects (its write is a per-key patch). */
 function changesOf(
   values: Readonly<Record<string, unknown>>,
   current: Readonly<Record<string, unknown>> | undefined,
@@ -88,7 +106,7 @@ function changesOf(
   return Object.entries(values).map(([field, after]) => ({
     field,
     before: current ? (current[field] ?? null) : null,
-    after,
+    after: field === CUSTOM_COLUMN && current ? mergeCustom(current[field], after) : after,
   }));
 }
 
@@ -120,6 +138,7 @@ type Outcome = { planned: PlannedEntry } | { excluded: ExcludedItem };
 
 function planOne(
   adapter: ModelAdapter,
+  context: ValidationContext,
   index: number,
   request: PlanRequest,
   record: AdapterRecord | undefined,
@@ -145,7 +164,7 @@ function planOne(
   });
 
   if (request.op === "create") {
-    const result = adapter.validate(request.values, "create");
+    const result = adapter.validate(request.values, "create", undefined, context);
     if (!result.ok) return exclude("invalid", { issues: result.issues });
     return entry(
       { op: "create", subject: request.subject, values: result.values },
@@ -155,15 +174,21 @@ function planOne(
 
   if (!record) return exclude("not_found");
   // Only a restore that writes deleted_at back (undo of a delete) may touch a soft-deleted
-  // record; anything else on it — an undo of an earlier edit included — is excluded.
-  const revives = request.op === "restore" && "deleted_at" in request.values;
+  // record; anything else on it — an undo of an earlier edit included — is excluded. The one
+  // exception is a deleted custom field: its hard delete removes values from soft-deleted
+  // records too (unset_custom), and only the undo of that operation puts them back there
+  // (restore_custom, built by core/changes/undo.ts); the record stays deleted.
+  const revives =
+    (request.op === "restore" && "deleted_at" in request.values) ||
+    request.op === "unset_custom" ||
+    request.op === "restore_custom";
   if (record.deleted && !revives) return exclude("deleted");
   const locked = adapter.lockedReason?.(record);
   if (locked) return exclude("locked", { params: { reason: locked } });
 
   switch (request.op) {
     case "update": {
-      const result = adapter.validate(request.patch, "update", record);
+      const result = adapter.validate(request.patch, "update", record, context);
       if (!result.ok) return exclude("invalid", { issues: result.issues });
       const patch = strict ? changedEntries(record.values, result.values) : result.values;
       if (Object.keys(patch).length === 0) return exclude("no_change");
@@ -182,18 +207,26 @@ function planOne(
         flagged,
       );
     }
-    case "restore": {
+    case "restore":
+    case "restore_custom": {
       const values = strict ? changedEntries(record.values, request.values) : request.values;
       if (Object.keys(values).length === 0) return exclude("no_change");
-      return entry(
-        { op: "restore", subject: request.subject, id: request.id, values: request.values },
-        changesOf(values, record.values),
-      );
+      return entry({ ...request }, changesOf(values, record.values));
     }
     case "delete":
       return entry({ op: "delete", subject: request.subject, id: request.id }, []);
     case "cancel_create":
       return entry({ op: "cancel_create", subject: request.subject, id: request.id }, []);
+    case "unset_custom": {
+      const current = isBag(record.values[CUSTOM_COLUMN]) ? record.values[CUSTOM_COLUMN] : {};
+      const held = request.keys.filter((key) => Object.hasOwn(current, key));
+      if (strict && held.length === 0) return exclude("no_change");
+      const patch = Object.fromEntries(request.keys.map((key) => [key, null]));
+      return entry(
+        { op: "unset_custom", subject: request.subject, id: request.id, keys: request.keys },
+        [{ field: CUSTOM_COLUMN, before: current, after: mergeCustom(current, patch) }],
+      );
+    }
   }
 }
 
@@ -205,13 +238,19 @@ export async function planRequests(
   options: PlanOptions,
 ): Promise<Plan> {
   const records = await readAll(tx, adapters, requests, options.lock);
+  const contexts = await prepareAdapters(
+    tx,
+    adapters,
+    requests.map((request) => request.subject),
+  );
   const planned: PlannedEntry[] = [];
   const excluded: ExcludedItem[] = [];
   requests.forEach((request, index) => {
     const adapter = requireAdapter(adapters, request.subject);
     const record =
       request.op === "create" ? undefined : records.get(`${request.subject}:${request.id}`);
-    const outcome = planOne(adapter, index, request, record, options.strict);
+    const context = contexts.get(request.subject) ?? {};
+    const outcome = planOne(adapter, context, index, request, record, options.strict);
     if ("planned" in outcome) planned.push(outcome.planned);
     else excluded.push(outcome.excluded);
   });

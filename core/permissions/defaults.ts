@@ -40,12 +40,14 @@ export interface PermissionDefaults {
 
 /**
  * The core's capabilities per role. Admin is not listed: it gets everything (Ross: one admin
- * with full rights), including every model and capability modules add.
+ * with full rights), including every model and capability modules add. `custom_fields` stays
+ * with the admin by default (changing the data model is an owner's decision); an admin may grant
+ * it to managers in Settings.
  */
 export const coreCapabilityDefaults: Readonly<
   Record<Exclude<Role, "admin">, readonly CoreCapability[]>
 > = {
-  manager: ["audit", "custom_fields", "bulk", "undo"],
+  manager: ["audit", "bulk", "undo"],
   sales: ["undo"],
   warehouse: ["bulk", "undo"],
   readonly: [],

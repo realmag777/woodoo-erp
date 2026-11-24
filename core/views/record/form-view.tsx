@@ -124,7 +124,15 @@ export function FormView(props: FormViewProps) {
     if (!field.writable || !canEdit) {
       return <ReadOnlyField key={key} field={field} display={displays[key] ?? ""} />;
     }
-    return <FieldInput key={key} field={field} value={values[key]} context={context} />;
+    return (
+      <FieldInput
+        key={key}
+        field={field}
+        value={values[key]}
+        context={context}
+        errors={fieldErrors[key]}
+      />
+    );
   };
 
   const anyRequired = Object.values(fields).some((field) => field.required && field.writable);

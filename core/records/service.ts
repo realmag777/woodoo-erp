@@ -12,10 +12,11 @@ import type { HookDispatcher } from "../hooks";
 import { requirePermission } from "../permissions/can";
 
 import {
-  requireAdapter,
+  requirePublicAdapter,
   type AdapterRecord,
   type AdapterSource,
   type ModelAdapter,
+  type ValidationContext,
 } from "./adapter";
 import { emitRecordSaved, type WriteContext } from "./context";
 import { translateWriteError } from "./db-errors";
@@ -70,11 +71,12 @@ function invalidInput(subject: string, fields: readonly string[]): RecordError {
 
 function validated(
   adapter: ModelAdapter,
+  context: ValidationContext,
   values: unknown,
   mode: "create" | "update",
   current?: AdapterRecord,
 ) {
-  const result = adapter.validate(values, mode, current);
+  const result = adapter.validate(values, mode, current, context);
   if (!result.ok) {
     throw new RecordError("invalid", { subject: adapter.subject }, { issues: result.issues });
   }
@@ -120,7 +122,7 @@ export function createRecordService({ adapters, hooks }: RecordServiceDeps): Rec
 
   return {
     async save(actor, subject, input) {
-      const adapter = requireAdapter(adapters, subject);
+      const adapter = requirePublicAdapter(adapters, subject);
       const parsed = saveInputSchema.safeParse(input);
       if (!parsed.success) {
         throw invalidInput(subject, [
@@ -131,8 +133,9 @@ export function createRecordService({ adapters, hooks }: RecordServiceDeps): Rec
       await requirePermission(actor, subject, "write");
 
       return run(actor, subject, async (tx) => {
+        const context = adapter.prepare ? await adapter.prepare(tx) : {};
         if (id === undefined) {
-          const clean = validated(adapter, values, "create");
+          const clean = validated(adapter, context, values, "create");
           const operationId = await beginOperation(tx, {
             kind: "save",
             subject,
@@ -144,7 +147,7 @@ export function createRecordService({ adapters, hooks }: RecordServiceDeps): Rec
         }
 
         const current = await readCurrent(tx, adapter, id);
-        const clean = validated(adapter, values, "update", current);
+        const clean = validated(adapter, context, values, "update", current);
         checkUnlocked(adapter, current);
         const patch = changedEntries(current.values, clean);
         if (Object.keys(patch).length === 0) {
@@ -162,7 +165,7 @@ export function createRecordService({ adapters, hooks }: RecordServiceDeps): Rec
     },
 
     async remove(actor, subject, id) {
-      const adapter = requireAdapter(adapters, subject);
+      const adapter = requirePublicAdapter(adapters, subject);
       if (!idSchema.safeParse(id).success) throw invalidInput(subject, ["id"]);
       await requirePermission(actor, subject, "delete");
 

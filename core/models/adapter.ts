@@ -5,7 +5,8 @@
 //
 // Stored values (AdapterRecord.values) are keyed by column, plus `custom` (the JSONB of custom
 // fields) and `deleted_at` for soft-deleting models, in the form the audit log stores them —
-// undo writes back exactly what it read.
+// undo writes back exactly what it read. Writes of `custom` are per-key patches (a key set to
+// null is removed), so writes to different custom fields of a record never overwrite each other.
 import type { Tx } from "../db";
 import {
   fromDb,
@@ -16,16 +17,18 @@ import {
 } from "../fields/registry";
 import { Fragment, ident, join, sql } from "../fields/sql";
 import type { ResolvedField } from "../fields/types";
-import { checkValue, issueParams } from "../fields/validate";
+import { checkValue, isEmptyValue, issueParams, type ValidationKey } from "../fields/validate";
 import type {
   AdapterRecord,
   FieldIssue,
   FieldValues,
   ModelAdapter,
+  ValidationContext,
   ValidationMode,
   ValidationResult,
 } from "../records/adapter";
 import { RecordError } from "../records/errors";
+import { CUSTOM_COLUMN, isBag } from "../records/values";
 
 import { runQuery } from "./query";
 import { canCreate, canDelete, idColumnOf } from "./registry";
@@ -37,10 +40,11 @@ export interface ModelAdapterOptions {
   /** Built-in fields, resolved (the model registry provides them). */
   readonly fields: readonly ResolvedField[];
   /**
-   * Custom fields to validate and store in `custom` (2.5 plugs its source in). Synchronous:
-   * the caller loads them before a write.
+   * The model's active custom fields, read in the write's transaction as the actor (the custom
+   * field source). `prepare` loads them; `validate` checks their values with the same field type
+   * rules as the built-in fields (DIRECTRICES 11.3).
    */
-  readonly customFields?: () => readonly ResolvedField[];
+  readonly customFields?: (tx: Tx) => Promise<readonly ResolvedField[]>;
 }
 
 type Row = Record<string, unknown>;
@@ -51,6 +55,19 @@ function writeValue(field: ResolvedField | undefined, value: unknown): Fragment 
     return sql`array(select jsonb_array_elements_text(${JSON.stringify(value ?? [])}::text::jsonb))`;
   }
   return sql`${value === undefined ? null : (value as string | number | boolean | null)}`;
+}
+
+/** `custom` with a per-key patch applied: keys set to null go, the others are set. */
+function customMerge(patch: unknown): Fragment {
+  const json = JSON.stringify(isBag(patch) ? patch : {});
+  return sql`(${ident(TABLE_ALIAS, CUSTOM_COLUMN)} - array(select e.key from jsonb_each(${json}::text::jsonb) as e where e.value = 'null'::jsonb)) || jsonb_strip_nulls(${json}::text::jsonb)`;
+}
+
+/** A new record's custom object: the patch without its empty keys. */
+function customObject(patch: unknown): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(isBag(patch) ? patch : {}).filter(([, value]) => value !== null),
+  );
 }
 
 export function createModelAdapter(
@@ -69,10 +86,11 @@ export function createModelAdapter(
   );
   const ownedColumns = new Set([
     ...byColumn.keys(),
-    "custom",
+    CUSTOM_COLUMN,
     ...(definition.softDelete ? ["deleted_at"] : []),
   ]);
   const titleField = options.fields.find((field) => field.key === definition.titleField);
+  const builtinKeys = new Set(options.fields.map((field) => field.key));
 
   const returning = join(
     [
@@ -114,8 +132,7 @@ export function createModelAdapter(
   function assignments(values: FieldValues): Fragment {
     return join(
       Object.entries(values).map(([column, value]) => {
-        if (column === "custom")
-          return sql`${ident("custom")} = ${JSON.stringify(value ?? {})}::text::jsonb`;
+        if (column === CUSTOM_COLUMN) return sql`${ident(CUSTOM_COLUMN)} = ${customMerge(value)}`;
         return sql`${ident(column)} = ${writeValue(byColumn.get(column), value)}`;
       }),
       ", ",
@@ -133,36 +150,60 @@ export function createModelAdapter(
     input: unknown,
     mode: ValidationMode,
     current?: AdapterRecord,
+    context?: ValidationContext,
   ): ValidationResult {
     if (input === null || typeof input !== "object" || Array.isArray(input)) {
       return { ok: false, issues: [{ field: "values", messageKey: "validation.invalid" }] };
     }
-    const entries = Object.entries(input as Record<string, unknown>);
     const customFields = new Map(
-      (options.customFields?.() ?? []).map((field) => [field.key, field]),
+      (context?.customFields ?? [])
+        .filter((field) => !builtinKeys.has(field.key))
+        .map((field) => [field.key, field]),
     );
     const issues: FieldIssue[] = [];
     const values: Record<string, unknown> = {};
+    // Per key; null means "no value" (the key is removed from `custom`).
     const customPatch: Record<string, unknown> = {};
 
-    for (const [key, raw] of entries) {
-      const field = writableByKey.get(key) ?? customFields.get(key);
+    const invalid = (field: ResolvedField, rule: ValidationKey) =>
+      issues.push({
+        field: field.key,
+        messageKey: `validation.${rule}`,
+        params: issueParams(field, rule),
+      });
+
+    const takeCustom = (key: string, raw: unknown) => {
+      const field = customFields.get(key);
+      // Unknown, archived or deleted custom fields are not writable (11.3).
       if (!field || !field.writable) {
         issues.push({ field: key, messageKey: "validation.notWritable" });
+        return;
+      }
+      const check = checkValue(field, raw);
+      if (!check.ok) invalid(field, check.key ?? "invalid");
+      // No value is stored as no key; a custom yes/no stores only "yes" (it reads as "no"
+      // without a key, fields/registry fromDb), so an untouched form changes nothing.
+      else
+        customPatch[key] = isEmptyValue(check.value) || check.value === false ? null : check.value;
+    };
+
+    for (const [key, raw] of Object.entries(input as Record<string, unknown>)) {
+      // Stored form (a planned write checked again at apply): `custom` as a per-key patch.
+      if (key === CUSTOM_COLUMN && isBag(raw)) {
+        for (const [customKey, value] of Object.entries(raw)) takeCustom(customKey, value);
+        continue;
+      }
+      const field = writableByKey.get(key);
+      if (!field) {
+        takeCustom(key, raw);
         continue;
       }
       const check = checkValue(field, raw);
       if (!check.ok) {
-        const rule = check.key ?? "invalid";
-        issues.push({
-          field: key,
-          messageKey: `validation.${rule}`,
-          params: issueParams(field, rule),
-        });
+        invalid(field, check.key ?? "invalid");
         continue;
       }
-      if (field.storage.kind === "custom") customPatch[field.storage.key] = check.value;
-      else if (field.storage.kind === "column") {
+      if (field.storage.kind === "column") {
         const column = field.storage.column;
         const previous = current?.values[column];
         // Same value in another spelling (e.g. an instant): keep the stored form, no change.
@@ -172,16 +213,24 @@ export function createModelAdapter(
     }
 
     if (mode === "create") {
-      for (const field of [...writableByKey.values(), ...customFields.values()]) {
+      for (const field of writableByKey.values()) {
         if (field.required && !Object.hasOwn(input, field.key)) {
+          issues.push({ field: field.key, messageKey: "validation.required" });
+        }
+      }
+      for (const field of customFields.values()) {
+        if (!field.writable || Object.hasOwn(customPatch, field.key)) continue;
+        // A new record without a value gets the field's default (SPEC "default value").
+        if (field.defaultValue !== undefined && field.defaultValue !== null) {
+          customPatch[field.key] = field.defaultValue;
+        } else if (field.required) {
           issues.push({ field: field.key, messageKey: "validation.required" });
         }
       }
     }
     if (issues.length > 0) return { ok: false, issues };
     if (Object.keys(customPatch).length > 0) {
-      const base = (current?.values.custom as Record<string, unknown> | undefined) ?? {};
-      values.custom = { ...base, ...customPatch };
+      values[CUSTOM_COLUMN] = mode === "create" ? customObject(customPatch) : customPatch;
     }
     return { ok: true, values };
   }
@@ -201,9 +250,13 @@ export function createModelAdapter(
     );
   }
 
+  const loadCustomFields = options.customFields;
   const adapter: ModelAdapter = {
     subject: definition.subject,
     validate,
+    ...(loadCustomFields
+      ? { prepare: async (tx: Tx) => ({ customFields: await loadCustomFields(tx) }) }
+      : {}),
     async read(tx, ids, readOptions) {
       if (ids.length === 0) return [];
       const rows = await runQuery<Row>(
@@ -232,8 +285,8 @@ export function createModelAdapter(
         )})
           values (${join(
             columns.map((column) =>
-              column === "custom"
-                ? sql`${JSON.stringify(values[column] ?? {})}::text::jsonb`
+              column === CUSTOM_COLUMN
+                ? sql`${JSON.stringify(customObject(values[column]))}::text::jsonb`
                 : writeValue(byColumn.get(column), values[column]),
             ),
             ", ",

@@ -167,7 +167,10 @@ export function selectExpression(field: ResolvedField): Fragment {
 /** A value as read from the database (or the custom JSON) in its canonical JS form. */
 export function fromDb(field: ResolvedField, raw: unknown): unknown {
   if (raw === null || raw === undefined) {
-    return fieldTypes[field.type].family === "list" ? [] : null;
+    const family = fieldTypes[field.type].family;
+    if (family === "list") return [];
+    // A custom yes/no stores only "yes" (11.1): no key reads as "no".
+    return family === "boolean" && field.storage.kind === "custom" ? false : null;
   }
   switch (fieldTypes[field.type].family) {
     case "numeric":
@@ -352,6 +355,12 @@ export function filterCondition(
         if (custom !== null && value === true) return customContains(custom, true);
         return sql`coalesce(${expr}, false) = ${String(value)}::text::boolean`;
       }
+      // A custom number, amount or day: containment, which the GIN index serves (11.5). JSON
+      // numbers compare by value (5 = 5.0); days are stored as YYYY-MM-DD text.
+      if (custom !== null && (type.family === "numeric" || type.family === "money")) {
+        return customContains(custom, Number(value));
+      }
+      if (custom !== null && type.family === "date") return customContains(custom, String(value));
       return sql`${expr} = ${String(value)}${cast}`;
     case "neq":
       if (type.family === "text") {
@@ -453,6 +462,13 @@ export function csvValue(field: ResolvedField, value: unknown, context: FormatCo
 
 /** The JSON Schema of a field's value (OpenAPI and MCP build on it, stages 7 and 8). */
 export function jsonSchema(field: ResolvedField): JsonSchema {
+  const schema = valueSchema(field);
+  return field.defaultValue === undefined || field.defaultValue === null
+    ? schema
+    : { ...schema, default: field.defaultValue };
+}
+
+function valueSchema(field: ResolvedField): JsonSchema {
   const nullable = (schema: Record<string, unknown>): JsonSchema =>
     field.required ? schema : { ...schema, type: [schema.type, "null"] };
   switch (field.type) {
