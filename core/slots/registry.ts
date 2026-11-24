@@ -25,7 +25,17 @@ export interface SlotOptions {
   readonly priority?: number;
   /** Shown only to users who have this permission. */
   readonly permission?: Permission;
+  /**
+   * The i18n keys the entry renders (its label, description…), as `<namespace>.<key>`: the core's
+   * catalog for the core, `<module id>.<key>` in the module's own catalog. A test checks that
+   * every one exists in every language (DIRECTRICES 4.2). Required for the slots whose entries
+   * are text the core lays out (`settings.sections`).
+   */
+  readonly i18nKeys?: readonly string[];
 }
+
+/** Slots whose entries must list their i18n keys. */
+export const slotsWithKeys: readonly SlotName[] = ["settings.sections"];
 
 export interface SlotEntry {
   readonly slot: SlotName;
@@ -33,6 +43,7 @@ export interface SlotEntry {
   readonly component: SlotComponent;
   readonly priority: number;
   readonly permission?: Permission;
+  readonly i18nKeys?: readonly string[];
 }
 
 export interface SlotRegistrar {
@@ -48,6 +59,8 @@ export interface Slots<Ctx> extends SlotRegistrar {
    * of disabled owners and those whose permission `ctx` lacks.
    */
   getSlotEntries(slot: SlotName, ctx: Ctx): Promise<SlotEntry[]>;
+  /** Every registered entry of every slot and owner, whatever the permission (checks, tooling). */
+  listEntries(): SlotEntry[];
 }
 
 export interface SlotsOptions<Ctx> {
@@ -63,9 +76,12 @@ export function createSlots<Ctx>(options: SlotsOptions<Ctx>): Slots<Ctx> {
   const lists = new EntryLists<SlotEntry>();
 
   const forOwner = (owner: string): SlotRegistrar => ({
-    registerSlot(slot, component, { priority = DEFAULT_PRIORITY, permission } = {}) {
+    registerSlot(slot, component, { priority = DEFAULT_PRIORITY, permission, i18nKeys } = {}) {
       if (!isSlotName(slot)) {
         throw new CoreError("slot_invalid_name", "errors.slots.invalidName", { slot });
+      }
+      if (slotsWithKeys.includes(slot) && (i18nKeys ?? []).length === 0) {
+        throw new CoreError("slot_keys_required", "errors.slots.keysRequired", { slot });
       }
       lists.add(slot, owner, priority, {
         slot,
@@ -73,6 +89,7 @@ export function createSlots<Ctx>(options: SlotsOptions<Ctx>): Slots<Ctx> {
         component,
         priority,
         ...(permission ? { permission } : {}),
+        ...(i18nKeys ? { i18nKeys: [...i18nKeys] } : {}),
       });
     },
   });
@@ -89,5 +106,6 @@ export function createSlots<Ctx>(options: SlotsOptions<Ctx>): Slots<Ctx> {
       );
       return entries.filter((_, index) => allowed[index]);
     },
+    listEntries: () => lists.all(),
   };
 }

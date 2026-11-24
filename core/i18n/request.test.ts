@@ -1,5 +1,5 @@
 // The next-intl request configuration: language from the profile, then the guest cookie, then
-// Spanish; the messages of that language and the company time zone.
+// the Settings default, then Spanish; the messages of that language and the company time zone.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getMessages } from "@/messages";
@@ -7,6 +7,8 @@ import { getMessages } from "@/messages";
 const mocks = vi.hoisted(() => ({
   user: null as { user: { locale: string } } | null,
   cookie: undefined as string | undefined,
+  system: null as string | null,
+  systemReads: 0,
 }));
 
 vi.mock("next-intl/server", () => ({
@@ -14,6 +16,12 @@ vi.mock("next-intl/server", () => ({
   getRequestConfig: <F>(fn: F) => fn,
 }));
 vi.mock("@/core/auth/session", () => ({ getCurrentUser: async () => mocks.user }));
+vi.mock("@/core/settings/language", () => ({
+  systemDefaultLanguage: async () => {
+    mocks.systemReads++;
+    return mocks.system;
+  },
+}));
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (name: string) =>
@@ -35,6 +43,8 @@ describe("i18n request config", () => {
   beforeEach(() => {
     mocks.user = null;
     mocks.cookie = undefined;
+    mocks.system = null;
+    mocks.systemReads = 0;
   });
 
   it("renders a guest without a choice in Spanish, Madrid time", async () => {
@@ -62,5 +72,22 @@ describe("i18n request config", () => {
     mocks.user = { user: { locale: "xx" } };
     mocks.cookie = "en";
     expect((await resolve()).locale).toBe("en");
+  });
+
+  it("gives a guest without a choice the Settings default language", async () => {
+    mocks.system = "en";
+    const config = await resolve();
+    expect(config.locale).toBe("en");
+    expect(config.messages).toBe(getMessages("en"));
+  });
+
+  it("does not read the Settings default when the profile or the cookie decides", async () => {
+    mocks.system = "en";
+    mocks.user = { user: { locale: "es" } };
+    expect((await resolve()).locale).toBe("es");
+    mocks.user = null;
+    mocks.cookie = "es";
+    expect((await resolve()).locale).toBe("es");
+    expect(mocks.systemReads).toBe(0);
   });
 });

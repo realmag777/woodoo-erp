@@ -10,6 +10,7 @@ import { z } from "zod";
 import { withActor, type Actor, type Tx } from "../db";
 import type { HookDispatcher } from "../hooks";
 import { requirePermission } from "../permissions/can";
+import { PermissionError } from "../permissions/errors";
 
 import {
   requirePublicAdapter,
@@ -50,6 +51,13 @@ export interface RemoveResult {
 
 export interface RecordService {
   save(actor: Actor, subject: string, input: SaveInput): Promise<SaveResult>;
+  /**
+   * A person changes their own record (the one whose id is their user id) without write on the
+   * model: only the fields its definition lists in `selfEdit`, one operation of kind
+   * `profile_self`, audited as the person, undoable by them. The database keeps it to that row
+   * and those columns (operation_begin, the profile guard and the audit trigger).
+   */
+  saveOwn(actor: Actor, subject: string, values: unknown): Promise<SaveResult>;
   /** Soft delete. */
   remove(actor: Actor, subject: string, id: string): Promise<RemoveResult>;
 }
@@ -60,6 +68,7 @@ const saveInputSchema = z.strictObject({
 });
 
 const idSchema = z.uuid();
+const ownValuesSchema = z.record(z.string(), z.unknown());
 
 function invalidInput(subject: string, fields: readonly string[]): RecordError {
   return new RecordError(
@@ -159,6 +168,36 @@ export function createRecordService({ adapters, hooks }: RecordServiceDeps): Rec
           summary: { key: "operations.summary.updated", params: { subject } },
         });
         const updated = await adapter.update(tx, id, patch);
+        const record = await written(tx, actor, operationId, subject, updated, "update");
+        return { operationId, record, created: false, changed: true };
+      });
+    },
+
+    async saveOwn(actor, subject, values) {
+      const adapter = requirePublicAdapter(adapters, subject);
+      const allowed = new Set(adapter.selfFields ?? []);
+      // People only, in their own name: an agent or integration key never edits a profile.
+      if (actor.kind !== "human" || allowed.size === 0) {
+        throw new PermissionError("forbidden", { subject, level: "write" });
+      }
+      const parsed = ownValuesSchema.safeParse(values);
+      if (!parsed.success) throw invalidInput(subject, ["values"]);
+      const others = Object.keys(parsed.data).filter((key) => !allowed.has(key));
+      if (others.length > 0) throw invalidInput(subject, others);
+
+      return run(actor, subject, async (tx) => {
+        const current = await readCurrent(tx, adapter, actor.userId);
+        const clean = validated(adapter, {}, parsed.data, "update", current);
+        const patch = changedEntries(current.values, clean);
+        if (Object.keys(patch).length === 0) {
+          return { operationId: null, record: current, created: false, changed: false };
+        }
+        const operationId = await beginOperation(tx, {
+          kind: "profile_self",
+          subject,
+          summary: { key: "operations.summary.ownProfile", params: { subject } },
+        });
+        const updated = await adapter.update(tx, actor.userId, patch);
         const record = await written(tx, actor, operationId, subject, updated, "update");
         return { operationId, record, created: false, changed: true };
       });

@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { CoreError } from "../errors";
 import { fieldTypes } from "../fields/registry";
-import { statusTones } from "../fields/types";
+import { statusTones, textFormats } from "../fields/types";
 import { permissionLevels, roles } from "../permissions/types";
 
 import { modelSubjectPattern, SUBJECT_MAX_LENGTH } from "./subject";
@@ -52,7 +52,8 @@ const base = {
 };
 
 const option = z.strictObject({
-  value: z.string().regex(/^[a-z0-9_-]{1,40}$/),
+  // Code-defined values may use capitals (ISO codes such as "EUR"); custom fields keep lower case.
+  value: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/),
   label,
   tone: z.enum(statusTones).optional(),
 });
@@ -63,6 +64,7 @@ const fieldSchema = z.discriminatedUnion("type", [
     type: z.enum(["text", "longtext", "email", "phone"]),
     min: z.number().int().min(0).optional(),
     max: z.number().int().min(1).max(100_000).optional(),
+    format: z.enum(textFormats).optional(),
   }),
   z.strictObject({
     ...base,
@@ -157,6 +159,20 @@ const definitionSchema = z.strictObject({
   undoStrategy: z
     .custom<ModelDefinition["undoStrategy"]>((v) => typeof v === "function")
     .optional(),
+  dataColumns: z
+    .record(
+      z.string().regex(identifierPattern),
+      z.strictObject({
+        label: i18nKey,
+        json: z.boolean(),
+        parse: z.custom<(value: unknown, current?: unknown) => unknown>(
+          (v) => typeof v === "function",
+        ),
+        describe: z.custom<(value: unknown) => unknown>((v) => typeof v === "function"),
+      }),
+    )
+    .optional(),
+  selfEdit: z.strictObject({ fields: z.array(fieldKey).min(1) }).optional(),
 });
 
 function references(definition: ModelDefinition): string[] {
@@ -179,6 +195,8 @@ function references(definition: ModelDefinition): string[] {
     const field = fields[key];
     if (field?.expression && !field.readOnly)
       problems.push(`fields.${key}: an expression is read-only`);
+    if (field && "format" in field && field.format !== undefined && field.type !== "text")
+      problems.push(`fields.${key}: a format belongs to a text field`);
   }
   definition.list.columns.forEach((key, i) => check(`list.columns.${i}`, key));
   check("list.defaultSort", definition.list.defaultSort.field, (f) => fieldTypes[f.type].sortable);
@@ -201,6 +219,15 @@ function references(definition: ModelDefinition): string[] {
   if (definition.operations?.delete && !definition.softDelete) {
     problems.push("operations.delete: needs softDelete (hard deletes never happen)");
   }
+  const fieldColumns = new Set(Object.entries(fields).map(([key, field]) => field.column ?? key));
+  for (const column of Object.keys(definition.dataColumns ?? {})) {
+    if (fieldColumns.has(column) || reservedKeys.has(column) || column === "deleted_at") {
+      problems.push(`dataColumns: "${column}" is a field or a reserved column`);
+    }
+  }
+  (definition.selfEdit?.fields ?? []).forEach((key, i) =>
+    check(`selfEdit.fields.${i}`, key, (f) => !f.readOnly && !f.expression),
+  );
   return problems;
 }
 

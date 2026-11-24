@@ -24,7 +24,7 @@ Models (DIRECTRICES 1.6):
 
 - Each model is one `defineModel({ subject: '<module>.<model>', table, label, fields, list, form,
 search, filters, titleField, statusField?, softDelete, operations?, permissions, keyAccess?,
-recordPath?, lockedReason?, undoStrategy? })` from `@/core/models/define`, listed in the
+recordPath?, lockedReason?, undoStrategy?, dataColumns? })` from `@/core/models/define`, listed in the
   manifest's `models`. Its default role levels are its `permissions` (the manifest's
   `permissions.defaults` hold capabilities only). Field types and their behaviour come from the
   field type registry (`@/core/fields`). The core builds the list and record pages, filters, CSV

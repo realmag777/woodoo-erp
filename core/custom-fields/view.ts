@@ -19,10 +19,11 @@ import type { ViewContext } from "../views/format";
 import { errorText } from "../views/record-actions";
 
 import { describeDefinitionChanges } from "./describe";
-import { CustomFieldError } from "./errors";
+import { CustomFieldError, customFieldErrorMessageKeys } from "./errors";
 import type { CustomFieldPreview } from "./service";
 import {
   CUSTOM_FIELD_SUBJECT,
+  MAX_CUSTOM_FIELDS,
   missingLabelLanguages,
   type CustomFieldDefinition,
   type LocalizedText,
@@ -235,7 +236,17 @@ export async function applyCustomFieldForView(
   try {
     const result = await engine.customFields.apply(actor, parsed.data.token, parsed.data.count);
     if (result.status !== "applied") {
-      return { status: "error", message: context.t("customFields.review.partial") };
+      // The limit per model, reached between preview and apply (a concurrent creation): the
+      // database names it (constraint core_custom_fields_limit), so say so.
+      const tooMany = result.failed.some(
+        (item) => item.reason === customFieldErrorMessageKeys.too_many_fields,
+      );
+      return {
+        status: "error",
+        message: tooMany
+          ? context.t(customFieldErrorMessageKeys.too_many_fields, { max: MAX_CUSTOM_FIELDS })
+          : context.t("customFields.review.partial"),
+      };
     }
     return {
       status: "applied",

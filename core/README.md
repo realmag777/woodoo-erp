@@ -151,6 +151,55 @@ The shared foundation of WooDoo. It knows nothing about specific modules (DIRECT
   set or cleared `deleted_at` (a soft delete; a custom field's hard delete, admin only). Checked at
   preview and again at apply, so a key or role that could not have made a change cannot undo it.
 
-Planned next: settings and the app shell.
+## Settings, languages, self-edit (stage 2.6a)
+
+- Database (`supabase/migrations/20261127120000_*`): `app.core_settings` — one row (`singleton`),
+  the core model `core.settings`: company data, address, currency, the language of first visits,
+  the logo's object name, and the tax rates and invoice series as JSONB arrays checked by
+  `app.valid_tax_rates` / `app.valid_invoice_series` (the same rules as `settings/rules.ts`).
+  Every signed-in actor reads it; writing needs the `settings` capability and write on
+  `core.settings` (admin), never a key (`core.settings` is refused to keys by name, like
+  `core.user`). A guard keeps invoice counters (`next_number`, kept by invoicing in stage 6)
+  from going down and numbered series from disappearing — an undo included; system jobs are
+  exempt. `app.default_language()` gives guests (role `anon`) the default language. Audited.
+- `fields/tax-id.ts` — Spanish NIF / NIE / CIF format and check character (a demo validator,
+  9.4); text fields take it with `format: "es_tax_id"` (validation key `invalidTaxId`, value
+  stored normalised).
+- Models may declare `dataColumns` (`models/types.ts`): columns that are not fields — the
+  settings' JSONB lists and the logo path — validated by their own `parse` on every write,
+  described in undo previews, never listed, filtered, exported or part of the generic form. And
+  `selfEdit`: the fields a person may change on their own record (`core.user`: display name and
+  language).
+- `records/service.ts` `saveOwn` — a person changes their own record without write on the
+  model: operation kind `profile_self` (`app.operation_begin` allows it on `core.user` only, for
+  a person without key), audited as that person. The profile guard keeps it to display name and
+  language without write on `core.user`; `app.audit_row` keeps a `profile_self` operation, and
+  an undo of one, to that person's own profile row. Its author undoes it without the `undo`
+  capability (it needed nothing more than being that person); `changes/engine.ts` checks the
+  same (`isSelfUndo`), and a person reads the audit entries they wrote on their own profile.
+- `app.actor_type()` answers `forged` when a transaction running as `authenticated` or `anon`
+  claims `system`: no permission, no operation, and the audit trigger refuses the write.
+- `settings/` — `model.ts` (`core.settings`), `rules.ts` (tax rates, series, invoice number
+  format; shared with the browser), `service.ts` (read, `canChangeSettings`, `saveTaxRates`,
+  `saveInvoiceSeries` keeping counters), `logo.ts` (upload, read, the response of
+  `/api/settings/logo`), `language.ts` (the default language, cached per request),
+  `sections.ts` (the core's entries of the slot `settings.sections`), `view.ts` (localized
+  results for the server actions) and `components/` (navigation, editors, logo card).
+- `storage/` — `images.ts`: uploads checked by content (PNG, JPEG, WebP; SVG refused; markup
+  next to a valid header refused; size limit) with random object names; `store.ts`: Supabase
+  Storage with the secret key, only inside `withSystem` jobs listed in
+  `docs/service-role-usage.md`. The bucket `company` is private, with no policy for `anon` or
+  `authenticated`. Reused by product images (stage 4).
+- Languages (DIRECTRICES 4.3): profile → `woodoo_locale` cookie → Settings default → `es`
+  (`i18n/resolve.ts`); the Settings default is read only when the first two do not decide.
+- `auth/proxy-routes.ts` — answers proxy.ts gives with a real status before anything streams: a
+  guest on `/` or `/settings/*` gets a 307 to /login, a record URL whose id is not a uuid a 404.
+- `views/`: partial forms (`__fields`: a page that shows some sections saves only those),
+  `buildFormData` (`record/form-data.ts`) shared by the record page and the Settings pages,
+  `saveOwnRecordFromForm` (My profile), data columns in the undo preview.
+- A database refusal named by constraint maps to its message (`records/db-errors.ts`): the custom
+  field limit at apply time is reported as "too many fields".
+
+Planned next: users admin and the module manager (2.6b), then the app shell.
 
 Core translations live in `messages/` at the repository root.

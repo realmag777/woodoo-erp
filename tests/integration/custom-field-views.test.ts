@@ -392,4 +392,51 @@ describe.skipIf(skipDb)("custom field views", () => {
     );
     expect((await again.text()).split("\r\n").length).toBeGreaterThan(600);
   });
+
+  it("names the limit when another creation fills the model between preview and apply", async () => {
+    const small = await createAllTypesModel(`t_cfc_${randomUUID().replace(/-/g, "").slice(0, 8)}`);
+    try {
+      const limited = await createEngine([], {
+        extraModels: [small.definition],
+        moduleState: createMemoryModuleStateStore(),
+      });
+      await asSystem(async (tx) => {
+        for (let i = 0; i < 49; i++) {
+          await tx`
+            insert into app.core_custom_fields (subject, key, type, labels)
+            values (${small.subject}, ${`f${i}`}, 'text', '{"es":"F"}')
+          `;
+        }
+      });
+      const preview = await previewCustomFieldForView(
+        limited,
+        admin.actor,
+        { action: "create", subject: small.subject, key: "tarde", draft: draft() },
+        context,
+      );
+      if (preview.status !== "ready") throw new Error("no preview");
+      // Someone else takes the fiftieth place meanwhile.
+      await asSystem(
+        (tx) => tx`
+          insert into app.core_custom_fields (subject, key, type, labels)
+          values (${small.subject}, 'otro', 'text', '{"es":"Otro"}')
+        `,
+      );
+      const applied = await applyCustomFieldForView(
+        limited,
+        admin.actor,
+        { token: preview.token, count: preview.count, action: "create" },
+        context,
+      );
+      expect(applied).toEqual({
+        status: "error",
+        message: es.errors.customFields.tooManyFields.replace("{max}", "50"),
+      });
+    } finally {
+      await asSystem(
+        (tx) => tx`delete from app.core_custom_fields where subject = ${small.subject}`,
+      );
+      await small.drop();
+    }
+  });
 });

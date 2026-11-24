@@ -91,6 +91,8 @@ describe.skipIf(skipDb)("row level security on the core tables", () => {
       `;
       expect(functions.map((row) => row.name)).toEqual([
         "access_key_lookup",
+        // The Settings default language of a guest's first visit (DIRECTRICES 4.3).
+        "default_language",
         "module_states",
         "rate_limit_hit",
       ]);

@@ -14,7 +14,8 @@
       "invalidPriority": "Invalid hook priority \"{priority}\": it must be a finite number."
     },
     "slots": {
-      "invalidName": "Unknown UI slot \"{slot}\"."
+      "invalidName": "Unknown UI slot \"{slot}\".",
+      "keysRequired": "Entries of \"{slot}\" must list their translation keys."
     },
     "modules": {
       "manifestInvalid": "The manifest of module \"{module}\" is invalid: {issues}.",
@@ -167,7 +168,8 @@
     "invalidDate": "Enter a valid date.",
     "invalidChoice": "Choose one of the options.",
     "tooManyItems": "Use at most {max} items.",
-    "notWritable": "This field cannot be changed."
+    "notWritable": "This field cannot be changed.",
+    "invalidTaxId": "Enter a valid Spanish NIF, NIE or CIF, for example B46000006 (the check character is verified)."
   },
   "email": {
     "recovery": {
@@ -210,7 +212,8 @@
         "restored": "Field “{field}” restored",
         "moved": "Field “{field}” moved",
         "deleted": "Field “{field}” deleted"
-      }
+      },
+      "ownProfile": "Own profile updated"
     }
   },
   "models": {
@@ -242,6 +245,45 @@
       },
       "sections": {
         "profile": "Profile"
+      }
+    },
+    "core_settings": {
+      "singular": "Company settings",
+      "plural": "Company settings",
+      "fields": {
+        "company_name": "Trading name",
+        "legal_name": "Legal name",
+        "tax_id": "Tax ID (NIF/CIF)",
+        "street": "Address",
+        "postal_code": "Postal code",
+        "city": "City",
+        "province": "Province",
+        "country": "Country",
+        "currency": "Currency",
+        "default_language": "Default language",
+        "updated_at": "Updated"
+      },
+      "help": {
+        "tax_id": "Stored in capitals, without dashes or dots.",
+        "currency": "The currency of prices, documents and reports.",
+        "default_language": "The language of a first visit, until each person picks their own."
+      },
+      "sections": {
+        "company": "Company details",
+        "address": "Registered address",
+        "money": "Currency",
+        "languages": "Default language"
+      },
+      "locales": {
+        "es": "español",
+        "en": "English"
+      },
+      "data": {
+        "tax_rates": "Tax rates",
+        "invoice_series": "Invoice series",
+        "logo_path": "Logo",
+        "inactive": "inactive",
+        "logoSet": "Logo uploaded"
       }
     }
   },
@@ -473,6 +515,130 @@
       "restore": "Restore",
       "delete": "Delete",
       "back": "Back"
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "description": "Choose what you want to set up.",
+    "nav": {
+      "label": "Settings sections",
+      "back": "Settings"
+    },
+    "sections": {
+      "profile": {
+        "title": "My profile",
+        "description": "Your name and your language."
+      },
+      "company": {
+        "title": "Company",
+        "description": "Tax details, address, currency and logo."
+      },
+      "languages": {
+        "title": "Languages",
+        "description": "Available languages and the default language."
+      },
+      "taxes": {
+        "title": "Taxes",
+        "description": "VAT rates for document lines."
+      },
+      "invoiceSeries": {
+        "title": "Invoice series",
+        "description": "Codes and number format of invoices."
+      },
+      "users": {
+        "title": "Users",
+        "description": "People with access and their roles."
+      },
+      "customFields": {
+        "title": "Custom fields",
+        "description": "Your own fields on any model, without code."
+      },
+      "modules": {
+        "title": "Modules",
+        "description": "Turn modules on or off."
+      }
+    },
+    "profile": {
+      "description": "Change the name WooDoo shows for you and the language you see it in.",
+      "section": "Your details"
+    },
+    "company": {
+      "description": "The details shown on quotes, delivery notes and invoices.",
+      "logo": {
+        "title": "Logo",
+        "description": "Shown on documents. Only signed-in people can see it.",
+        "alt": "Company logo",
+        "none": "No logo",
+        "file": "Image file",
+        "help": "PNG, JPEG or WebP, up to 512 KB. SVG is not accepted.",
+        "upload": "Upload logo",
+        "saved": "Logo saved",
+        "refused": {
+          "empty": "Choose an image file.",
+          "too_large": "The file is larger than {max} KB. Use a smaller image.",
+          "not_an_image": "The file is not a PNG, JPEG or WebP image. SVG is not accepted.",
+          "unsafe": "The file holds code besides the image and is not accepted."
+        }
+      }
+    },
+    "languages": {
+      "description": "The default language is used on a first visit. Each person can choose their own.",
+      "enabled": "Available languages",
+      "ownChoice": "Each person changes their language in My profile."
+    },
+    "taxes": {
+      "description": "The rates offered on each document line. The default one is proposed for new lines.",
+      "rateName": "Rate {number}",
+      "label": "Name ({language})",
+      "percent": "Percentage (%)",
+      "default": "Default",
+      "remove": "Remove {name}",
+      "removeShort": "Remove",
+      "add": "Add rate",
+      "saved": "Tax rates saved",
+      "rateUnreadable": "Enter a percentage, for example 21 or 5.5."
+    },
+    "invoiceSeries": {
+      "description": "Each series numbers its invoices per year, without gaps. Numbering starts with the invoicing module.",
+      "seriesName": "Series {code}",
+      "code": "Code",
+      "prefix": "Prefix",
+      "prefixHelp": "'{YYYY}' or '{YY}' become the year.",
+      "padding": "Digits",
+      "example": "First invoice this year:",
+      "rectifying": "Rectifying",
+      "active": "Active",
+      "remove": "Remove {name}",
+      "removeShort": "Remove",
+      "add": "Add series",
+      "saved": "Invoice series saved",
+      "numbered": "This series has numbered invoices: it cannot be removed and its code cannot change; turn it off if you no longer use it."
+    },
+    "modules": {
+      "description": "Turn installed modules on or off.",
+      "pendingTitle": "Module manager in preparation",
+      "pendingText": "This is where you will turn modules on and off."
+    },
+    "errors": {
+      "invalid": "Check the values of this list.",
+      "taxRatesEmpty": "Add at least one tax rate.",
+      "taxRatesTooMany": "Use at most {max} tax rates.",
+      "duplicateId": "This rate appears twice.",
+      "labelRequired": "Enter a name in at least one language.",
+      "labelTooLong": "Use at most {max} characters in the name.",
+      "rateOutOfRange": "Enter a percentage from 0 to 100, with at most two decimals.",
+      "oneDefaultRate": "Mark exactly one rate as the default.",
+      "seriesEmpty": "Add at least one series.",
+      "seriesTooMany": "Use at most {max} series.",
+      "codeInvalid": "Use 1 to 4 capitals or digits, starting with a letter, for example F.",
+      "codeTaken": "Another series already has this code.",
+      "prefixInvalid": "Use capitals, digits, \"-\", \"/\" and '{YYYY}' or '{YY}', at most 24 characters.",
+      "paddingOutOfRange": "Enter a number of digits from {min} to {max}.",
+      "seriesNoActive": "Keep at least one ordinary (non-rectifying) series active.",
+      "seriesNumbered": "Series {code} has numbered invoices and cannot be removed.",
+      "seriesCounters": "A series that has numbered invoices cannot be removed, nor can its numbering go back.",
+      "labelTooManyLanguages": "Write the name in at most {max} languages.",
+      "countersFixed": "Only invoicing moves the numbering of a series; it cannot be changed here."
     }
   }
 }

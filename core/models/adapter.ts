@@ -84,8 +84,11 @@ export function createModelAdapter(
   const writableByKey = new Map(
     options.fields.filter((field) => field.writable).map((field) => [field.key, field]),
   );
+  // Columns that are not fields (e.g. JSONB settings), validated by their own parse.
+  const dataColumns = new Map(Object.entries(definition.dataColumns ?? {}));
   const ownedColumns = new Set([
     ...byColumn.keys(),
+    ...dataColumns.keys(),
     CUSTOM_COLUMN,
     ...(definition.softDelete ? ["deleted_at"] : []),
   ]);
@@ -99,6 +102,9 @@ export function createModelAdapter(
         (field) =>
           sql`${selectExpression(field)} as ${ident((field.storage as { column: string }).column)}`,
       ),
+      ...[...dataColumns.keys()].map(
+        (column) => sql`${ident(TABLE_ALIAS, column)} as ${ident(column)}`,
+      ),
       sql`${ident(TABLE_ALIAS, "custom")} as ${ident("custom")}`,
       ...(definition.softDelete
         ? [sql`to_jsonb(${ident(TABLE_ALIAS, "deleted_at")}) #>> '{}' as ${ident("deleted_at")}`]
@@ -110,6 +116,7 @@ export function createModelAdapter(
   function toRecord(row: Row): AdapterRecord {
     const values: Record<string, unknown> = {};
     for (const [column, field] of byColumn) values[column] = fromDb(field, row[column]);
+    for (const column of dataColumns.keys()) values[column] = row[column] ?? null;
     values.custom = (row.custom as Record<string, unknown> | null) ?? {};
     if (definition.softDelete) values.deleted_at = row.deleted_at ?? null;
     const title =
@@ -129,11 +136,22 @@ export function createModelAdapter(
     return row ? toRecord(row) : null;
   }
 
+  /** The write parameter of a stored column: a field's, or a data column's (JSON as jsonb). */
+  function columnValue(column: string, value: unknown): Fragment {
+    const data = dataColumns.get(column);
+    if (data?.json) {
+      return value === null || value === undefined
+        ? sql`${null}`
+        : sql`${JSON.stringify(value)}::text::jsonb`;
+    }
+    return writeValue(byColumn.get(column), value);
+  }
+
   function assignments(values: FieldValues): Fragment {
     return join(
       Object.entries(values).map(([column, value]) => {
         if (column === CUSTOM_COLUMN) return sql`${ident(CUSTOM_COLUMN)} = ${customMerge(value)}`;
-        return sql`${ident(column)} = ${writeValue(byColumn.get(column), value)}`;
+        return sql`${ident(column)} = ${columnValue(column, value)}`;
       }),
       ", ",
     );
@@ -191,6 +209,13 @@ export function createModelAdapter(
       // Stored form (a planned write checked again at apply): `custom` as a per-key patch.
       if (key === CUSTOM_COLUMN && isBag(raw)) {
         for (const [customKey, value] of Object.entries(raw)) takeCustom(customKey, value);
+        continue;
+      }
+      const data = dataColumns.get(key);
+      if (data) {
+        const parsed = data.parse(raw, current?.values[key]);
+        if (parsed.ok) values[key] = parsed.value;
+        else issues.push(...parsed.issues);
         continue;
       }
       const field = writableByKey.get(key);
@@ -254,6 +279,7 @@ export function createModelAdapter(
   const adapter: ModelAdapter = {
     subject: definition.subject,
     validate,
+    ...(definition.selfEdit ? { selfFields: definition.selfEdit.fields } : {}),
     ...(loadCustomFields
       ? { prepare: async (tx: Tx) => ({ customFields: await loadCustomFields(tx) }) }
       : {}),
@@ -287,7 +313,7 @@ export function createModelAdapter(
             columns.map((column) =>
               column === CUSTOM_COLUMN
                 ? sql`${JSON.stringify(customObject(values[column]))}::text::jsonb`
-                : writeValue(byColumn.get(column), values[column]),
+                : columnValue(column, values[column]),
             ),
             ", ",
           )})

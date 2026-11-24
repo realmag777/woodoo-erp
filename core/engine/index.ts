@@ -36,6 +36,7 @@ import {
   type ModuleStateStore,
 } from "../modules";
 import { createPostgresModuleStateStore } from "@/core/modules/postgres-state";
+import { registerCoreSettingsSections } from "../settings/sections";
 import { can, createPermissionChecker } from "../permissions/can";
 import type { EventOutbox } from "../hooks";
 import {
@@ -84,6 +85,8 @@ export async function createEngine(
       outbox: options.outbox ?? createPostgresOutbox(),
     },
   );
+  // The core's own Settings sections (the slot settings.sections, docs/design.md 11.8).
+  registerCoreSettingsSections(modules.slots);
   const models = createModelRegistry([
     ...coreModels,
     ...manifests.flatMap((manifest) => manifest.models ?? []),

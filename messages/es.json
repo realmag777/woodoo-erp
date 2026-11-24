@@ -14,7 +14,8 @@
       "invalidPriority": "Prioridad de hook no válida \"{priority}\": debe ser un número finito."
     },
     "slots": {
-      "invalidName": "Hueco de interfaz desconocido \"{slot}\"."
+      "invalidName": "Hueco de interfaz desconocido \"{slot}\".",
+      "keysRequired": "Las entradas de \"{slot}\" deben indicar sus claves de traducción."
     },
     "modules": {
       "manifestInvalid": "El manifiesto del módulo \"{module}\" no es válido: {issues}.",
@@ -167,7 +168,8 @@
     "invalidDate": "Introduce una fecha válida.",
     "invalidChoice": "Elige una de las opciones.",
     "tooManyItems": "Usa como máximo {max} elementos.",
-    "notWritable": "Este campo no se puede cambiar."
+    "notWritable": "Este campo no se puede cambiar.",
+    "invalidTaxId": "Introduce un NIF, NIE o CIF válido, por ejemplo B46000006 (se comprueba la letra o el dígito de control)."
   },
   "email": {
     "recovery": {
@@ -210,7 +212,8 @@
         "restored": "Campo «{field}» restaurado",
         "moved": "Campo «{field}» movido",
         "deleted": "Campo «{field}» eliminado"
-      }
+      },
+      "ownProfile": "Perfil propio actualizado"
     }
   },
   "models": {
@@ -242,6 +245,45 @@
       },
       "sections": {
         "profile": "Perfil"
+      }
+    },
+    "core_settings": {
+      "singular": "Ajustes de la empresa",
+      "plural": "Ajustes de la empresa",
+      "fields": {
+        "company_name": "Nombre comercial",
+        "legal_name": "Razón social",
+        "tax_id": "NIF/CIF",
+        "street": "Dirección",
+        "postal_code": "Código postal",
+        "city": "Población",
+        "province": "Provincia",
+        "country": "País",
+        "currency": "Moneda",
+        "default_language": "Idioma predeterminado",
+        "updated_at": "Actualizado"
+      },
+      "help": {
+        "tax_id": "Se guarda en mayúsculas y sin guiones ni puntos.",
+        "currency": "La moneda de precios, documentos e informes.",
+        "default_language": "El idioma de la primera visita, hasta que cada persona elija el suyo."
+      },
+      "sections": {
+        "company": "Datos de la empresa",
+        "address": "Dirección fiscal",
+        "money": "Moneda",
+        "languages": "Idioma predeterminado"
+      },
+      "locales": {
+        "es": "español",
+        "en": "English"
+      },
+      "data": {
+        "tax_rates": "Tipos de impuesto",
+        "invoice_series": "Series de factura",
+        "logo_path": "Logotipo",
+        "inactive": "inactiva",
+        "logoSet": "Logotipo subido"
       }
     }
   },
@@ -473,6 +515,130 @@
       "restore": "Restaurar",
       "delete": "Eliminar",
       "back": "Volver"
+    }
+  },
+  "settings": {
+    "title": "Ajustes",
+    "description": "Elige qué quieres configurar.",
+    "nav": {
+      "label": "Secciones de ajustes",
+      "back": "Ajustes"
+    },
+    "sections": {
+      "profile": {
+        "title": "Mi perfil",
+        "description": "Tu nombre y tu idioma."
+      },
+      "company": {
+        "title": "Empresa",
+        "description": "Datos fiscales, dirección, moneda y logotipo."
+      },
+      "languages": {
+        "title": "Idiomas",
+        "description": "Idiomas disponibles e idioma predeterminado."
+      },
+      "taxes": {
+        "title": "Impuestos",
+        "description": "Tipos de IVA para las líneas de documentos."
+      },
+      "invoiceSeries": {
+        "title": "Series de factura",
+        "description": "Códigos y formato de numeración de las facturas."
+      },
+      "users": {
+        "title": "Usuarios",
+        "description": "Personas con acceso y sus roles."
+      },
+      "customFields": {
+        "title": "Campos personalizados",
+        "description": "Campos propios en cualquier modelo, sin programar."
+      },
+      "modules": {
+        "title": "Módulos",
+        "description": "Activa o desactiva módulos."
+      }
+    },
+    "profile": {
+      "description": "Cambia cómo te llamas en WooDoo y en qué idioma lo ves.",
+      "section": "Tus datos"
+    },
+    "company": {
+      "description": "Los datos que aparecen en presupuestos, albaranes y facturas.",
+      "logo": {
+        "title": "Logotipo",
+        "description": "Aparece en los documentos. Solo lo ven las personas con sesión iniciada.",
+        "alt": "Logotipo de la empresa",
+        "none": "Sin logotipo",
+        "file": "Archivo de imagen",
+        "help": "PNG, JPEG o WebP, hasta 512 KB. No se admiten SVG.",
+        "upload": "Subir logotipo",
+        "saved": "Logotipo guardado",
+        "refused": {
+          "empty": "Elige un archivo de imagen.",
+          "too_large": "El archivo pesa más de {max} KB. Usa una imagen más pequeña.",
+          "not_an_image": "El archivo no es una imagen PNG, JPEG o WebP. Los SVG no se admiten.",
+          "unsafe": "El archivo contiene código además de la imagen y no se admite."
+        }
+      }
+    },
+    "languages": {
+      "description": "El idioma predeterminado se usa en la primera visita. Cada persona puede elegir el suyo.",
+      "enabled": "Idiomas disponibles",
+      "ownChoice": "Cada persona cambia su idioma en Mi perfil."
+    },
+    "taxes": {
+      "description": "Los tipos que se ofrecen en cada línea de un documento. El predeterminado se propone en las líneas nuevas.",
+      "rateName": "Tipo {number}",
+      "label": "Nombre ({language})",
+      "percent": "Porcentaje (%)",
+      "default": "Predeterminado",
+      "remove": "Eliminar {name}",
+      "removeShort": "Eliminar",
+      "add": "Añadir tipo",
+      "saved": "Tipos de impuesto guardados",
+      "rateUnreadable": "Escribe un porcentaje, por ejemplo 21 o 5,5."
+    },
+    "invoiceSeries": {
+      "description": "Cada serie numera sus facturas por año, sin huecos. La numeración empieza con el módulo de facturación.",
+      "seriesName": "Serie {code}",
+      "code": "Código",
+      "prefix": "Prefijo",
+      "prefixHelp": "'{YYYY}' o '{YY}' se sustituyen por el año.",
+      "padding": "Dígitos",
+      "example": "Primera factura de este año:",
+      "rectifying": "Rectificativa",
+      "active": "Activa",
+      "remove": "Eliminar {name}",
+      "removeShort": "Eliminar",
+      "add": "Añadir serie",
+      "saved": "Series de factura guardadas",
+      "numbered": "Esta serie ya ha numerado facturas: no se puede eliminar ni cambiar su código; desactívala si ya no la usas."
+    },
+    "modules": {
+      "description": "Activa o desactiva los módulos instalados.",
+      "pendingTitle": "Gestor de módulos en preparación",
+      "pendingText": "Aquí podrás activar y desactivar módulos."
+    },
+    "errors": {
+      "invalid": "Revisa los datos de esta lista.",
+      "taxRatesEmpty": "Añade al menos un tipo de impuesto.",
+      "taxRatesTooMany": "Usa como máximo {max} tipos de impuesto.",
+      "duplicateId": "Este tipo está repetido.",
+      "labelRequired": "Escribe un nombre en al menos un idioma.",
+      "labelTooLong": "Usa como máximo {max} caracteres en el nombre.",
+      "rateOutOfRange": "Escribe un porcentaje entre 0 y 100, con dos decimales como máximo.",
+      "oneDefaultRate": "Marca exactamente un tipo como predeterminado.",
+      "seriesEmpty": "Añade al menos una serie.",
+      "seriesTooMany": "Usa como máximo {max} series.",
+      "codeInvalid": "Usa de 1 a 4 mayúsculas o cifras, empezando por una letra, por ejemplo F.",
+      "codeTaken": "Ya hay otra serie con este código.",
+      "prefixInvalid": "Usa mayúsculas, cifras, «-», «/» y '{YYYY}' o '{YY}', como máximo 24 caracteres.",
+      "paddingOutOfRange": "Escribe un número de dígitos entre {min} y {max}.",
+      "seriesNoActive": "Deja al menos una serie ordinaria (no rectificativa) activa.",
+      "seriesNumbered": "La serie {code} ya ha numerado facturas y no se puede eliminar.",
+      "seriesCounters": "Una serie que ya ha numerado facturas no se puede eliminar ni retroceder su numeración.",
+      "labelTooManyLanguages": "Escribe el nombre en {max} idiomas como máximo.",
+      "countersFixed": "La numeración de una serie solo la avanza la facturación; no se cambia desde aquí."
     }
   }
 }

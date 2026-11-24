@@ -7,6 +7,7 @@
 import "@/core/lib/zod";
 import * as z from "zod/mini";
 
+import { isSpanishTaxId, normalizeTaxId } from "./tax-id";
 import type { FieldDef } from "./types";
 
 /** The validation keys this module emits (all in messages/*.json → validation). */
@@ -20,6 +21,7 @@ export const validationKeys = [
   "tooManyDecimals",
   "invalidEmail",
   "invalidPhone",
+  "invalidTaxId",
   "invalidDate",
   "invalidChoice",
   "tooManyItems",
@@ -89,6 +91,14 @@ function presentSchema(field: ValueField): z.ZodMiniType {
       if (field.type === "email") return z.pipe(text, z.email(issue("invalidEmail")));
       if (field.type === "phone")
         return z.pipe(text, z.string().check(z.regex(phonePattern, issue("invalidPhone"))));
+      if (field.type === "text" && field.format === "es_tax_id") {
+        return z.pipe(
+          text,
+          z
+            .string()
+            .check(z.overwrite(normalizeTaxId), z.refine(isSpanishTaxId, issue("invalidTaxId"))),
+        );
+      }
       return text;
     }
     case "number": {

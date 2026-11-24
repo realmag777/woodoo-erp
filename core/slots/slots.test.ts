@@ -81,10 +81,20 @@ describe("slots", () => {
     const slots = setup();
     const lazy = { lazy: async () => ({ default: () => null }) };
     const permission = { subject: "settings", level: "write" } as const;
-    slots.forOwner("mod").registerSlot("settings.sections", lazy, { priority: 3, permission });
+    const i18nKeys = ["mod.settings.title"];
+    slots
+      .forOwner("mod")
+      .registerSlot("settings.sections", lazy, { priority: 3, permission, i18nKeys });
 
     expect(await slots.getSlotEntries("settings.sections", new Set(["settings:write"]))).toEqual([
-      { slot: "settings.sections", owner: "mod", component: lazy, priority: 3, permission },
+      {
+        slot: "settings.sections",
+        owner: "mod",
+        component: lazy,
+        priority: 3,
+        permission,
+        i18nKeys,
+      },
     ]);
   });
 

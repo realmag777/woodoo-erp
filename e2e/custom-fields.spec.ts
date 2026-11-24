@@ -12,6 +12,8 @@ import { expect, test, type Page } from "@playwright/test";
 import es from "../messages/es.json";
 
 import { closeHelpers, demoUser, field, signIn } from "./helpers/auth";
+import { removeStaleRuns } from "./helpers/cleanup";
+import { csvRows } from "./helpers/csv";
 import {
   closeCustomFieldsDb,
   definitionOf,
@@ -41,7 +43,11 @@ async function noHorizontalScroll(page: Page): Promise<void> {
 
 function rowsOf(page: Page) {
   return isMobile(page)
-    ? page.locator("ul li").filter({ has: page.locator("a") })
+    ? // The list in the page content (the Settings navigation is a list of links too).
+      page
+        .getByRole("main")
+        .locator("ul li")
+        .filter({ has: page.locator("a") })
     : page.locator("table tbody tr");
 }
 
@@ -56,6 +62,7 @@ let seeded: SeededUser[] = [];
 const keys: string[] = [];
 
 test.beforeAll(async () => {
+  await removeStaleRuns();
   tag = runTag();
   seeded = await seedUsers(tag, [
     { name: `${tag} Ana`, role: "readonly" },
@@ -225,12 +232,15 @@ test.describe("as the admin", () => {
     await expect(rowsOf(page).first()).toContainText(ana.displayName);
 
     // CSV export: a column after the built-in ones, with the option's label.
-    const csv = await csvOf(page, tag);
-    const [header, ...lines] = csv.replace(/^﻿/, "").trim().split("\r\n");
+    const { header, rows } = csvRows(await csvOf(page, tag));
     // Fields of the other project's run may follow it: find the column by its label.
-    const column = header?.split(",").indexOf(label) ?? -1;
-    expect(column).toBeGreaterThanOrEqual(Object.keys(es.models.core_user.fields).length);
-    expect(lines.find((line) => line.includes(ana.displayName))?.split(",")[column]).toBe("M");
+    expect(header.indexOf(label)).toBeGreaterThanOrEqual(
+      Object.keys(es.models.core_user.fields).length,
+    );
+    const anaRow = rows.find(
+      (row) => row[es.models.core_user.fields.display_name] === ana.displayName,
+    );
+    expect(anaRow?.[label]).toBe("M");
 
     // JSON Schema (OpenAPI and MCP build on it): the field with its choices.
     const schema = await (
@@ -306,10 +316,15 @@ test.describe("as the admin", () => {
     expect(await page.locator("img[src='x']").count()).toBe(0);
 
     const csv = await csvOf(page, tag);
-    expect(csv).toContain("'=1+1");
-    expect(csv).not.toMatch(/(^|,)=1\+1/m);
+    const exported = csvRows(csv);
+    const brunoRow = exported.rows.find(
+      (row) => row[es.models.core_user.fields.display_name] === bruno.displayName,
+    );
+    // Escaped with a leading apostrophe (DIRECTRICES 14.2), never a bare formula.
+    expect(brunoRow?.[label]).toBe("'=1+1");
+    expect(exported.rows.flatMap((row) => Object.values(row))).not.toContain("=1+1");
     // The header is user text too.
-    expect(csv).toContain(label);
+    expect(exported.header).toContain(label);
     await expect(page.getByText(label).first()).toBeAttached();
     expect(await page.locator("img[src='x']").count()).toBe(0);
   });

@@ -134,7 +134,7 @@ describe("model registry", () => {
       storage: { kind: "column", column: "role" },
       writable: true,
     });
-    expect(registry.all()).toHaveLength(2);
+    expect(registry.all()).toHaveLength(coreModels.length + 1);
     expect(registry.get("nope.nope")).toBeUndefined();
     expect(() => registry.require("nope.nope")).toThrow(ModelDefinitionError);
     expect(() => registry.builtinFields("users")).toThrow(ModelDefinitionError);
@@ -292,6 +292,7 @@ describe("core model labels (DIRECTRICES 4.1, 4.2)", () => {
           ...(field.help ? [field.help] : []),
           ...("options" in field ? field.options.map((option) => option.label) : []),
         ]),
+        ...Object.values(model.dataColumns ?? {}).map((column) => column.label),
       ].filter((key): key is string => typeof key === "string");
       for (const catalog of catalogs) {
         for (const key of keys) expect(has(catalog, key), key).toBe(true);

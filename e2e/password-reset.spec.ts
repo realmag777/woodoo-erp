@@ -18,6 +18,7 @@ import {
   submitLogin,
   type TempUser,
 } from "./helpers/auth";
+import { chooseSpanish } from "./helpers/guest-language";
 import { latestMailTo, linkIn } from "./helpers/mailpit";
 
 let user: TempUser | undefined;
@@ -77,6 +78,7 @@ test("a user resets the password from the e-mail link and signs in with it", asy
 
   // The link works once only.
   await page.context().clearCookies();
+  await chooseSpanish(page.context());
   await page.goto(link);
   await field(page, newPasswordLabel).fill(freshPassword());
   await field(page, confirmLabel).fill(await field(page, newPasswordLabel).inputValue());

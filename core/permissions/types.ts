@@ -30,11 +30,15 @@ export type CoreCapability = (typeof coreCapabilities)[number];
 export const keyForbiddenCapabilities = ["users", "settings", "modules", "audit"] as const;
 
 /**
- * Every subject no access key may carry: the admin capabilities and the user records
- * (`core.user`: write on it sets roles). Mirrored by name in app.can and in the same check
- * constraint.
+ * Every subject no access key may carry: the admin capabilities, the user records (`core.user`:
+ * write on it sets roles) and the company settings (`core.settings`). Mirrored by name in
+ * app.can and in the same check constraint.
  */
-export const keyForbiddenSubjects = [...keyForbiddenCapabilities, "core.user"] as const;
+export const keyForbiddenSubjects = [
+  ...keyForbiddenCapabilities,
+  "core.user",
+  "core.settings",
+] as const;
 
 /**
  * A capability is stored with this level when granted ("none" when not), so one function,

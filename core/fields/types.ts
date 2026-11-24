@@ -42,7 +42,7 @@ export const statusTones = [
 export type StatusTone = (typeof statusTones)[number];
 
 export interface ChoiceOption {
-  /** Stored value: ^[a-z0-9_-]{1,40}$. */
+  /** Stored value: ^[A-Za-z0-9_-]{1,40}$ (custom fields: lower case only). */
   readonly value: string;
   readonly label: LabelSource;
   /** Badge colour when the field is the model's status field. */
@@ -64,10 +64,19 @@ interface BaseFieldDef {
   readonly expression?: string;
 }
 
+/** Named formats of a text field, checked by the field type registry (server and browser). */
+export const textFormats = ["es_tax_id"] as const;
+export type TextFormat = (typeof textFormats)[number];
+
 export interface TextFieldDef extends BaseFieldDef {
   readonly type: "text" | "longtext" | "email" | "phone";
   readonly min?: number;
   readonly max?: number;
+  /**
+   * `es_tax_id`: a Spanish NIF / NIE / CIF with its check character (core/fields/tax-id.ts),
+   * stored normalised (upper case, no separators). Text fields only.
+   */
+  readonly format?: TextFormat;
 }
 
 export interface NumberFieldDef extends BaseFieldDef {

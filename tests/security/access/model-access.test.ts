@@ -101,6 +101,7 @@ describe.skipIf(skipDb)("generated access-control suite", () => {
   }, 120_000);
 
   afterAll(async () => {
+    for (const fixture of fixtures.values()) await fixture.restore?.();
     await fixtureModel?.drop();
     await deleteTestUsers([
       ...Object.values(users),
@@ -248,7 +249,7 @@ describe.skipIf(skipDb)("generated access-control suite", () => {
 
   it("covers every registered model, the core's included", () => {
     expect(definitions.map((d) => d.subject)).toEqual(
-      expect.arrayContaining(["core.user", fixtureModel.subject]),
+      expect.arrayContaining(["core.user", "core.settings", fixtureModel.subject]),
     );
     expect(actions).toHaveLength(6);
   });

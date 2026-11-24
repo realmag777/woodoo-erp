@@ -12,6 +12,11 @@ export const REQUEST_PATH_HEADER = "x-woodoo-path";
 export interface SessionRefresh {
   cookies: CookieToSet[];
   headers: Record<string, string>;
+  /**
+   * The request carries a valid access token (after the refresh). A hint for early answers in
+   * proxy.ts only; requireUser() decides (ended sessions, inactive users).
+   */
+  signedIn: boolean;
 }
 
 /** Supabase Auth session cookies are named `sb-<project ref>-auth-token` (possibly chunked). */
@@ -20,7 +25,7 @@ export function hasSessionCookie(request: Pick<NextRequest, "cookies">): boolean
 }
 
 export async function refreshSession(request: NextRequest): Promise<SessionRefresh> {
-  const result: SessionRefresh = { cookies: [], headers: {} };
+  const result: SessionRefresh = { cookies: [], headers: {}, signedIn: false };
   if (!hasSessionCookie(request)) return result;
 
   const supabase = createAuthClientWith({
@@ -36,6 +41,7 @@ export async function refreshSession(request: NextRequest): Promise<SessionRefre
   });
   // Refreshes when the access token is expired or about to; an invalid refresh token clears the
   // session cookies. Verification happens again where the result is used (requireUser).
-  await supabase.auth.getClaims();
+  const { data, error } = await supabase.auth.getClaims();
+  result.signedIn = !error && !!data?.claims;
   return result;
 }

@@ -11,8 +11,9 @@ const subjectName = z.string().max(SUBJECT_MAX_LENGTH).regex(subjectPattern);
 // MCP tool and REST route names: no dots (DIRECTRICES 6.2).
 const toolName = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
 
-// The core admin capabilities (users, settings, modules, audit) and the user records (core.user)
-// belong to people only: a key map never names them, as a capability or as a model (2.6).
+// The core admin capabilities (users, settings, modules, audit), the user records (core.user) and
+// the company settings (core.settings) belong to people only: a key map never names them, as a
+// capability or as a model (2.6).
 const notAdmin = subjectName.refine(
   (name) => !(keyForbiddenSubjects as readonly string[]).includes(name),
   { error: "not_for_keys" },

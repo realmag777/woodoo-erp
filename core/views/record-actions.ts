@@ -19,6 +19,7 @@ import { parseInput, UNREADABLE } from "../fields/input";
 import type { ResolvedField } from "../fields/types";
 import { logger } from "../logger";
 import type { ModelSchema } from "../models/resolver";
+import type { ModelDefinition } from "../models/types";
 import { PermissionError } from "../permissions/errors";
 import { RecordError } from "../records/errors";
 
@@ -31,6 +32,61 @@ const targetSchema = z.strictObject({
   subject: z.string().max(64),
   id: z.uuid(),
 });
+
+/**
+ * The field keys a partial form submits (`__fields`, comma-separated): a page that shows only
+ * some sections of a model (e.g. one Settings section) saves only those. Null: every form field.
+ */
+function submittedKeys(formData: FormData): Set<string> | null {
+  const raw = formData.get("__fields");
+  if (typeof raw !== "string" || raw === "") return null;
+  return new Set(raw.split(",").slice(0, 200));
+}
+
+/** Reads the values of `fields` from form data, typed by their field types. */
+function readFormValues(
+  fields: readonly ResolvedField[],
+  formData: FormData,
+  context: ViewContext,
+): { values: Record<string, unknown>; fieldErrors: Record<string, string[]> } {
+  const values: Record<string, unknown> = {};
+  const fieldErrors: Record<string, string[]> = {};
+  for (const field of fields) {
+    const raw = formData
+      .getAll(field.key)
+      .filter((entry): entry is string => typeof entry === "string");
+    const parsed = parseInput(
+      field,
+      field.type === "multichoice" ? raw : (raw[0] ?? null),
+      context,
+    );
+    if (parsed === UNREADABLE) {
+      const rule = field.type === "datetime" ? "invalidDate" : "invalidNumber";
+      fieldErrors[field.key] = [context.t(`validation.${rule}`)];
+      continue;
+    }
+    values[field.key] = parsed;
+  }
+  return { values, fieldErrors };
+}
+
+/** A record-service refusal as form state: field issues under their fields, else one message. */
+function saveErrorState(error: unknown, context: ViewContext): SaveFormState {
+  if (error instanceof RecordError && error.code === "invalid" && error.issues.length > 0) {
+    const fieldErrors: Record<string, string[]> = {};
+    for (const issue of error.issues) {
+      const params = Object.fromEntries(
+        Object.entries(issue.params ?? {}).map(([name, value]) => [
+          name,
+          typeof value === "number" ? context.formatters.number(value) : String(value),
+        ]),
+      );
+      (fieldErrors[issue.field] ??= []).push(context.t(issue.messageKey, params));
+    }
+    return { status: "error", fieldErrors, formError: context.t("errors.records.invalid") };
+  }
+  return { status: "error", formError: errorText(error, context) };
+}
 
 /** Localized text of a core error (permission, record, change, data) for a form or dialog. */
 export function errorText(error: unknown, context: ViewContext): string {
@@ -78,28 +134,14 @@ export async function saveRecordFromForm(
   if (!target.success) return { status: "error", formError: context.t("views.errors.generic") };
   const { subject, id } = target.data;
 
+  const subset = submittedKeys(formData);
+
   try {
     const schema = await engine.resolver.getModelSchema(subject, actor);
     if (!schema.access.update) throw new PermissionError("forbidden", { subject, level: "write" });
 
-    const values: Record<string, unknown> = {};
-    const fieldErrors: Record<string, string[]> = {};
-    for (const field of formFields(schema)) {
-      const raw = formData
-        .getAll(field.key)
-        .filter((entry): entry is string => typeof entry === "string");
-      const parsed = parseInput(
-        field,
-        field.type === "multichoice" ? raw : (raw[0] ?? null),
-        context,
-      );
-      if (parsed === UNREADABLE) {
-        const rule = field.type === "datetime" ? "invalidDate" : "invalidNumber";
-        fieldErrors[field.key] = [context.t(`validation.${rule}`)];
-        continue;
-      }
-      values[field.key] = parsed;
-    }
+    const fields = formFields(schema).filter((field) => !subset || subset.has(field.key));
+    const { values, fieldErrors } = readFormValues(fields, formData, context);
     if (Object.keys(fieldErrors).length > 0) {
       return { status: "error", fieldErrors, formError: context.t("errors.records.invalid") };
     }
@@ -108,20 +150,42 @@ export async function saveRecordFromForm(
     if (!result.changed) return { status: "unchanged", operationId: null, savedAt: Date.now() };
     return { status: "saved", operationId: result.operationId, savedAt: Date.now() };
   } catch (error) {
-    if (error instanceof RecordError && error.code === "invalid" && error.issues.length > 0) {
-      const fieldErrors: Record<string, string[]> = {};
-      for (const issue of error.issues) {
-        const params = Object.fromEntries(
-          Object.entries(issue.params ?? {}).map(([name, value]) => [
-            name,
-            typeof value === "number" ? context.formatters.number(value) : String(value),
-          ]),
-        );
-        (fieldErrors[issue.field] ??= []).push(context.t(issue.messageKey, params));
-      }
+    return saveErrorState(error, context);
+  }
+}
+
+const ownSubjectSchema = z.string().max(64);
+
+/**
+ * Saves the signed-in person's own record from a form (My profile): only the fields the model
+ * lets a person change on their own record (`selfEdit`), through the record service's
+ * `saveOwn` — no write on the model needed, one operation, undoable by the person.
+ */
+export async function saveOwnRecordFromForm(
+  engine: Engine,
+  actor: Actor,
+  formData: FormData,
+  context: ViewContext,
+): Promise<SaveFormState> {
+  const subject = ownSubjectSchema.safeParse(formData.get("__subject"));
+  const definition = subject.success ? engine.models.get(subject.data) : undefined;
+  if (!subject.success || !definition?.selfEdit) {
+    return { status: "error", formError: context.t("views.errors.generic") };
+  }
+  const allowed = new Set(definition.selfEdit.fields);
+  const fields = engine.models
+    .builtinFields(subject.data)
+    .filter((field) => allowed.has(field.key) && field.writable);
+  try {
+    const { values, fieldErrors } = readFormValues(fields, formData, context);
+    if (Object.keys(fieldErrors).length > 0) {
       return { status: "error", fieldErrors, formError: context.t("errors.records.invalid") };
     }
-    return { status: "error", formError: errorText(error, context) };
+    const result = await engine.records.saveOwn(actor, subject.data, values);
+    if (!result.changed) return { status: "unchanged", operationId: null, savedAt: Date.now() };
+    return { status: "saved", operationId: result.operationId, savedAt: Date.now() };
+  } catch (error) {
+    return saveErrorState(error, context);
   }
 }
 
@@ -132,6 +196,7 @@ function describeChanges(
   schema: ModelSchema,
   changes: readonly FieldChange[],
   context: ViewContext,
+  dataColumns: ModelDefinition["dataColumns"] = {},
 ): UndoChangeView[] {
   const byColumn = new Map(
     schema.fields
@@ -156,6 +221,15 @@ function describeChanges(
       }
       continue;
     }
+    const data = dataColumns[change.field];
+    if (data) {
+      views.push({
+        field: context.label(data.label),
+        current: data.describe(change.before, context) || "—",
+        restored: data.describe(change.after, context) || "—",
+      });
+      continue;
+    }
     const field = byColumn.get(change.field);
     // Columns the actor cannot see are counted but not shown by value.
     views.push({
@@ -168,7 +242,14 @@ function describeChanges(
 }
 
 /** Label of a stored column or of a custom field (`custom.<key>`, core/changes/undo). */
-function fieldLabel(schema: ModelSchema, name: string, context: ViewContext): string {
+function fieldLabel(
+  schema: ModelSchema,
+  name: string,
+  context: ViewContext,
+  dataColumns: ModelDefinition["dataColumns"] = {},
+): string {
+  const data = dataColumns[name];
+  if (data) return context.label(data.label);
   const field = name.startsWith("custom.")
     ? schema.custom.find(
         (candidate) =>
@@ -223,7 +304,12 @@ export async function previewUndoForView(
     const schema = await schemaOf(item.subject);
     items.push({
       title: item.title ?? context.label(schema.label.singular),
-      changes: describeChanges(schema, item.changes, context),
+      changes: describeChanges(
+        schema,
+        item.changes,
+        context,
+        engine.models.get(item.subject)?.dataColumns,
+      ),
     });
   }
   const overwrites = [];
@@ -238,7 +324,9 @@ export async function previewUndoForView(
     const schema = await schemaOf(warning.subject);
     overwrites.push({
       title: warning.title ?? context.label(schema.label.singular),
-      fields: warning.fields.map((name) => fieldLabel(schema, name, context)),
+      fields: warning.fields.map((name) =>
+        fieldLabel(schema, name, context, engine.models.get(warning.subject)?.dataColumns),
+      ),
     });
   }
   return {

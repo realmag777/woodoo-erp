@@ -80,6 +80,11 @@ export interface ModelAdapter {
    * accept it.
    */
   readonly internalOnly?: boolean;
+  /**
+   * Field keys a person may change on their own record (id = their user id) without write on
+   * the model: the record service's `saveOwn` (model definition `selfEdit`).
+   */
+  readonly selfFields?: readonly string[];
   /** The records with these ids the actor can see; `lock` takes row locks (FOR UPDATE). */
   read(
     tx: Tx,

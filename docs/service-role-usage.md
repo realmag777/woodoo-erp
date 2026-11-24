@@ -22,6 +22,11 @@ connection (session user `supabase_auth_admin`) when it deletes a user — the p
 through the foreign key, and `app.audit_row` records that delete with actor type `system` (stage
 2.4). Any other write without actor context is still refused.
 
+The demo seed `supabase/seed.sql` (run by `npm run db:seed` through the Supabase CLI as the
+database owner, local only) writes the demo company into `app.core_settings` with actor type
+`system` (stage 2.6a). A transaction running as `authenticated` or `anon` can no longer claim actor
+type `system`: `app.actor_type()` answers `forged` for it, which every check refuses (2.6a).
+
 Not counted as uses: `core/db/` itself (the definition) and test code (`tests/`, `*.test.ts`), which
 creates fixture users through its own connection (`tests/helpers/db.ts`) and is never shipped.
 
@@ -30,3 +35,5 @@ creates fixture users through its own connection (`tests/helpers/db.ts`) and is 
 | `scripts/db/sync-permissions.mts` / `main` | `permissions-sync` | Writes the default role permissions from the core and the module manifests at reset, seed and deploy time | `app.core_role_permissions` | 2.2a |
 | `core/auth/session-store.ts` / `lookupSession` | `session-lookup` | Runs inside `requireUser()` to decide whether a request has an acting user at all: after the access token's signature is verified, it checks that the token's session still exists (a signed-out session is refused at once, DIRECTRICES 14.3) and that the profile is active. `auth.sessions` is Supabase Auth's table and is not readable as `authenticated`. Reads one session, by the session id and user id of the verified token; writes nothing | reads `auth.sessions`, `auth.users`, `app.core_profiles` | 2.2b |
 | `scripts/seed-users.mts` / `main` | `demo-users-seed` | Creates or updates the demo users at seed and reset time (sign-up is disabled, so no user exists to act as). Also uses the **secret (service-role) key** for the Supabase Auth admin API (`auth.admin.createUser` / `updateUserById` / `listUsers`). Refuses a non-local `SUPABASE_URL` unless `ALLOW_DEMO_SEED=1` | `auth.users` (admin API), `app.core_profiles` | 2.2b |
+| `core/storage/store.ts` / `storeObject`, `removeObject` | `company-logo-store` | Supabase Storage has no acting user of ours: the bucket `company` is private with no policy for `anon` or `authenticated` (DIRECTRICES 14.5). Called only by `core/settings/logo.ts` `uploadLogo` **after** the app checks the `settings` capability and write on `core.settings` and the file's content (PNG / JPEG / WebP, 512 KB, no markup); the object gets a random name. Uses the **secret (service-role) key** for the Storage API. The settings row itself is then written as the person, through the record service (audited, undoable); `removeObject` only removes an object just stored when that write failed | Storage objects of bucket `company` (`logos/…`) | 2.6a |
+| `core/storage/store.ts` / `readObject` | `company-logo-read` | Serves the logo through `/api/settings/logo`, which first requires a signed-in person (`getCurrentUser`) and reads the logo's object name from the settings row **as that person**; the transaction checks that the object exists in `storage.objects`, then downloads it with the **secret key**. Reads one object; writes nothing | reads `storage.objects`; Storage object of bucket `company` | 2.6a |

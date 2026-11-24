@@ -26,6 +26,7 @@ describe("key permission map", () => {
     // People-only subjects (DIRECTRICES 2.6), as a model or as a capability.
     [{ models: { "core.user": "read" } }],
     [{ capabilities: { "core.user": true } }],
+    [{ models: { "core.settings": "read" } }],
     [{ models: { users: "read" } }],
   ])("rejects %j", (map) => {
     expect(keyPermissionsSchema.safeParse(map).success).toBe(false);

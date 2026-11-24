@@ -107,6 +107,8 @@ export interface ModelFixture {
   readonly deletable: Readonly<Record<Role, string>>;
   /** Users created for core.user rows, removed by the caller. */
   readonly users: readonly TestUser[];
+  /** Puts back what the suite changed in a row it did not create (the settings row). */
+  readonly restore?: () => Promise<void>;
 }
 
 /** Seeds records of a model as a system job (generic insert of sample values). */
@@ -147,11 +149,35 @@ function writeParam(field: ResolvedField, value: unknown) {
   return sql`${value as string | number | boolean | null}`;
 }
 
+interface Seeded {
+  readonly id: string;
+  readonly user?: TestUser;
+  readonly restore?: () => Promise<void>;
+}
+
 /** Models whose rows need more than an insert (hand-written, DIRECTRICES 14.1). */
-const seeders: Readonly<Record<string, () => Promise<{ id: string; user?: TestUser }>>> = {
+const seeders: Readonly<Record<string, () => Promise<Seeded>>> = {
   "core.user": async () => {
     const user = await createTestUser("readonly");
     return { id: user.userId, user };
+  },
+  // The single settings row exists from the migration: every case uses it, and the company
+  // name the update cases change is put back afterwards.
+  "core.settings": async () => {
+    const [row] = await asSystem(
+      (tx) => tx<{ id: string; company_name: string }[]>`
+        select id::text, company_name from app.core_settings where singleton
+      `,
+    );
+    const { id, company_name: name } = row as { id: string; company_name: string };
+    return {
+      id,
+      restore: async () => {
+        await asSystem(
+          (tx) => tx`update app.core_settings set company_name = ${name} where id = ${id}`,
+        );
+      },
+    };
   },
 };
 
@@ -160,19 +186,21 @@ export async function prepareModel(
   definition: ModelDefinition,
 ): Promise<ModelFixture> {
   const users: TestUser[] = [];
+  let restore: (() => Promise<void>) | undefined;
   const seed = async (tag: string) => {
     const custom = seeders[definition.subject];
     if (custom) {
-      const { id, user } = await custom();
-      if (user) users.push(user);
-      return id;
+      const seeded = await custom();
+      if (seeded.user) users.push(seeded.user);
+      restore ??= seeded.restore;
+      return seeded.id;
     }
     return seedGeneric(engine, definition, tag);
   };
   const targetId = await seed("objetivo");
   const deletable = {} as Record<Role, string>;
   for (const role of roles) deletable[role] = await seed(`borrar-${role}`);
-  return { definition, targetId, deletable, users };
+  return { definition, targetId, deletable, users, ...(restore ? { restore } : {}) };
 }
 
 // --- Database checks under RLS -------------------------------------------------------------------

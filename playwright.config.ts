@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
+import { guestSpanish } from "./e2e/helpers/guest-language";
+
 const devURL = "http://127.0.0.1:3300";
 // Production build for the CSP checks: `next dev` allows inline styles, a build does not
 // (docs/design.md section 4.2), so only a build catches a library that injects <style>.
@@ -38,6 +40,8 @@ export default defineConfig({
     baseURL: devURL,
     headless: true,
     trace: "retain-on-failure",
+    // A guest who chose Spanish: the shared Settings default cannot change what a test sees.
+    storageState: guestSpanish,
   },
   projects: [
     { name: "desktop", use: desktop },
@@ -53,7 +57,12 @@ export default defineConfig({
     },
     {
       name: "prod",
-      testMatch: ["security-headers.spec.ts", "client-bundle.spec.ts", "users-csp.spec.ts"],
+      testMatch: [
+        "security-headers.spec.ts",
+        "client-bundle.spec.ts",
+        "users-csp.spec.ts",
+        "settings-csp.spec.ts",
+      ],
       use: { ...desktop, baseURL: prodURL },
     },
   ],

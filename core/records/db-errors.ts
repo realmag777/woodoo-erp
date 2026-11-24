@@ -6,12 +6,36 @@ import { PermissionError } from "../permissions/errors";
 
 import { RecordError } from "./errors";
 
+/**
+ * Refusals the database names by constraint (a check, or a guard trigger raising with
+ * `constraint = …`), with the i18n key that explains them to people, MCP and REST.
+ */
+const constraintMessageKeys: Readonly<Record<string, string>> = {
+  core_custom_fields_limit: "errors.customFields.tooManyFields",
+  core_settings_series_numbered: "settings.errors.seriesCounters",
+};
+
+/** The i18n key of a named database refusal, or null. */
+export function constraintMessageKey(error: unknown): string | null {
+  if (!isDbError(error)) return null;
+  const name = (error as { constraint_name?: unknown }).constraint_name;
+  return typeof name === "string" ? (constraintMessageKeys[name] ?? null) : null;
+}
+
 export function translateWriteError(error: unknown, subject: string): unknown {
   if (!isDbError(error)) return error;
   const code = error.code;
   // RLS, a missing grant or a guard trigger (e.g. a write outside an operation).
   if (code === "42501") return new PermissionError("forbidden", { subject }, { cause: error });
   if (code === "23505") return new RecordError("conflict", { subject }, { cause: error });
+  const named = constraintMessageKey(error);
+  if (named) {
+    return new RecordError(
+      "invalid",
+      { subject },
+      { cause: error, issues: [{ field: "values", messageKey: named }] },
+    );
+  }
   // Data exceptions (22…) and other integrity violations (23…): input the model's validation
   // let through but a database constraint refused.
   if (code.startsWith("22") || code.startsWith("23")) {

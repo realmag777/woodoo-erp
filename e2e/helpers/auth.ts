@@ -76,10 +76,15 @@ export async function submitLogin(page: Page, email: string, password: string): 
 }
 
 /** Signs in through /login and waits for the protected home page. */
-export async function signIn(page: Page, user: DemoUser, path = "/login"): Promise<void> {
+export async function signIn(
+  page: Page,
+  user: Pick<DemoUser, "email" | "displayName">,
+  path = "/login",
+  password = demoPassword,
+): Promise<void> {
   await clearAuthLimits(user.email);
   await page.goto(path);
-  await submitLogin(page, user.email, demoPassword);
+  await submitLogin(page, user.email, password);
   // A sign-in is a round trip to Supabase Auth plus the session check; on a busy machine (all
   // projects at once, a cold production server) it can take longer than the default 5 s.
   await expect(
@@ -114,8 +119,12 @@ export interface TempUser {
   readonly displayName: string;
 }
 
-/** A throw-away active user (role readonly) with the given password. */
-export async function createTempUser(prefix: string, password: string): Promise<TempUser> {
+/** A throw-away active user (role readonly unless given) with the given password. */
+export async function createTempUser(
+  prefix: string,
+  password: string,
+  role: DemoUser["role"] = "readonly",
+): Promise<TempUser> {
   const email = `${prefix}-${randomBytes(4).toString("hex")}@woodoo.test`;
   const displayName = `Prueba ${prefix}`;
   const { data, error } = await adminClient().auth.admin.createUser({
@@ -129,7 +138,7 @@ export async function createTempUser(prefix: string, password: string): Promise<
     await tx`select set_config('app.actor_type', 'system', true)`;
     await tx`
       insert into app.core_profiles (user_id, display_name, role, locale, is_active)
-      values (${data.user.id}, ${displayName}, 'readonly', 'es', true)
+      values (${data.user.id}, ${displayName}, ${role}, 'es', true)
     `;
   });
   return { id: data.user.id, email, displayName };

@@ -62,4 +62,6 @@ export const userModel = defineModel({
   permissions: {},
   keyAccess: false,
   recordPath: "/settings/users",
+  // Everyone changes their own name and language (My profile, the language switch).
+  selfEdit: { fields: ["display_name", "locale"] },
 });

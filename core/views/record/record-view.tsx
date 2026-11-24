@@ -12,10 +12,11 @@ import type { Engine } from "@/core/engine";
 import { formatValue } from "@/core/fields/registry";
 import { StatusBadge } from "@/core/ui/status-badge";
 
-import { toClientField, type ViewContext } from "../format";
+import type { ViewContext } from "../format";
 import { SlotOutlet } from "../slot-outlet";
 import { PermissionDenied } from "../states";
 
+import { buildFormData } from "./form-data";
 import { FormView, type SaveAction } from "./form-view";
 import type { ApplyUndoAction, PreviewUndoAction } from "./undo-dialog";
 
@@ -67,29 +68,7 @@ export async function RecordView(props: RecordViewProps) {
   const status = schema.statusField ? schema.field(schema.statusField) : undefined;
   const statusValue = status ? record.values[status.key] : null;
 
-  const fields = Object.fromEntries(
-    schema.fields.map((field) => [
-      field.key,
-      toClientField(
-        field,
-        context,
-        field.type === "relation" && relationTitles.size > 0
-          ? [...relationTitles].map(([value, label]) => ({ value, label }))
-          : undefined,
-      ),
-    ]),
-  );
-  const displays = Object.fromEntries(
-    schema.fields.map((field) => [
-      field.key,
-      formatValue(field, record.values[field.key], formatContext),
-    ]),
-  );
-  const sections = schema.form.map((section) => ({
-    title: context.label(section.title),
-    ...(section.description ? { description: context.label(section.description) } : {}),
-    rows: section.rows,
-  }));
+  const { fields, displays, sections } = buildFormData(schema, record, context, { relationTitles });
 
   return (
     <article aria-labelledby="record-title" className="flex min-w-0 flex-col gap-4">

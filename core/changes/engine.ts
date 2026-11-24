@@ -17,12 +17,12 @@ import { z } from "zod";
 import { isDbError, withActor, type Actor, type Tx } from "../db";
 import type { HookDispatcher, PreviewSideEffect } from "../hooks";
 import { logger } from "../logger";
-import { canInTransaction, requirePermission } from "../permissions/can";
+import { can, canInTransaction, requirePermission } from "../permissions/can";
 import { PermissionError } from "../permissions/errors";
 import type { RequiredLevel } from "../permissions/types";
 import { requireAdapter, requirePublicAdapter, type AdapterSource } from "../records/adapter";
 import { emitRecordSaved, type WriteContext } from "../records/context";
-import { translateWriteError } from "../records/db-errors";
+import { constraintMessageKey, translateWriteError } from "../records/db-errors";
 import { RecordError } from "../records/errors";
 import {
   beginOperation,
@@ -161,6 +161,35 @@ export async function checkUndoRights(
   }
 }
 
+/**
+ * An undo of a person's own profile change (kind `profile_self`) by that person: it needs what
+ * the change needed — being that person — and neither `undo` nor write on the model. Its items
+ * may only restore their own record (the database checks the same, operation_begin and
+ * app.audit_row).
+ */
+function isSelfUndo(
+  actor: Actor,
+  operation: Pick<OperationRow, "kind" | "userId" | "keyId">,
+): boolean {
+  return (
+    actor.kind === "human" &&
+    operation.kind === "profile_self" &&
+    operation.userId === actor.userId &&
+    operation.keyId === null
+  );
+}
+
+function checkSelfItems(
+  actor: Actor,
+  subject: string,
+  items: readonly { op: string; subject: string; id?: string }[],
+): void {
+  const own = items.every(
+    (item) => item.op === "restore" && item.subject === subject && item.id === actor.userId,
+  );
+  if (!own) throw new PermissionError("forbidden", { subject, level: "write" });
+}
+
 function excludedIds(excluded: readonly ExcludedItem[]): string[] {
   return excluded.map((item) => item.id ?? `#${item.index}`).slice(0, 50);
 }
@@ -245,7 +274,7 @@ export function createChangeEngine({
   }
 
   /** Phase 1 of apply: check token, count and rights, re-plan, consume, open the operation. */
-  async function claim(tx: Tx, hash: Buffer, confirmedCount: number): Promise<Claim> {
+  async function claim(tx: Tx, actor: Actor, hash: Buffer, confirmedCount: number): Promise<Claim> {
     const [preview] = await tx<
       {
         id: string;
@@ -277,10 +306,14 @@ export function createChangeEngine({
     const planned = parsed.data as PlannedChangeSet;
     if (planned.items.length !== preview.record_count)
       throw new ChangeError("confirmation_invalid");
-    await checkRightsInTransaction(tx, planned.kind, planned.items);
-    if (planned.undoOf) {
-      const origin = await readOperation(tx, planned.undoOf);
-      if (!origin) throw new ChangeError("operation_not_found");
+    const origin = planned.undoOf ? await readOperation(tx, planned.undoOf) : null;
+    if (planned.undoOf && !origin) throw new ChangeError("operation_not_found");
+    if (origin && isSelfUndo(actor, origin)) {
+      checkSelfItems(actor, planned.subject, planned.items);
+    } else {
+      await checkRightsInTransaction(tx, planned.kind, planned.items);
+    }
+    if (planned.undoOf && origin) {
       await checkUndoRights(tx, origin, await readAuditEntries(tx, planned.undoOf));
     }
 
@@ -469,10 +502,13 @@ export function createChangeEngine({
 
     async previewUndo(actor, operationId) {
       if (!uuid.safeParse(operationId).success) throw new ChangeError("operation_not_found");
-      await requirePermission(actor, "undo", "write");
+      const mayUndo = await can(actor, "undo", "write");
 
       return run(actor, "undo", async (tx) => {
         const operation = await readOperation(tx, operationId);
+        const self = operation !== null && isSelfUndo(actor, operation);
+        if (!mayUndo && !self)
+          throw new PermissionError("forbidden", { subject: "undo", level: "write" });
         if (!operation) throw new ChangeError("operation_not_found");
         checkUndoable(operation);
         // Rights on every subject the operation touched, before reading its entries under RLS.
@@ -480,7 +516,7 @@ export function createChangeEngine({
           select subject, entries from app.operation_audit_subjects(${operationId})
         `;
         for (const { subject } of subjects) {
-          if (!(await canInTransaction(tx, subject, "write"))) {
+          if (!self && !(await canInTransaction(tx, subject, "write"))) {
             throw new PermissionError("forbidden", { subject, level: "write" });
           }
         }
@@ -491,8 +527,9 @@ export function createChangeEngine({
 
         await checkUndoRights(tx, operation, entries);
         const undo = await buildUndoPlan(tx, adapters, entries, operation);
+        if (self) checkSelfItems(actor, operation.subject, undo.requests);
         for (const [subject] of requiredLevels("undo", undo.requests)) {
-          if (!(await canInTransaction(tx, subject, "write"))) {
+          if (!self && !(await canInTransaction(tx, subject, "write"))) {
             throw new PermissionError("forbidden", { subject, level: "write" });
           }
         }
@@ -522,7 +559,7 @@ export function createChangeEngine({
 
       let claimed: Claim;
       try {
-        claimed = await withActor(actor, (tx) => claim(tx, hash, confirmedCount));
+        claimed = await withActor(actor, (tx) => claim(tx, actor, hash, confirmedCount));
       } catch (error) {
         // operation_begin refuses an undo of an operation undone (or being undone) meanwhile.
         if (isDbError(error) && (error.code === "55000" || error.code === "23505")) {
@@ -551,7 +588,10 @@ export function createChangeEngine({
               : batch.map((item, index) => ({
                   index: offset + index,
                   id: item.op === "create" ? null : item.id,
-                  reason: error instanceof RecordError ? error.messageKey : batchFailedKey,
+                  reason:
+                    error instanceof RecordError
+                      ? error.messageKey
+                      : (constraintMessageKey(error) ?? batchFailedKey),
                 }));
           // The whole batch rolled back: every item in it failed.
           const listed = new Set(reasons.map((reason) => reason.index));

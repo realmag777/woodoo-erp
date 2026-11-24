@@ -5,7 +5,7 @@
 export const locales = ["es", "en"] as const;
 export type Locale = (typeof locales)[number];
 
-/** Used when neither the profile nor the cookie names a language (2.6 adds the Settings default). */
+/** The last fallback: no profile, cookie or Settings default names a language (core/i18n/resolve). */
 export const defaultLocale: Locale = "es";
 
 /** Guests' language choice (DIRECTRICES 4.3); signed-in users keep theirs in the profile. */

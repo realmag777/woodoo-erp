@@ -37,6 +37,11 @@ export class EntryLists<Item> {
    * A snapshot of the items of enabled owners. Items added while a dispatch runs take effect
    * from the next dispatch.
    */
+  /** Every item of every name and owner. */
+  all(): Item[] {
+    return [...this.lists.values()].flatMap((list) => list.map((entry) => entry.item));
+  }
+
   active(name: string, isEnabled: OwnerEnabled): Item[] {
     return (this.lists.get(name) ?? [])
       .filter((entry) => isEnabled(entry.owner))

@@ -46,6 +46,11 @@ export interface FormViewProps {
   readonly applyUndo: ApplyUndoAction;
   /** Extra fields from the slot `form.<subject>.fields`. */
   readonly extra?: React.ReactNode;
+  /**
+   * A partial form (some sections of the model, e.g. one Settings section): only these fields
+   * are read and saved by the server action.
+   */
+  readonly fieldKeys?: readonly string[];
 }
 
 function ReadOnlyField({ field, display }: { field: ClientField; display: string }) {
@@ -161,6 +166,9 @@ export function FormView(props: FormViewProps) {
         ) : null}
         <input type="hidden" name="__subject" value={subject} />
         <input type="hidden" name="__id" value={recordId} />
+        {props.fieldKeys ? (
+          <input type="hidden" name="__fields" value={props.fieldKeys.join(",")} />
+        ) : null}
         {sections.map((section) => (
           <fieldset key={section.title} className="flex min-w-0 flex-col gap-4">
             <legend className="pb-2 text-lg font-semibold">{section.title}</legend>

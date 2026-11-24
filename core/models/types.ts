@@ -1,9 +1,10 @@
 // Model definitions (DIRECTRICES 1.6): one declaration per model — fields, list, form, search,
 // filters, permissions — from which the core builds the list and record pages, filters, CSV
 // export, the record service adapter and (stages 7–8) the MCP tools and REST endpoints.
+import type { FormatContext } from "../fields/registry";
 import type { FieldDef } from "../fields/types";
 import type { PermissionLevel, RequiredLevel, Role } from "../permissions/types";
-import type { AdapterRecord, FieldValues, UndoStrategy } from "../records/adapter";
+import type { AdapterRecord, FieldIssue, FieldValues, UndoStrategy } from "../records/adapter";
 
 export type SortDirection = "asc" | "desc";
 
@@ -22,6 +23,31 @@ export interface FieldVisibility {
 }
 
 export type ModelFieldDef = FieldDef & { readonly visibleTo?: FieldVisibility };
+
+/** What a data column's check returns: the normalised value, or problems as i18n keys. */
+export type DataColumnCheck =
+  | { readonly ok: true; readonly value: unknown }
+  | { readonly ok: false; readonly issues: readonly FieldIssue[] };
+
+/**
+ * A column of the model that is not a field: a structured value (JSONB) or a reference that the
+ * model's own pages write through the record service — e.g. the company's tax rates or its logo.
+ * `parse` validates it on every write (server side, DIRECTRICES 2.5); `describe` shows it in the
+ * undo preview. It is never listed, filtered, searched, exported, nor part of the generic form,
+ * so REST and MCP (built from the fields) do not expose it either.
+ */
+export interface DataColumnDef {
+  /** i18n key of its name in undo previews. */
+  readonly label: string;
+  /** Stored as JSONB (true) or as text. */
+  readonly json: boolean;
+  /**
+   * `current`: the stored value of the record being updated (undefined for a new record), for
+   * rules about what may change.
+   */
+  parse(value: unknown, current?: unknown): DataColumnCheck;
+  describe(value: unknown, context: FormatContext): string;
+}
 
 export interface ModelDefinition {
   /** `<module>.<model>`, e.g. `crm.contact` (permissions, audit, operations, events). */
@@ -61,6 +87,14 @@ export interface ModelDefinition {
   readonly keyAccess?: boolean;
   /** Base path of the model's pages: list at the path, record at `<path>/<id>`. */
   readonly recordPath?: string;
+  /** Columns that are not fields (see DataColumnDef), by column name. */
+  readonly dataColumns?: Readonly<Record<string, DataColumnDef>>;
+  /**
+   * Fields a person may change on their own record — the record whose id is their user id —
+   * without write on the model: the record service's `saveOwn`, operation kind `profile_self`
+   * (core.user only: the database allows that kind on no other subject).
+   */
+  readonly selfEdit?: { readonly fields: readonly string[] };
   /** An i18n key when a record may no longer change (issued invoice, 9.2). */
   readonly lockedReason?: (record: AdapterRecord) => string | null;
   readonly undoStrategy?: (

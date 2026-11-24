@@ -52,6 +52,7 @@ describe("refreshSession", () => {
     expect(await refreshSession(request("woodoo_theme=dark"))).toEqual({
       cookies: [],
       headers: {},
+      signedIn: false,
     });
     expect(createAuthClientWith).not.toHaveBeenCalled();
   });
@@ -70,7 +71,7 @@ describe("refreshSession", () => {
     const refreshed: CookieToSet[] = [{ name: "sb-x-auth-token", value: "new", options }];
     getClaims.mockImplementationOnce(async () => {
       adapterOfLastClient().setAll(refreshed, { "Cache-Control": "private, no-store" });
-      return { data: null, error: null };
+      return { data: { claims: { sub: "user" } }, error: null } as never;
     });
 
     const result = await refreshSession(req);
@@ -79,7 +80,13 @@ describe("refreshSession", () => {
     expect(result).toEqual({
       cookies: refreshed,
       headers: { "Cache-Control": "private, no-store" },
+      signedIn: true,
     });
+  });
+
+  it("is not signed in when the token cannot be verified", async () => {
+    getClaims.mockResolvedValueOnce({ data: null, error: new Error("bad") } as never);
+    expect((await refreshSession(request("sb-x-auth-token=bad"))).signedIn).toBe(false);
   });
 
   it("removes cleared cookies from the request (invalid refresh token)", async () => {

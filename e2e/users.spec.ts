@@ -8,6 +8,8 @@ import { expect, test, type Page } from "@playwright/test";
 import es from "../messages/es.json";
 
 import { closeHelpers, demoUser, field, signIn } from "./helpers/auth";
+import { removeStaleRuns } from "./helpers/cleanup";
+import { csvRows } from "./helpers/csv";
 import {
   closeUsersDb,
   deleteSeededUsers,
@@ -35,7 +37,11 @@ async function noHorizontalScroll(page: Page): Promise<void> {
 /** Rows (desktop table) or cards (mobile) of the list. */
 function rowsOf(page: Page) {
   return isMobile(page)
-    ? page.locator("ul li").filter({ has: page.locator("a") })
+    ? // The list in the page content (the Settings navigation is a list of links too).
+      page
+        .getByRole("main")
+        .locator("ul li")
+        .filter({ has: page.locator("a") })
     : page.locator("table tbody tr");
 }
 
@@ -49,6 +55,7 @@ let tag: string;
 let seeded: SeededUser[] = [];
 
 test.beforeAll(async () => {
+  await removeStaleRuns();
   tag = runTag();
   // 28 plain users + 1 with a formula name + 1 with markup: 30 rows → two pages of 25.
   seeded = await seedUsers(tag, [
@@ -167,9 +174,12 @@ test.describe("as the admin", () => {
     await page.getByRole("link", { name: v.list.export }).click();
     const file = await (await download).path();
     const csv = await readFile(file, "utf8");
-    const lines = csv.replace(/^﻿/, "").trim().split("\r\n");
-    expect(lines[0]).toContain(u.fields.display_name);
-    expect(lines).toHaveLength(31);
+    const { header, rows } = csvRows(csv);
+    expect(header).toContain(u.fields.display_name);
+    expect(rows).toHaveLength(30);
+    expect(rows.map((row) => row[u.fields.display_name])).toContain(
+      `'=HYPERLINK("http://x","${tag}")`,
+    );
     // Escaped: a leading apostrophe, then quoted for its comma and quotes (DIRECTRICES 14.2).
     expect(csv).toContain(`"'=HYPERLINK(""http://x"",""${tag}"")"`);
     expect(csv).not.toMatch(/(^|,)"?=HYPERLINK/m);
