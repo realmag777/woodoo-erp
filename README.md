@@ -70,6 +70,7 @@ No variable has the `NEXT_PUBLIC_` prefix: Supabase is used only from server cod
 | `npm run lint`                               | ESLint (Next.js + TypeScript rules, Prettier-compatible)                                                      |
 | `npm run format` / `npm run format:check`    | Prettier write / check                                                                                        |
 | `npm test`                                   | Vitest unit and integration tests (needs local Supabase)                                                      |
+| `npm run test:coverage`                      | Same tests with the V8 coverage gate; see [Coverage gate](#coverage-gate)                                     |
 | `npm run test:e2e`                           | Playwright, headless Chromium, 2 workers (`E2E_WORKERS` overrides); see [End-to-end tests](#end-to-end-tests) |
 | `npm run db:start` / `db:stop` / `db:status` | Local Supabase stack                                                                                          |
 | `npm run db:reset`                           | Recreate the local database: migrations, permission sync, then seed                                           |
@@ -107,6 +108,23 @@ build does not, so only a build catches a library that injects `<style>` or inli
 projects only, `E2E_SKIP_PROD=1` leaves out the production build. The auth tests sign in as the
 demo users (`npm run db:reset` first), read the password reset e-mail from Mailpit, and clear the
 sign-in rate-limit counters of the local machine before each sign-in.
+
+### Coverage gate
+
+`npm run test:coverage` runs the Vitest suite with V8 coverage over the server and logic code,
+`core/**/*.ts` and `modules/**/*.ts` (DIRECTRICES 8.4). React components (`*.tsx`) are left to
+the e2e suite; test files, `*.d.ts`, `tests/` and fixtures are excluded. The run fails when:
+
+| Scope        | Lines | Statements | Functions | Branches |
+| ------------ | ----- | ---------- | --------- | -------- |
+| All files    | 80 %  | 80 %       | 80 %      | 75 %     |
+| Any one file | 60 %  | —          | —         | —        |
+
+It prints the global summary and the files below 100 %; the browsable report is
+`coverage/index.html` (git-ignored). Thresholds are only raised, never lowered, and an excluded
+file needs a one-line reason in `vitest.config.mts`; `tests/scripts/coverage-config.test.ts`
+fails if a threshold drops below the floor above or the exclusions change. Files with no
+executable lines (type-only files, re-export `index.ts`) count as covered.
 
 ### Data access and permissions
 
@@ -196,11 +214,11 @@ Production runs on Linux, so the unit tests also run in a `node:22` container. F
 MSYS_NO_PATHCONV=1 docker run --rm \
   -v "D:\projects\_claude\claude-woodoo:/repo" -v /repo/node_modules -w /repo \
   -e LOCAL_SUPABASE_HOST=host.docker.internal \
-  node:22 sh -c "npm ci && npx vitest run"
+  node:22 sh -c "npm ci && npx vitest run --coverage"
 ```
 
 The anonymous `/repo/node_modules` volume keeps the Linux install apart from the Windows one and
-is removed with the container. `LOCAL_SUPABASE_HOST` makes `vitest.config.mts` point the local
+is removed with the container; `--coverage` applies the same gate as `npm run test:coverage`. `LOCAL_SUPABASE_HOST` makes `vitest.config.mts` point the local
 Supabase URLs from `.env.local` (API, pooler, direct Postgres) at the host, so the integration
 tests reach the stack through the pooler as on Windows; without local Supabase, pass
 `-e SKIP_SUPABASE_TESTS=1` instead.

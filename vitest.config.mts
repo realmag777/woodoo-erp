@@ -55,5 +55,31 @@ export default defineConfig({
     maxWorkers: 3,
     // Writes the permission defaults once before all files (tests/global-setup.ts).
     globalSetup: ["./tests/global-setup.ts"],
+    // Coverage gate (DIRECTRICES 8.4), active with `npm run test:coverage`.
+    coverage: {
+      provider: "v8",
+      // Server and logic code only; React components (*.tsx) are covered by the e2e suite.
+      include: ["core/**/*.ts", "modules/**/*.ts"],
+      exclude: [
+        "**/*.test.ts",
+        // Declaration files hold no runtime code.
+        "**/*.d.ts",
+        "tests/**",
+        "**/fixtures/**",
+      ],
+      // Console: totals, then only the files below 100 %. coverage/index.html to browse;
+      // coverage/coverage-summary.json for per-file numbers in reviews.
+      reporter: ["text-summary", ["text", { skipFull: true }], "html", "json-summary"],
+      reportsDirectory: "./coverage",
+      // Thresholds only go up, never down (8.4).
+      thresholds: {
+        lines: 80,
+        statements: 80,
+        functions: 80,
+        branches: 75,
+        // Every single file must also reach 60 % lines; the numbers above stay global.
+        perFile: { lines: 60 },
+      },
+    },
   },
 });
