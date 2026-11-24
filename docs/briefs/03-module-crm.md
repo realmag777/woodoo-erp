@@ -28,6 +28,7 @@ First real module. Proves that adding a module folder + one line in `modules/ind
 ## Carried over from 2.4 (do in this task)
 
 - Soft delete must respect the delete level in the DB: a trigger on every module table refuses a change of `deleted_at` unless `app.can(subject, 'delete')` (today a role with write can set it under RLS). Add it to the module table recipe in `modules/README.md` and to the generated access suite.
+- If any module model gets row-level RLS (e.g. "own records only"), `app.custom_field_value_count` (SECURITY DEFINER, counts every row) becomes an oracle: make it count under the caller's RLS or restrict it, with a test.
 - The `core.user` e-mail search calls `app.user_email` per row: do not copy this per-row function pattern to large module tables.
 
 

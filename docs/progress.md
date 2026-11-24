@@ -4,7 +4,7 @@ Updated: 2026-11-24
 
 ## Current stage
 
-**Stage 2 — Core**: 2.1–2.4 done; task 2.5 (custom fields without code) in progress. Stages 0 and 1 done (tags `stage-0`, `stage-1`).
+**Stage 2 — Core**: 2.1–2.5 done; task 2.6 (company/language settings, users admin, module manager) in progress. Stages 0 and 1 done (tags `stage-0`, `stage-1`).
 
 ## Stages
 
@@ -23,6 +23,8 @@ Updated: 2026-11-24
 | 10 | Deployment readiness (prepare only, no cloud) | pending |
 
 ## Done
+
+- 2.5 Custom fields without code: /settings/custom-fields, fields appear in form, list, filters, CSV, record view and JSON Schema; every change previewed and undoable, hard delete admin-only and undoable; max 50 per model — Testing PASS in round 2.
 
 - 2.4 Model engine: defineModel, 14 field types, schema resolver, generic data service with CSV export, generic list/record/form with undo preview, `core.user` at /settings/users (admin only), generated access-control suite (every model × role × action, services + DB + HTTP) — Testing PASS in round 3.
 
@@ -61,11 +63,11 @@ Updated: 2026-11-24
 
 ## Next
 
-- 2.5 custom fields (`docs/briefs/02.5-custom-fields.md`), then 2.6, 2.7, 2.8 and stage 3. Carry-overs from 2.4 are written into the briefs of 2.5, 2.6, 2.7, 3, 4 and 7.
+- 2.6 (`docs/briefs/02.6-i18n-settings-modules.md`), then 2.7, 2.8 and stage 3. Carry-overs from 2.4 are written into the briefs of 2.5, 2.6, 2.7, 3, 4 and 7.
 
 ## Stubs (deliberate simplifications for the localhost demo)
 
-- None yet.
+- Custom fields: `position` orders fields inside the "Custom fields" form section only; placing them between built-in sections is not offered (2.5).
 
 ## Carry-overs for later tasks
 

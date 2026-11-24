@@ -53,3 +53,8 @@ Commit: 6608c02
 - Round 2: Testing FAIL — the 2.2b sign-in rate-limit e2e test raced the busy submit button under the full suite; in URL (lenient) mode one invalid query part (e.g. `page=0`) discarded the search and filters too.
 - Round 3: Testing PASS — fixes probed (key maps with `core.user` refused in DB and TS, per-part query repair, full e2e twice in a row 148/148); `Error: aborted` in the dev log reproduced as Next.js client-disconnect noise; access suite proven non-vacuous by weakening a real RLS policy; all checks green (1087 tests, coverage L 97.6 %, Linux).
 Commit: 5b0279b
+
+## 2026-11-24 — 2.5 Custom fields without code
+- Round 1: Testing FAIL — any custom-only undo could write into a soft-deleted record (a write-level user changed a record deleted by the manager); an admin's MCP key could undo a hard delete and bring values back under a tombstoned key (partial undo); the Undo toast covered the last row's actions at 360 px; no test for undoing a field creation. Orchestrator added a cap of 50 fields per model.
+- Round 2: Testing PASS — dedicated `restore_custom` op only for custom_field undos; undo now needs the original operation's rights (capability, `bulk` for multi-record, `delete` for soft/hard deletes — two more gaps of the same kind closed); definition restored before values; cap held under concurrent creates; all checks green, e2e twice in a row (163/163), 1150 tests, Linux.
+Commit: f2c7c2a
