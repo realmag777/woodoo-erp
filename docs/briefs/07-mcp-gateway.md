@@ -31,6 +31,10 @@ DIRECTRICES 6 (MCP), 2.6 (keys), 3.4/3.6 (audit, operations, undo), 14.6 (prompt
 4. Security review items 14.1 (IDOR via tool ids), 14.6 (injection test), 2.6 (admin capabilities never on keys) pass.
 5. All checks green: typecheck, lint, format:check, test, test:coverage, test:e2e (dev + prod), security, build, Linux.
 
+## Decision from 2.6a review
+
+- **Company settings are readable by every key** (RLS `core_settings_select using (true)`): agents need company data (name, NIF, currency, tax rates, series) to draft documents. It never exceeds what the key's owner can read, and writing stays impossible for keys (`settings`/`core.settings` are key-forbidden). Expose it as a read-only `company_get` tool and state this exception in `describe` and in DIRECTRICES 2.6.
+
 ## DIRECTRICES sections
 
 2.4–2.6, 3.4, 3.6, 4.1, 6.1–6.5, 10.9, 11.2, 13.1, 14.1, 14.3, 14.6, 14.9.

@@ -4,7 +4,7 @@ Updated: 2026-11-24
 
 ## Current stage
 
-**Stage 2 — Core**: 2.1–2.5 done; task 2.6 (company/language settings, users admin, module manager) in progress. Stages 0 and 1 done (tags `stage-0`, `stage-1`).
+**Stage 2 — Core**: 2.1–2.5 and 2.6a done; 2.6b (users admin, last-admin guard, module manager) next. Stages 0 and 1 done (tags `stage-0`, `stage-1`).
 
 ## Stages
 
@@ -23,6 +23,8 @@ Updated: 2026-11-24
 | 10 | Deployment readiness (prepare only, no cloud) | pending |
 
 ## Done
+
+- 2.6a Company settings (Ferretería Albaida S.L., NIF/CIF check, EUR, IVA 21/10/4/0, series F and R), Languages page with default language (profile → cookie → default → es), logo upload to a private bucket with content sniffing, "My profile" for every role (own name and language, undoable), forged system actor refused, real 307/404 from the proxy, settings navigation from the slot with tested i18n keys — Testing PASS in round 2.
 
 - 2.5 Custom fields without code: /settings/custom-fields, fields appear in form, list, filters, CSV, record view and JSON Schema; every change previewed and undoable, hard delete admin-only and undoable; max 50 per model — Testing PASS in round 2.
 
@@ -63,10 +65,11 @@ Updated: 2026-11-24
 
 ## Next
 
-- 2.6 (`docs/briefs/02.6-i18n-settings-modules.md`), then 2.7, 2.8 and stage 3. Carry-overs from 2.4 are written into the briefs of 2.5, 2.6, 2.7, 3, 4 and 7.
+- 2.6b (`docs/briefs/02.6-i18n-settings-modules.md`, decisions 4–5 and the carry-overs), then 2.7, 2.8 and stage 3. Carry-overs from 2.4 are written into the briefs of 2.5, 2.6, 2.7, 3, 4 and 7.
 
 ## Stubs (deliberate simplifications for the localhost demo)
 
+- Settings: no "remove logo" button (upload a new one instead); old logo objects are kept for undo, cleanup comes with stage 4.
 - Custom fields: `position` orders fields inside the "Custom fields" form section only; placing them between built-in sections is not offered (2.5).
 
 ## Carry-overs for later tasks
@@ -84,6 +87,8 @@ Updated: 2026-11-24
 - Lint: absolute file-system import specifiers into module roots are not resolved by the manifest rule (low risk, machine-specific paths).
 - Later: separate tsconfig for tests so test-only hook augmentations are not visible to app code.
 - Secret scanner: name non-secret constants without secret words; tests take passwords from seed/env (see develop.md conventions).
+
+- From 2.6a review (in the briefs): own-profile edits only under `profile_self`, new users get the default language, doc fixes (2.6b); translated file picker (2.7); unreferenced upload cleanup (4); one source of truth for invoice counters (6); company settings readable by every key as an explicit decision with a `company_get` tool (7).
 
 ## Open questions for Ross (non-blocking, for the final report)
 

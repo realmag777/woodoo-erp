@@ -58,3 +58,8 @@ Commit: 5b0279b
 - Round 1: Testing FAIL — any custom-only undo could write into a soft-deleted record (a write-level user changed a record deleted by the manager); an admin's MCP key could undo a hard delete and bring values back under a tombstoned key (partial undo); the Undo toast covered the last row's actions at 360 px; no test for undoing a field creation. Orchestrator added a cap of 50 fields per model.
 - Round 2: Testing PASS — dedicated `restore_custom` op only for custom_field undos; undo now needs the original operation's rights (capability, `bulk` for multi-record, `delete` for soft/hard deletes — two more gaps of the same kind closed); definition restored before values; cap held under concurrent creates; all checks green, e2e twice in a row (163/163), 1150 tests, Linux.
 Commit: f2c7c2a
+
+## 2026-11-24 — 2.6a Company settings, languages, logo upload, own profile
+- Round 1: Testing FAIL — Settings section labels/descriptions were built as runtime keys behind an `as never` cast, so a missing translation passed typecheck and every test (DIRECTRICES 4.2). Orchestrator also asked for two hardening items from the notes: invoice counters (`next_number`) must not be settable through the generic record path, and the Zod label rule must have the same 10-language cap as SQL.
+- Round 2: Testing PASS — slot entries carry typed `i18nKeys`, a generic test reads every registered entry (core and module namespaces, probed with a temporary module); counters checked by the model with the stored value on every save path; storage, self-edit, forged-system and settings RLS attacks all refused; all checks green, e2e twice in a row (184 passed), 1270 tests, Linux.
+Commit: 30548de

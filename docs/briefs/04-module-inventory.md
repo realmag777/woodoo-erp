@@ -30,6 +30,10 @@ Acceptance 4b: unit tests for each bulk operation (rounding, %, copy, find/repla
 - 4b: "select all matching the filter" in the generic list (2.4 has page selection only) feeds the bulk editor and bulk operations.
 - 4b: 2.4 lists are a server-rendered table without TanStack Table; the bulk grid adds TanStack Table + Virtual and records the measured bundle size in design.md.
 
+## Carried over from 2.6a review
+
+- The upload helper keeps every old object so undo can restore a previous image; product images will multiply this. Add a cleanup job (`withSystem`, listed in `systemJobs` and `docs/service-role-usage.md`) that removes objects no longer referenced by any current row **and** older than the undo window, for both `company` and the product image bucket, with a test.
+
 ## DIRECTRICES sections
 
 1.1–1.9, 2.3–2.5, 3.1–3.6, 4.1–4.4, 5.1–5.5, 11, 13.1–13.4, 14.1, 14.2, 14.5.

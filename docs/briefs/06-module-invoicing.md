@@ -22,6 +22,10 @@ Depends on `sales` (and through it `crm`, `inventory`). SPEC "Module: Facturaci�
 3. Grep of UI/docs/PDF templates: no tax-compliance claims (9.4).
 4. All checks green (typecheck, lint, format:check, test, test:e2e dev + prod, security, build, Linux).
 
+## Carried over from 2.6a
+
+- Invoice counters: 2.6a keeps `next_number` inside `core_settings.invoice_series` (never writable by the record service; the DB guard refuses lowering it). Pick **one** source of truth for numbering: either advance `core_settings.invoice_series[].next_number` from a `withSystem` invoicing job under a row lock, or keep a separate `app.invoicing_series_counters` table and drop `next_number` from settings (migration + the counter guard and `checkCountersKept` adjusted). No two places.
+
 ## DIRECTRICES sections
 
 1.1–1.9, 2.3–2.5, 3.1–3.6, 4.1–4.4, 5.1–5.5, 9.1–9.4, 12, 14.1, 14.2.
