@@ -8,6 +8,9 @@ claims), so Row Level Security applies to everyone (DIRECTRICES 2.7). Two paths 
 - the Supabase service-role (secret) key.
 
 Both are used only for system jobs that have no acting user, and every such use is listed here.
+Writes of a system job to an audited table are audited with actor type `system` and need no
+operation (`operation_id` is NULL only for them, DIRECTRICES 3.4); every other actor's write
+outside an operation is refused by the audit trigger.
 A use that is not listed is a review failure: `tests/security/with-system-guard.test.ts` fails when
 `withSystem` appears in a file that is not in this table, or when a job in `systemJobs`
 (`core/db/transaction.ts`) is missing here. The raw client (`core/db/client`) and the `postgres`

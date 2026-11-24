@@ -37,6 +37,28 @@
       "forbidden": "You do not have permission for this action.",
       "invalidInput": "The data is not valid: {issues}.",
       "defaultsInvalid": "The default permissions of module \"{module}\" are invalid: {problem}."
+    },
+    "records": {
+      "unknownSubject": "Unknown model \"{subject}\".",
+      "adapterInvalid": "The model \"{subject}\" is registered twice or has an invalid name.",
+      "notFound": "The record does not exist or you cannot see it.",
+      "invalid": "Some values are not valid. Check the marked fields.",
+      "locked": "This record can no longer be changed.",
+      "conflict": "Another record already uses one of these values.",
+      "outboxWithoutTransaction": "The event \"{event}\" was emitted outside a write."
+    },
+    "changes": {
+      "invalidChangeSet": "The requested changes are not valid: {issues}.",
+      "confirmationInvalid": "This confirmation is not valid. Preview the changes again.",
+      "confirmationUsed": "These changes were already confirmed. Preview again to make new changes.",
+      "confirmationExpired": "The preview expired. Preview the changes again.",
+      "countMismatch": "The confirmed number of records does not match the preview.",
+      "stale": "Some records changed since the preview. Preview the changes again.",
+      "operationNotFound": "The operation does not exist or you cannot see it.",
+      "undoOfUndo": "An undo cannot be undone.",
+      "alreadyUndone": "This operation was already undone.",
+      "notUndoable": "This operation cannot be undone.",
+      "undoRefused": "This operation cannot be undone."
     }
   },
   "common": {
@@ -120,6 +142,34 @@
       "intro": "You asked to reset your WooDoo password. Open the link to create a new password. It expires in one hour.",
       "action": "Create a new password",
       "ignore": "If you did not ask for this, ignore this email: your password does not change."
+    }
+  },
+  "changes": {
+    "excluded": {
+      "notFound": "The record does not exist or you cannot see it.",
+      "deleted": "The record was deleted.",
+      "locked": "The record can no longer be changed.",
+      "invalid": "The new value is not valid.",
+      "noChange": "Nothing would change."
+    },
+    "undo": {
+      "hardDelete": "A record of this operation was deleted permanently and cannot be restored.",
+      "notSupported": "Changes of this kind of record cannot be undone.",
+      "recordMissing": "A record of this operation no longer exists, so it cannot be undone completely.",
+      "nothingLeft": "Nothing left to undo: the values are already as they were before."
+    },
+    "apply": {
+      "batchFailed": "Not applied: the batch with this record failed."
+    }
+  },
+  "operations": {
+    "summary": {
+      "created": "Record created",
+      "updated": "Record updated",
+      "deleted": "Record deleted",
+      "saved": "Change saved",
+      "changeSet": "{count, plural, one {# record changed} other {# records changed}}",
+      "undo": "Undo ({count, plural, one {# record} other {# records}})"
     }
   }
 }

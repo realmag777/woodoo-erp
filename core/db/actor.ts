@@ -34,7 +34,7 @@ export function actorSettings(actor: Actor): Record<string, string> {
     "app.actor_type": actor.kind,
     "app.key_id": actor.kind === "human" ? "" : actor.keyId,
     "app.key_name": actor.kind === "human" ? "" : actor.keyName,
-    "app.operation_id": "", // filled by the operations service (2.3)
+    "app.operation_id": "", // set by app.operation_begin / operation_resume (core/records)
   };
 }
 

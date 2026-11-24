@@ -37,6 +37,28 @@
       "forbidden": "No tienes permiso para esta acción.",
       "invalidInput": "Los datos no son válidos: {issues}.",
       "defaultsInvalid": "Los permisos por defecto del módulo \"{module}\" no son válidos: {problem}."
+    },
+    "records": {
+      "unknownSubject": "Modelo desconocido «{subject}».",
+      "adapterInvalid": "El modelo «{subject}» está registrado dos veces o tiene un nombre no válido.",
+      "notFound": "El registro no existe o no puedes verlo.",
+      "invalid": "Algunos valores no son válidos. Revisa los campos marcados.",
+      "locked": "Este registro ya no se puede modificar.",
+      "conflict": "Otro registro ya usa alguno de estos valores.",
+      "outboxWithoutTransaction": "El evento «{event}» se emitió fuera de una escritura."
+    },
+    "changes": {
+      "invalidChangeSet": "Los cambios solicitados no son válidos: {issues}.",
+      "confirmationInvalid": "Esta confirmación no es válida. Vuelve a previsualizar los cambios.",
+      "confirmationUsed": "Estos cambios ya se confirmaron. Previsualiza de nuevo para hacer otros cambios.",
+      "confirmationExpired": "La vista previa ha caducado. Vuelve a previsualizar los cambios.",
+      "countMismatch": "El número de registros confirmado no coincide con la vista previa.",
+      "stale": "Algunos registros han cambiado desde la vista previa. Vuelve a previsualizar los cambios.",
+      "operationNotFound": "La operación no existe o no puedes verla.",
+      "undoOfUndo": "Una operación de deshacer no se puede deshacer.",
+      "alreadyUndone": "Esta operación ya se deshizo.",
+      "notUndoable": "Esta operación no se puede deshacer.",
+      "undoRefused": "Esta operación no se puede deshacer."
     }
   },
   "common": {
@@ -120,6 +142,34 @@
       "intro": "Has pedido restablecer la contraseña de WooDoo. Abre el enlace para crear una contraseña nueva. Caduca en una hora.",
       "action": "Crear una contraseña nueva",
       "ignore": "Si no lo has pedido tú, ignora este correo: tu contraseña no cambia."
+    }
+  },
+  "changes": {
+    "excluded": {
+      "notFound": "El registro no existe o no puedes verlo.",
+      "deleted": "El registro se eliminó.",
+      "locked": "El registro ya no se puede modificar.",
+      "invalid": "El nuevo valor no es válido.",
+      "noChange": "No cambiaría nada."
+    },
+    "undo": {
+      "hardDelete": "Un registro de esta operación se eliminó definitivamente y no se puede restaurar.",
+      "notSupported": "Los cambios de este tipo de registro no se pueden deshacer.",
+      "recordMissing": "Un registro de esta operación ya no existe, así que no se puede deshacer por completo.",
+      "nothingLeft": "No queda nada que deshacer: los valores ya están como antes."
+    },
+    "apply": {
+      "batchFailed": "No aplicado: falló el lote con este registro."
+    }
+  },
+  "operations": {
+    "summary": {
+      "created": "Registro creado",
+      "updated": "Registro actualizado",
+      "deleted": "Registro eliminado",
+      "saved": "Cambio guardado",
+      "changeSet": "{count, plural, one {# registro modificado} other {# registros modificados}}",
+      "undo": "Deshacer ({count, plural, one {# registro} other {# registros}})"
     }
   }
 }

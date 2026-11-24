@@ -49,7 +49,30 @@ The shared foundation of WooDoo. It knows nothing about specific modules (DIRECT
   server actions.
 - `components/` — small shared pieces (wordmark, language and theme switches).
 
-Planned next: the record service with audit and operation history, the model engine
-(schema resolver and field type registry), custom fields, settings and the app shell.
+## Writes, audit and undo (stage 2.3)
+
+- Database (`supabase/migrations/20261124120000_*`, `…120100_*`): `app.touch_row` keeps the
+  housekeeping columns; `app.core_operations` (one row per write, opened with
+  `app.operation_begin` — registered kind from `app.core_operation_kinds`, write on the subject,
+  for an undo the `undo` capability and write on every touched subject — closed with
+  `app.operation_finish`, which counts the written records from the audit log and closes an
+  undo that restored nothing as `failed`; `app.operation_resume` renews a heartbeat per batch,
+  and an undo silent for 15 minutes is closed when the undo is retried; never written directly);
+  `app.core_audit_log` (append-only, written by the `app.audit_row` trigger that
+  `app.enable_audit` installs; refuses a non-system write outside an open operation of the same
+  actor); `app.core_previews` (token hash, stored plan, 15 min, one user and key, used once);
+  `app.core_event_outbox` (written only through `app.outbox_append`).
+- `records/` — the `ModelAdapter` port (`adapter.ts`; the model engine of 2.4 generates
+  adapters), `createRecordService` (`save` / `remove`: one operation of kind `save` each, no
+  preview), operation wrappers, the write context passed to event handlers, and
+  `createPostgresOutbox` (the Postgres `EventOutbox`, same transaction as the write).
+- `changes/` — `createChangeEngine`: `preview` (plan, exclusions with reasons, side effects
+  filter `changes.preview.side_effects`, token + exact count), `apply` (token, user, key, expiry,
+  count; re-check; batches of 200 in their own transactions; `partial` with a report),
+  `previewUndo` (inverse from the audit entries with each adapter's undo strategy, overwrite
+  warnings; an operation is undone once, an undo is never undone).
+
+Planned next: the model engine (schema resolver and field type registry), custom fields,
+settings and the app shell.
 
 Core translations live in `messages/` at the repository root.

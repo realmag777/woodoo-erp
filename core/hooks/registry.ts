@@ -10,6 +10,8 @@
 //     interface EventMap { "sales.order.confirmed": { orderId: string } }
 //   }
 
+import type { EmitContext } from "./outbox";
+
 /** An MCP tool a module contributes through the `mcp.tools` filter (stage 7 extends it). */
 export interface McpToolDefinition {
   /** Matches ^[a-zA-Z0-9_-]{1,64}$ — no dots (DIRECTRICES 6.2). */
@@ -44,6 +46,46 @@ export interface TimelineEntry {
   readonly summaryKey: string;
 }
 
+/** What a record write did (DIRECTRICES 3.6): undo writes `restore` and `cancel`. */
+export type RecordAction = "create" | "update" | "delete" | "restore" | "cancel";
+
+/**
+ * Payload of the core event `record.<subject>.saved`, emitted once per record written by the
+ * record service or the change-set engine, inside the write transaction (stage 2.3). Handlers
+ * receive the open transaction in the emit context (`WriteContext` of core/records), so their
+ * own writes commit or roll back with the change.
+ */
+export interface RecordSavedEvent {
+  readonly subject: string;
+  readonly recordId: string;
+  readonly action: RecordAction;
+  readonly operationId: string;
+}
+
+/** A side effect a module reports for a previewed change set, e.g. stock impact (13.1). */
+export interface PreviewSideEffect {
+  /** i18n key of the line shown in the preview. */
+  readonly messageKey: string;
+  readonly params?: Readonly<Record<string, string | number>>;
+  readonly subject?: string;
+  readonly recordId?: string;
+}
+
+/** One planned write of a previewed change set, as filters see it. */
+export interface PreviewTargetItem {
+  readonly subject: string;
+  readonly op: string;
+  readonly id: string | null;
+  readonly values: Readonly<Record<string, unknown>>;
+}
+
+/** The change set being previewed (filter `changes.preview.side_effects`). */
+export interface PreviewTarget {
+  readonly kind: string;
+  readonly subject: string;
+  readonly items: readonly PreviewTargetItem[];
+}
+
 /** Action name → the arguments its callbacks receive. */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- filled by module augmentation
 export interface ActionMap {}
@@ -53,11 +95,18 @@ export interface FilterMap {
   "mcp.tools": { value: readonly McpToolDefinition[]; args: [] };
   "rest.routes": { value: readonly RestRouteDefinition[]; args: [] };
   "timeline.entries": { value: readonly TimelineEntry[]; args: [target: TimelineTarget] };
+  /** Side effects of a change set, shown in its preview; the context holds the open `tx`. */
+  "changes.preview.side_effects": {
+    value: readonly PreviewSideEffect[];
+    args: [target: PreviewTarget, context: EmitContext];
+  };
 }
 
 /** Domain event name → its payload. */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- filled by module augmentation
-export interface EventMap {}
+export interface EventMap {
+  /** One per record written by the record service or the change-set engine (stage 2.3). */
+  [event: `record.${string}.saved`]: RecordSavedEvent;
+}
 
 export type ActionName = keyof ActionMap & string;
 export type FilterName = keyof FilterMap & string;

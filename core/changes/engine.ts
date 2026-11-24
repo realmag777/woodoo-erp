@@ -1,0 +1,515 @@
+// The change-set engine (DIRECTRICES 6.3, 6.4, 13): preview → confirmation token + exact count
+// → apply in batches → undo. One engine for the bulk editor, MCP and REST (10.9).
+//
+// - preview: validates and plans every change (reads current values, excludes invalid, locked,
+//   deleted, unchanged), asks modules for side effects, stores the plan with the sha256 of a
+//   one-time token, and returns the token with the exact count. Writes nothing else.
+// - apply: the token must exist for this user and key, be unused and unexpired, and come with
+//   the exact count; the plan is re-checked (same applicable records, current before-values),
+//   the token is consumed and an operation opened; then batches of 200 run, each in its own
+//   transaction under that operation; a failed batch stops the run (status `partial`).
+// - previewUndo: the inverse of an operation from its audit entries, previewed like any change;
+//   applied with the same `apply`.
+import "server-only";
+
+import { z } from "zod";
+
+import { isDbError, withActor, type Actor, type Tx } from "../db";
+import type { HookDispatcher, PreviewSideEffect } from "../hooks";
+import { logger } from "../logger";
+import { canInTransaction, requirePermission } from "../permissions/can";
+import { PermissionError } from "../permissions/errors";
+import type { RequiredLevel } from "../permissions/types";
+import { requireAdapter, type AdapterSource } from "../records/adapter";
+import { emitRecordSaved, type WriteContext } from "../records/context";
+import { translateWriteError } from "../records/db-errors";
+import { RecordError } from "../records/errors";
+import {
+  beginOperation,
+  finishOperation,
+  isOperationKind,
+  markUndone,
+  readOperation,
+  resumeOperation,
+  type OperationReport,
+  type OperationSummary,
+} from "../records/operations";
+
+import { ChangeError, batchFailedKey, undoRefusalKeys } from "./errors";
+import { planRequests, requestOf, type Plan, type PlanRequest } from "./plan";
+import { changeSetSchema, issuePaths, plannedChangeSetSchema } from "./schema";
+import { changeSetHash, confirmationHash, newConfirmation } from "./token";
+import type {
+  ApplyResult,
+  ChangeSetInput,
+  ExcludedItem,
+  FailedItem,
+  PlannedChangeSet,
+  PlannedItem,
+  PreviewResult,
+  UndoPreviewResult,
+} from "./types";
+import { buildUndoPlan, checkUndoable, findOverwrites, readAuditEntries } from "./undo";
+import { writeItem, type Written } from "./write";
+
+/** Records per batch transaction (DIRECTRICES 13.3). */
+export const BATCH_SIZE = 200;
+
+export interface ChangeEngineDeps {
+  readonly adapters: AdapterSource;
+  readonly hooks: HookDispatcher;
+  /** Default BATCH_SIZE; smaller only in tests. */
+  readonly batchSize?: number;
+}
+
+export interface ChangeEngine {
+  preview(actor: Actor, changeSet: ChangeSetInput): Promise<PreviewResult>;
+  previewUndo(actor: Actor, operationId: string): Promise<UndoPreviewResult>;
+  apply(actor: Actor, token: string, confirmedCount: number): Promise<ApplyResult>;
+}
+
+const uuid = z.uuid();
+
+/** The level each planned write needs: undo writes back (write), delete needs delete. */
+function requiredLevels(kind: string, items: readonly { op: string; subject: string }[]) {
+  const levels = new Map<string, RequiredLevel>();
+  for (const item of items) {
+    const level: RequiredLevel = kind !== "undo" && item.op === "delete" ? "delete" : "write";
+    if (levels.get(item.subject) !== "delete") levels.set(item.subject, level);
+  }
+  return levels;
+}
+
+/** Capability a change set needs besides model rights: `undo`, or `bulk` for > 1 record. */
+function requiredCapability(kind: string, count: number): string | null {
+  if (kind === "undo") return "undo";
+  return count > 1 ? "bulk" : null;
+}
+
+async function checkRightsInTransaction(
+  tx: Tx,
+  kind: string,
+  items: readonly { op: string; subject: string }[],
+): Promise<void> {
+  const capability = requiredCapability(kind, items.length);
+  if (capability && !(await canInTransaction(tx, capability, "write"))) {
+    throw new PermissionError("forbidden", { subject: capability, level: "write" });
+  }
+  for (const [subject, level] of requiredLevels(kind, items)) {
+    if (!(await canInTransaction(tx, subject, level))) {
+      throw new PermissionError("forbidden", { subject, level });
+    }
+  }
+}
+
+function excludedIds(excluded: readonly ExcludedItem[]): string[] {
+  return excluded.map((item) => item.id ?? `#${item.index}`).slice(0, 50);
+}
+
+export function createChangeEngine({
+  adapters,
+  hooks,
+  batchSize = BATCH_SIZE,
+}: ChangeEngineDeps): ChangeEngine {
+  async function storePreview(
+    tx: Tx,
+    actor: Actor,
+    planned: PlannedChangeSet,
+    plan: Plan,
+  ): Promise<PreviewResult> {
+    const context = { tx, actor };
+    const sideEffects: readonly PreviewSideEffect[] = await hooks.applyFilters(
+      "changes.preview.side_effects",
+      [],
+      {
+        kind: planned.kind,
+        subject: planned.subject,
+        items: planned.items.map((item) => ({
+          subject: item.subject,
+          op: item.op,
+          id: item.op === "create" ? null : item.id,
+          values: item.op === "update" ? item.patch : "values" in item ? item.values : {},
+        })),
+      },
+      context,
+    );
+    const items = plan.planned.map((entry) => entry.preview);
+    if (planned.items.length === 0) {
+      return {
+        previewId: null,
+        token: null,
+        count: 0,
+        items,
+        excluded: plan.excluded,
+        sideEffects,
+        expiresAt: null,
+      };
+    }
+    // Housekeeping: the actor's own previews that expired more than a day ago.
+    await tx`delete from app.core_previews where expires_at < now() - interval '1 day'`;
+    const confirmation = newConfirmation();
+    const [row] = await tx<{ id: string; expires_at: Date }[]>`
+      insert into app.core_previews
+        (token_hash, operation_kind, subject, change_set, change_set_hash, record_count)
+      values (
+        ${confirmation.hash}, ${planned.kind}, ${planned.subject},
+        ${tx.json(JSON.parse(JSON.stringify(planned)))}, ${changeSetHash(planned)},
+        ${planned.items.length}
+      )
+      returning id, expires_at
+    `;
+    const stored = row as { id: string; expires_at: Date };
+    return {
+      previewId: stored.id,
+      token: confirmation.plaintext,
+      count: planned.items.length,
+      items,
+      excluded: plan.excluded,
+      sideEffects,
+      expiresAt: stored.expires_at,
+    };
+  }
+
+  async function run<T>(actor: Actor, subject: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    try {
+      return await withActor(actor, fn);
+    } catch (error) {
+      throw translateWriteError(error, subject);
+    }
+  }
+
+  interface Claim {
+    readonly planned: PlannedChangeSet;
+    readonly operationId: string | null;
+    readonly stale: readonly ExcludedItem[];
+    readonly changedSincePreview: readonly string[];
+  }
+
+  /** Phase 1 of apply: check token, count and rights, re-plan, consume, open the operation. */
+  async function claim(tx: Tx, hash: Buffer, confirmedCount: number): Promise<Claim> {
+    const [preview] = await tx<
+      {
+        id: string;
+        change_set: unknown;
+        change_set_hash: Uint8Array;
+        record_count: number;
+        expired: boolean;
+        used_at: Date | null;
+      }[]
+    >`
+      select id, change_set, change_set_hash, record_count, expires_at <= now() as expired, used_at
+      from app.core_previews
+      where token_hash = ${hash}
+      for update
+    `;
+    if (!preview) throw new ChangeError("confirmation_invalid");
+    if (preview.used_at) throw new ChangeError("confirmation_used");
+    if (preview.expired) throw new ChangeError("confirmation_expired");
+    if (preview.record_count !== confirmedCount) {
+      throw new ChangeError("count_mismatch", { confirmed: confirmedCount });
+    }
+    const parsed = plannedChangeSetSchema.safeParse(preview.change_set);
+    if (
+      !parsed.success ||
+      !changeSetHash(preview.change_set).equals(Buffer.from(preview.change_set_hash))
+    ) {
+      throw new ChangeError("confirmation_invalid");
+    }
+    const planned = parsed.data as PlannedChangeSet;
+    if (planned.items.length !== preview.record_count)
+      throw new ChangeError("confirmation_invalid");
+    await checkRightsInTransaction(tx, planned.kind, planned.items);
+
+    const recheck = await planRequests(tx, adapters, planned.items.map(requestOf), {
+      lock: false,
+      strict: false,
+    });
+    await tx`update app.core_previews set used_at = now() where id = ${preview.id}`;
+    if (recheck.excluded.length > 0) {
+      // The token is spent: the data changed, the caller must preview again.
+      return { planned, operationId: null, stale: recheck.excluded, changedSincePreview: [] };
+    }
+    const changedSincePreview = recheck.planned
+      .filter((entry) => entry.preview.changedSinceLoaded && entry.preview.id)
+      .map((entry) => entry.preview.id as string);
+    const operationId = await beginOperation(tx, {
+      kind: planned.kind,
+      subject: planned.subject,
+      summary: planned.summary,
+      ...(planned.undoOf
+        ? {
+            undoOf: planned.undoOf,
+            // Records an undo creates come only from compensating change sets.
+            compensationSubjects: [
+              ...new Set(
+                planned.items.filter((item) => item.op === "create").map((item) => item.subject),
+              ),
+            ],
+          }
+        : {}),
+    });
+    return { planned, operationId, stale: [], changedSincePreview };
+  }
+
+  /**
+   * Phase 3: closes the operation — always. The database decides the final status from what was
+   * written; an applied undo marks its operation undone in the same transaction. If that fails,
+   * the operation is still closed (as partial, which leaves the undo retryable) before the error
+   * goes up, so nothing stays `applying`.
+   */
+  async function close(
+    actor: Actor,
+    operationId: string,
+    planned: PlannedChangeSet,
+    requested: "applied" | "partial" | "failed",
+    report: OperationReport | null,
+  ): Promise<"applied" | "partial" | "failed"> {
+    try {
+      return await withActor(actor, async (tx) => {
+        await resumeOperation(tx, operationId);
+        const status = await finishOperation(tx, operationId, requested, report);
+        if (planned.undoOf && status === "applied") await markUndone(tx, planned.undoOf);
+        return status;
+      });
+    } catch (error) {
+      logger.error("closing an operation failed", {
+        operationId,
+        code: isDbError(error) ? error.code : "error",
+      });
+      await withActor(actor, async (tx) => {
+        await resumeOperation(tx, operationId);
+        await finishOperation(
+          tx,
+          operationId,
+          requested === "failed" ? "failed" : "partial",
+          report,
+        );
+      });
+      throw translateWriteError(error, planned.subject);
+    }
+  }
+
+  class BatchRefused extends Error {
+    constructor(readonly failed: readonly FailedItem[]) {
+      super("batch refused");
+    }
+  }
+
+  /** Phase 2: one batch in its own transaction under the operation. */
+  async function applyBatch(
+    actor: Actor,
+    operationId: string,
+    items: readonly PlannedItem[],
+    offset: number,
+  ): Promise<Written[]> {
+    return withActor(actor, async (tx) => {
+      await resumeOperation(tx, operationId);
+      const plan = await planRequests(tx, adapters, items.map(requestOf), {
+        lock: true,
+        strict: false,
+      });
+      if (plan.excluded.length > 0) {
+        throw new BatchRefused(
+          plan.excluded.map((item) => ({
+            index: offset + item.index,
+            id: item.id,
+            reason: item.messageKey,
+          })),
+        );
+      }
+      const context: WriteContext = { tx, actor, operationId };
+      const written: Written[] = [];
+      for (const entry of plan.planned) {
+        const result = await writeItem(tx, adapters, entry.item);
+        if (!result) {
+          throw new BatchRefused([
+            {
+              index: offset + entry.index,
+              id: entry.preview.id,
+              reason: "changes.excluded.notFound",
+            },
+          ]);
+        }
+        await emitRecordSaved(hooks, context, result.subject, result.id, result.action);
+        written.push(result);
+      }
+      return written;
+    });
+  }
+
+  return {
+    async preview(actor, input) {
+      const parsed = changeSetSchema.safeParse(input);
+      if (!parsed.success) {
+        throw new ChangeError("invalid_change_set", { issues: issuePaths(parsed.error) });
+      }
+      const changeSet = parsed.data;
+      const requests: PlanRequest[] = changeSet.items.map(
+        (item) => ({ ...item, subject: item.subject ?? changeSet.subject }) as PlanRequest,
+      );
+      requireAdapter(adapters, changeSet.subject);
+      requests.forEach((request) => requireAdapter(adapters, request.subject));
+      const kind = changeSet.kind ?? (requests.length > 1 ? "bulk" : "save");
+      const capability = requiredCapability(kind, requests.length);
+      if (capability) await requirePermission(actor, capability, "write");
+      for (const [subject, level] of requiredLevels(kind, requests)) {
+        await requirePermission(actor, subject, level);
+      }
+
+      return run(actor, changeSet.subject, async (tx) => {
+        // Only registered kinds: history labels cannot be invented through MCP or REST.
+        if (!(await isOperationKind(tx, kind))) {
+          throw new ChangeError("invalid_change_set", { issues: ["kind"] });
+        }
+        const plan = await planRequests(tx, adapters, requests, { lock: false, strict: true });
+        const summary: OperationSummary = changeSet.summary ?? {
+          key: kind === "save" ? "operations.summary.saved" : "operations.summary.changeSet",
+          params: { subject: changeSet.subject, count: plan.planned.length },
+        };
+        const planned: PlannedChangeSet = {
+          kind,
+          subject: changeSet.subject,
+          summary,
+          items: plan.planned.map((entry) => entry.item),
+        };
+        return storePreview(tx, actor, planned, plan);
+      });
+    },
+
+    async previewUndo(actor, operationId) {
+      if (!uuid.safeParse(operationId).success) throw new ChangeError("operation_not_found");
+      await requirePermission(actor, "undo", "write");
+
+      return run(actor, "undo", async (tx) => {
+        const operation = await readOperation(tx, operationId);
+        if (!operation) throw new ChangeError("operation_not_found");
+        checkUndoable(operation);
+        // Rights on every subject the operation touched, before reading its entries under RLS.
+        const subjects = await tx<{ subject: string; entries: string }[]>`
+          select subject, entries from app.operation_audit_subjects(${operationId})
+        `;
+        for (const { subject } of subjects) {
+          if (!(await canInTransaction(tx, subject, "write"))) {
+            throw new PermissionError("forbidden", { subject, level: "write" });
+          }
+        }
+        const entries = await readAuditEntries(tx, operationId);
+        const total = subjects.reduce((sum, row) => sum + Number(row.entries), 0);
+        if (entries.length !== total)
+          throw new PermissionError("forbidden", { subject: operation.subject });
+
+        const undo = await buildUndoPlan(tx, adapters, entries);
+        for (const [subject] of requiredLevels("undo", undo.requests)) {
+          if (!(await canInTransaction(tx, subject, "write"))) {
+            throw new PermissionError("forbidden", { subject, level: "write" });
+          }
+        }
+        const plan = await planRequests(tx, adapters, undo.requests, { lock: false, strict: true });
+        const planned: PlannedChangeSet = {
+          kind: "undo",
+          subject: operation.subject,
+          summary: {
+            key: "operations.summary.undo",
+            params: { subject: operation.subject, count: plan.planned.length },
+          },
+          undoOf: operation.id,
+          items: plan.planned.map((entry) => entry.item),
+        };
+        const preview = await storePreview(tx, actor, planned, plan);
+        const overwrites = await findOverwrites(tx, operationId, entries, undo);
+        return { ...preview, operationId, overwrites };
+      });
+    },
+
+    async apply(actor, token, confirmedCount) {
+      const hash = confirmationHash(token);
+      if (!hash) throw new ChangeError("confirmation_invalid");
+      if (!Number.isSafeInteger(confirmedCount) || confirmedCount < 1) {
+        throw new ChangeError("count_mismatch", { confirmed: String(confirmedCount) });
+      }
+
+      let claimed: Claim;
+      try {
+        claimed = await withActor(actor, (tx) => claim(tx, hash, confirmedCount));
+      } catch (error) {
+        // operation_begin refuses an undo of an operation undone (or being undone) meanwhile.
+        if (isDbError(error) && (error.code === "55000" || error.code === "23505")) {
+          throw new ChangeError("already_undone", {}, { cause: error });
+        }
+        throw translateWriteError(error, "changes");
+      }
+      if (!claimed.operationId) {
+        throw new ChangeError("stale", { records: excludedIds(claimed.stale) });
+      }
+      const { planned, operationId } = claimed;
+
+      const written: Written[] = [];
+      const failed: FailedItem[] = [];
+      let notAttempted = 0;
+      let batches = 0;
+      for (let offset = 0; offset < planned.items.length; offset += batchSize) {
+        const batch = planned.items.slice(offset, offset + batchSize);
+        batches++;
+        try {
+          written.push(...(await applyBatch(actor, operationId, batch, offset)));
+        } catch (error) {
+          const reasons =
+            error instanceof BatchRefused
+              ? error.failed
+              : batch.map((item, index) => ({
+                  index: offset + index,
+                  id: item.op === "create" ? null : item.id,
+                  reason: error instanceof RecordError ? error.messageKey : batchFailedKey,
+                }));
+          // The whole batch rolled back: every item in it failed.
+          const listed = new Set(reasons.map((reason) => reason.index));
+          failed.push(
+            ...reasons,
+            ...batch
+              .map((item, index) => ({ item, index: offset + index }))
+              .filter(({ index }) => !listed.has(index))
+              .map(({ item, index }) => ({
+                index,
+                id: item.op === "create" ? null : item.id,
+                reason: batchFailedKey,
+              })),
+          );
+          notAttempted = planned.items.length - offset - batch.length;
+          logger.warn("change set batch failed", {
+            operationId,
+            batch: batches,
+            code: isDbError(error)
+              ? error.code
+              : error instanceof BatchRefused
+                ? "refused"
+                : "error",
+          });
+          break;
+        }
+      }
+
+      const applied = written.length;
+      const requested = failed.length === 0 ? "applied" : applied > 0 ? "partial" : "failed";
+      const report: OperationReport | null =
+        failed.length === 0 ? null : { failed: failed.slice(0, 500), notAttempted };
+      const status = await close(actor, operationId, planned, requested, report);
+      // An undo whose restores all found the before-values already in place restored nothing:
+      // the database closed it as failed. Say so, typed (6.3), instead of reporting a success.
+      if (planned.undoOf && status === "failed" && requested !== "failed") {
+        throw new ChangeError("stale", { reason: undoRefusalKeys.nothingLeft });
+      }
+
+      return {
+        operationId,
+        status,
+        applied,
+        batches,
+        failed,
+        notAttempted,
+        changedSincePreview: claimed.changedSincePreview,
+        ...(planned.undoOf ? { undoOf: planned.undoOf } : {}),
+        written,
+      };
+    },
+  };
+}

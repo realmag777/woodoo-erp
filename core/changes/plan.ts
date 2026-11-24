@@ -1,0 +1,219 @@
+// Planning: reads the current records, validates every requested change and splits them into
+// applicable writes and excluded requests with a reason (DIRECTRICES 13.1, design.md 3.7).
+// Preview plans strictly (a change that changes nothing is excluded); apply re-plans leniently
+// to check that the same records are still applicable, with their current values.
+import type { Tx } from "../db";
+import type { AdapterRecord, AdapterSource, ModelAdapter } from "../records/adapter";
+import { requireAdapter } from "../records/adapter";
+import { changedEntries, sameValue } from "../records/values";
+
+import { exclusionMessageKeys } from "./errors";
+import type { ExcludedItem, ExclusionReason, FieldChange, PlannedItem, PreviewItem } from "./types";
+
+/** A change to plan: a request from the caller, or (apply, undo) a planned item. */
+export type PlanRequest =
+  | {
+      readonly op: "update";
+      readonly subject: string;
+      readonly id: string;
+      readonly patch: Readonly<Record<string, unknown>>;
+      readonly expected?: Readonly<Record<string, unknown>>;
+    }
+  | {
+      readonly op: "create";
+      readonly subject: string;
+      readonly values: Readonly<Record<string, unknown>>;
+    }
+  | { readonly op: "delete"; readonly subject: string; readonly id: string }
+  | {
+      readonly op: "restore";
+      readonly subject: string;
+      readonly id: string;
+      readonly values: Readonly<Record<string, unknown>>;
+    }
+  | { readonly op: "cancel_create"; readonly subject: string; readonly id: string };
+
+export interface PlannedEntry {
+  readonly index: number;
+  readonly item: PlannedItem;
+  readonly preview: PreviewItem;
+}
+
+export interface Plan {
+  readonly planned: readonly PlannedEntry[];
+  readonly excluded: readonly ExcludedItem[];
+}
+
+export interface PlanOptions {
+  /** Take row locks (apply). */
+  readonly lock: boolean;
+  /** Exclude changes that change nothing (preview). */
+  readonly strict: boolean;
+}
+
+/** The request that re-checks a planned item at apply time. */
+export function requestOf(item: PlannedItem): PlanRequest {
+  if (item.op === "update") {
+    return {
+      op: "update",
+      subject: item.subject,
+      id: item.id,
+      patch: item.patch,
+      expected: item.before,
+    };
+  }
+  return item;
+}
+
+function exclusion(
+  index: number,
+  request: PlanRequest,
+  reason: ExclusionReason,
+  extra: Pick<ExcludedItem, "params" | "issues"> = {},
+): ExcludedItem {
+  return {
+    index,
+    subject: request.subject,
+    id: request.op === "create" ? null : request.id,
+    reason,
+    messageKey: exclusionMessageKeys[reason],
+    ...extra,
+  };
+}
+
+function changesOf(
+  values: Readonly<Record<string, unknown>>,
+  current: Readonly<Record<string, unknown>> | undefined,
+): FieldChange[] {
+  return Object.entries(values).map(([field, after]) => ({
+    field,
+    before: current ? (current[field] ?? null) : null,
+    after,
+  }));
+}
+
+async function readAll(
+  tx: Tx,
+  adapters: AdapterSource,
+  requests: readonly PlanRequest[],
+  lock: boolean,
+): Promise<Map<string, AdapterRecord>> {
+  const ids = new Map<string, Set<string>>();
+  for (const request of requests) {
+    requireAdapter(adapters, request.subject);
+    if (request.op === "create") continue;
+    const set = ids.get(request.subject) ?? new Set<string>();
+    set.add(request.id);
+    ids.set(request.subject, set);
+  }
+  const records = new Map<string, AdapterRecord>();
+  for (const [subject, set] of ids) {
+    const adapter = requireAdapter(adapters, subject);
+    for (const record of await adapter.read(tx, [...set], { lock })) {
+      records.set(`${subject}:${record.id}`, record);
+    }
+  }
+  return records;
+}
+
+type Outcome = { planned: PlannedEntry } | { excluded: ExcludedItem };
+
+function planOne(
+  adapter: ModelAdapter,
+  index: number,
+  request: PlanRequest,
+  record: AdapterRecord | undefined,
+  strict: boolean,
+): Outcome {
+  const exclude = (reason: ExclusionReason, extra?: Pick<ExcludedItem, "params" | "issues">) => ({
+    excluded: exclusion(index, request, reason, extra),
+  });
+  const entry = (item: PlannedItem, changes: FieldChange[], flagged?: boolean): Outcome => ({
+    planned: {
+      index,
+      item,
+      preview: {
+        index,
+        subject: request.subject,
+        op: item.op,
+        id: item.op === "create" ? null : item.id,
+        ...(record?.title ? { title: record.title } : {}),
+        changes,
+        ...(flagged ? { changedSinceLoaded: true } : {}),
+      },
+    },
+  });
+
+  if (request.op === "create") {
+    const result = adapter.validate(request.values, "create");
+    if (!result.ok) return exclude("invalid", { issues: result.issues });
+    return entry(
+      { op: "create", subject: request.subject, values: result.values },
+      changesOf(result.values, undefined),
+    );
+  }
+
+  if (!record) return exclude("not_found");
+  // Only a restore that writes deleted_at back (undo of a delete) may touch a soft-deleted
+  // record; anything else on it — an undo of an earlier edit included — is excluded.
+  const revives = request.op === "restore" && "deleted_at" in request.values;
+  if (record.deleted && !revives) return exclude("deleted");
+  const locked = adapter.lockedReason?.(record);
+  if (locked) return exclude("locked", { params: { reason: locked } });
+
+  switch (request.op) {
+    case "update": {
+      const result = adapter.validate(request.patch, "update", record);
+      if (!result.ok) return exclude("invalid", { issues: result.issues });
+      const patch = strict ? changedEntries(record.values, result.values) : result.values;
+      if (Object.keys(patch).length === 0) return exclude("no_change");
+      const before = Object.fromEntries(
+        Object.keys(patch).map((key) => [key, record.values[key] ?? null]),
+      );
+      const expected = request.expected;
+      const flagged =
+        expected !== undefined &&
+        Object.keys(expected).some(
+          (key) => key in before && !sameValue(expected[key], before[key]),
+        );
+      return entry(
+        { op: "update", subject: request.subject, id: request.id, patch, before },
+        changesOf(patch, record.values),
+        flagged,
+      );
+    }
+    case "restore": {
+      const values = strict ? changedEntries(record.values, request.values) : request.values;
+      if (Object.keys(values).length === 0) return exclude("no_change");
+      return entry(
+        { op: "restore", subject: request.subject, id: request.id, values: request.values },
+        changesOf(values, record.values),
+      );
+    }
+    case "delete":
+      return entry({ op: "delete", subject: request.subject, id: request.id }, []);
+    case "cancel_create":
+      return entry({ op: "cancel_create", subject: request.subject, id: request.id }, []);
+  }
+}
+
+/** Plans `requests` in order; the index of each result is its position in `requests`. */
+export async function planRequests(
+  tx: Tx,
+  adapters: AdapterSource,
+  requests: readonly PlanRequest[],
+  options: PlanOptions,
+): Promise<Plan> {
+  const records = await readAll(tx, adapters, requests, options.lock);
+  const planned: PlannedEntry[] = [];
+  const excluded: ExcludedItem[] = [];
+  requests.forEach((request, index) => {
+    const adapter = requireAdapter(adapters, request.subject);
+    const record =
+      request.op === "create" ? undefined : records.get(`${request.subject}:${request.id}`);
+    const outcome = planOne(adapter, index, request, record, options.strict);
+    if ("planned" in outcome) planned.push(outcome.planned);
+    else excluded.push(outcome.excluded);
+  });
+  return { planned, excluded };
+}

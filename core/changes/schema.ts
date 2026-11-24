@@ -1,0 +1,85 @@
+// Zod schemas of change sets (DIRECTRICES 2.5): the input a caller sends, and the planned change
+// set stored in a preview (parsed again at apply — the database row is not trusted blindly).
+import { z } from "zod";
+
+/** Records per change set: a bulk selection or an MCP call never exceeds this. */
+export const MAX_CHANGE_ITEMS = 10_000;
+
+const name = /^[a-z][a-z0-9_]*$/;
+const subject = z.string().max(64).regex(name);
+const kind = z.string().max(64).regex(name);
+const values = z.record(z.string().max(63).regex(name), z.unknown());
+
+export const summarySchema = z.strictObject({
+  key: z
+    .string()
+    .max(120)
+    .regex(/^[a-zA-Z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/),
+  params: z.record(z.string().max(40), z.union([z.string().max(200), z.number()])).optional(),
+});
+
+const updateInput = z.strictObject({
+  op: z.literal("update"),
+  subject: subject.optional(),
+  id: z.uuid(),
+  patch: values.refine((patch) => Object.keys(patch).length > 0, "empty patch"),
+  expected: values.optional(),
+});
+const createInput = z.strictObject({
+  op: z.literal("create"),
+  subject: subject.optional(),
+  values,
+});
+const deleteInput = z.strictObject({
+  op: z.literal("delete"),
+  subject: subject.optional(),
+  id: z.uuid(),
+});
+
+export const changeItemSchema = z.discriminatedUnion("op", [updateInput, createInput, deleteInput]);
+
+export const changeSetSchema = z
+  .strictObject({
+    subject,
+    kind: kind.refine((value) => value !== "undo", "undo is reserved").optional(),
+    summary: summarySchema.optional(),
+    items: z.array(changeItemSchema).min(1).max(MAX_CHANGE_ITEMS),
+  })
+  .superRefine((changeSet, ctx) => {
+    // One change per record: two edits of one record in one set would hide each other.
+    const seen = new Set<string>();
+    changeSet.items.forEach((item, index) => {
+      if (item.op === "create") return;
+      const key = `${item.subject ?? changeSet.subject}:${item.id}`;
+      if (seen.has(key)) {
+        ctx.addIssue({ code: "custom", path: ["items", index, "id"], message: "duplicate record" });
+      }
+      seen.add(key);
+    });
+  });
+
+export type ParsedChangeSet = z.infer<typeof changeSetSchema>;
+
+const plannedItemSchema = z.discriminatedUnion("op", [
+  z.strictObject({ op: z.literal("update"), subject, id: z.uuid(), patch: values, before: values }),
+  z.strictObject({ op: z.literal("create"), subject, values }),
+  z.strictObject({ op: z.literal("delete"), subject, id: z.uuid() }),
+  z.strictObject({ op: z.literal("restore"), subject, id: z.uuid(), values }),
+  z.strictObject({ op: z.literal("cancel_create"), subject, id: z.uuid() }),
+]);
+
+export const plannedChangeSetSchema = z.strictObject({
+  kind,
+  subject,
+  summary: summarySchema,
+  undoOf: z.uuid().optional(),
+  items: z
+    .array(plannedItemSchema)
+    .min(1)
+    .max(MAX_CHANGE_ITEMS * 2),
+});
+
+/** Paths of the issues of a failed parse, for a typed refusal (never the raw messages). */
+export function issuePaths(error: z.ZodError): string[] {
+  return [...new Set(error.issues.map((issue) => issue.path.join(".") || issue.code))].slice(0, 20);
+}

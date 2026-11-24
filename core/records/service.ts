@@ -1,0 +1,183 @@
+// The record service (DIRECTRICES 1.9, 3.6): single-record writes for UI forms and REST single
+// writes. Each save or remove is one operation of kind `save` in one transaction as the actor:
+// early permission refusal → read → validate (Zod) → lock check (9.2) → write → event
+// `record.<subject>.saved` (handlers + outbox, same transaction). The database audits the row
+// (trigger) under the operation; no preview — the UI offers Undo afterwards (design.md 13.1).
+import "server-only";
+
+import { z } from "zod";
+
+import { withActor, type Actor, type Tx } from "../db";
+import type { HookDispatcher } from "../hooks";
+import { requirePermission } from "../permissions/can";
+
+import {
+  requireAdapter,
+  type AdapterRecord,
+  type AdapterSource,
+  type ModelAdapter,
+} from "./adapter";
+import { emitRecordSaved, type WriteContext } from "./context";
+import { translateWriteError } from "./db-errors";
+import { RecordError } from "./errors";
+import { beginOperation, finishOperation } from "./operations";
+import { changedEntries } from "./values";
+
+export interface RecordServiceDeps {
+  readonly adapters: AdapterSource;
+  readonly hooks: HookDispatcher;
+}
+
+/** Create (no id) or update (id) one record. `values` is validated by the model. */
+export interface SaveInput {
+  readonly id?: string;
+  readonly values: unknown;
+}
+
+export interface SaveResult {
+  /** Null when the save changed nothing (no operation, nothing to undo). */
+  readonly operationId: string | null;
+  readonly record: AdapterRecord;
+  readonly created: boolean;
+  readonly changed: boolean;
+}
+
+export interface RemoveResult {
+  readonly operationId: string;
+  readonly record: AdapterRecord;
+}
+
+export interface RecordService {
+  save(actor: Actor, subject: string, input: SaveInput): Promise<SaveResult>;
+  /** Soft delete. */
+  remove(actor: Actor, subject: string, id: string): Promise<RemoveResult>;
+}
+
+const saveInputSchema = z.strictObject({
+  id: z.uuid().optional(),
+  values: z.record(z.string(), z.unknown()),
+});
+
+const idSchema = z.uuid();
+
+function invalidInput(subject: string, fields: readonly string[]): RecordError {
+  return new RecordError(
+    "invalid",
+    { subject },
+    { issues: fields.map((field) => ({ field, messageKey: "validation.invalid" })) },
+  );
+}
+
+function validated(
+  adapter: ModelAdapter,
+  values: unknown,
+  mode: "create" | "update",
+  current?: AdapterRecord,
+) {
+  const result = adapter.validate(values, mode, current);
+  if (!result.ok) {
+    throw new RecordError("invalid", { subject: adapter.subject }, { issues: result.issues });
+  }
+  return result.values;
+}
+
+async function readCurrent(tx: Tx, adapter: ModelAdapter, id: string): Promise<AdapterRecord> {
+  const [current] = await adapter.read(tx, [id], { lock: true });
+  // Not visible (RLS) and soft-deleted look the same: nothing to say about records one cannot see.
+  if (!current || current.deleted) throw new RecordError("not_found", { subject: adapter.subject });
+  return current;
+}
+
+function checkUnlocked(adapter: ModelAdapter, record: AdapterRecord): void {
+  const reason = adapter.lockedReason?.(record);
+  if (reason) throw new RecordError("locked", { subject: adapter.subject, reason });
+}
+
+export function createRecordService({ adapters, hooks }: RecordServiceDeps): RecordService {
+  async function run<T>(actor: Actor, subject: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    try {
+      return await withActor(actor, fn);
+    } catch (error) {
+      throw translateWriteError(error, subject);
+    }
+  }
+
+  async function written(
+    tx: Tx,
+    actor: Actor,
+    operationId: string,
+    subject: string,
+    record: AdapterRecord | null,
+    action: "create" | "update" | "delete",
+  ): Promise<AdapterRecord> {
+    // Visible for reading but refused for writing: the row policy said no.
+    if (!record) throw new RecordError("not_found", { subject });
+    const context: WriteContext = { tx, actor, operationId };
+    await emitRecordSaved(hooks, context, subject, record.id, action);
+    await finishOperation(tx, operationId, "applied");
+    return record;
+  }
+
+  return {
+    async save(actor, subject, input) {
+      const adapter = requireAdapter(adapters, subject);
+      const parsed = saveInputSchema.safeParse(input);
+      if (!parsed.success) {
+        throw invalidInput(subject, [
+          ...new Set(parsed.error.issues.map((issue) => String(issue.path[0] ?? "values"))),
+        ]);
+      }
+      const { id, values } = parsed.data;
+      await requirePermission(actor, subject, "write");
+
+      return run(actor, subject, async (tx) => {
+        if (id === undefined) {
+          const clean = validated(adapter, values, "create");
+          const operationId = await beginOperation(tx, {
+            kind: "save",
+            subject,
+            summary: { key: "operations.summary.created", params: { subject } },
+          });
+          const inserted = await adapter.insert(tx, clean);
+          const record = await written(tx, actor, operationId, subject, inserted, "create");
+          return { operationId, record, created: true, changed: true };
+        }
+
+        const current = await readCurrent(tx, adapter, id);
+        const clean = validated(adapter, values, "update", current);
+        checkUnlocked(adapter, current);
+        const patch = changedEntries(current.values, clean);
+        if (Object.keys(patch).length === 0) {
+          return { operationId: null, record: current, created: false, changed: false };
+        }
+        const operationId = await beginOperation(tx, {
+          kind: "save",
+          subject,
+          summary: { key: "operations.summary.updated", params: { subject } },
+        });
+        const updated = await adapter.update(tx, id, patch);
+        const record = await written(tx, actor, operationId, subject, updated, "update");
+        return { operationId, record, created: false, changed: true };
+      });
+    },
+
+    async remove(actor, subject, id) {
+      const adapter = requireAdapter(adapters, subject);
+      if (!idSchema.safeParse(id).success) throw invalidInput(subject, ["id"]);
+      await requirePermission(actor, subject, "delete");
+
+      return run(actor, subject, async (tx) => {
+        const current = await readCurrent(tx, adapter, id);
+        checkUnlocked(adapter, current);
+        const operationId = await beginOperation(tx, {
+          kind: "save",
+          subject,
+          summary: { key: "operations.summary.deleted", params: { subject } },
+        });
+        const deleted = await adapter.softDelete(tx, id);
+        const record = await written(tx, actor, operationId, subject, deleted, "delete");
+        return { operationId, record };
+      });
+    },
+  };
+}
