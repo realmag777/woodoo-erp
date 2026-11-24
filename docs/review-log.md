@@ -24,3 +24,11 @@ Commit: 6d0710a
 - Round 2: Testing FAIL — boot fixed; manifest value imports still possible through other specifier spellings (`./`, `//`, `.js`) and dynamic `import()`. Orchestrator decided on a local ESLint rule that checks resolved paths.
 - Round 3: Testing PASS — every spelling and import form caught (35 lint tests), all checks green incl. production-build CSP project and Linux.
 Commit: f98d65c
+
+## 2026-11-24 — 2.2a DB access layer, roles and permissions, access keys, rate limiter
+- Round 1: Testing FAIL — an agent/integration with an empty key (or an inactive user) could edit the owner's profile. Orchestrator made a Testing note blocking: keys must never carry core admin capabilities (DIRECTRICES 2.6 updated).
+- Round 2: Testing FAIL — an admin override could flip a subject's kind and give an agent `users` through a model-level key map.
+- Round 3: Testing FAIL — all security items verified fixed; Linux run timed out under heavy host load (no assertion failed). Tests hardened: explicit DB timeouts, worker cap, DB-clock-aligned rate-limit windows.
+- Round 4: Testing FAIL — only e2e red: Chromium `net::ERR_NETWORK_IO_SUSPENDED` from the host power state; code unchanged.
+- Round 5: Testing PASS — after a machine reboot every check green (474 unit/integration, 231 security, e2e 29/2 skipped, Linux 474).
+Commit: 76ed3d5

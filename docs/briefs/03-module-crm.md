@@ -1,0 +1,30 @@
+# Task brief — Stage 3: Module Contactos / CRM (`crm`)
+
+First real module. Proves that adding a module folder + one line in `modules/index.ts` is enough (1.8). Uses only core APIs: `defineModule`, `defineModel`, record service, change sets, slots, hooks, i18n, generic list/form/record views. SPEC "Module: Contactos / CRM"; design.md 11.2–11.5 (list, record, form, kanban), 13 (patterns).
+
+## Decisions already made
+
+1. **Folder** `modules/crm/`: `manifest.ts`, `api.ts` (public API), `hooks.ts` (type augmentation), `models/*.ts`, `ui/*`, `i18n/es.json`, `i18n/en.json`, `seed.mts` (minimal data for its own tests; stage 9 adds the realistic demo), migrations `supabase/migrations/<ts>_crm_*.sql` (3.1). Module routes under `app/(app)/crm/...` are thin wrappers that render the module's views through the registry (no business logic in `app/`).
+2. **Models** (all with `custom jsonb` + GIN index, audit enabled, soft delete, RLS via `app.can`):
+   - `crm.contact` — one model for companies and people: `kind` (company | person), name, company (relation to a contact of kind company, only for persons), tax id (NIF/CIF/NIE, validated with the core validator from 2.6, optional), emails (list), phones (list), address (street, postal code, city, province, country), tags, notes (long text), owner (user). Title field = name. `paletteSearch: true`.
+   - `crm.stage` — configurable pipeline stages: name (per language jsonb), position, kind (open | won | lost), color token; seeded Nuevo, Calificado, Propuesta, Ganado (won), Perdido (lost). Managed in a Settings section via the `settings.sections` slot (capability `crm_pipeline`).
+   - `crm.deal` — title, contact (relation), stage (relation), expected value (money), expected close date, owner (user), probability (percent, optional), lost reason (text, required when moved to a lost stage). `paletteSearch: true`.
+   - `crm.activity` — kind (task | reminder | call | meeting), title, due at (datetime), assigned to (user), done (boolean), related record (subject + id: contact or deal), notes.
+3. **Views**: generic list/form/record for contacts, deals, activities; record page tabs through `record.crm.contact.tabs`: "Deals", "Activities" (other modules add "Orders", "Invoices" later through the same slot); a **kanban** page `/crm/pipeline` (design.md 11.5): columns = stages, cards = open deals (title, contact, value, close date, owner avatar), drag with `@dnd-kit/core` **and** a keyboard-accessible "Move to…" menu; each move = one record-service save (one operation) with the Undo toast; moving to a lost stage asks for the lost reason; column totals (sum of expected values, formatted per locale). "My activities" page `/crm/activities/mine`: assigned to me, grouped Overdue / Today / Upcoming / Done, quick "mark done".
+4. **Hooks/events** (typed via `modules/crm/hooks.ts`): emits `crm.contact.created`, `crm.deal.stage_changed`, `crm.deal.won` (all listed in `webhookEvents`); menu items via `app.menu` (Contactos, Pipeline, Actividades); dashboard widget via `dashboard.widgets`: "Open deals" (count + total value) and "My overdue activities".
+5. **Public API** (`api.ts`, for `sales`/`invoicing` later): `getContactSummary(actor, id)` (name, tax id, address, email — for documents), `searchContacts(actor, q)`, `contactExists(actor, id)`.
+6. **Permissions defaults** (manifest): admin delete everything; manager delete contacts/deals/activities/stages; sales write contacts/deals/activities, read stages; warehouse read contacts; readonly read all. Capability `crm_pipeline`: admin, manager.
+7. **Minimal seed** (`modules/crm/seed.mts`, run by `db:seed`): 6 contacts (3 companies, 3 people), 5 deals across stages, 4 activities assigned to demo users — Spanish data, EUR. Stage 9 extends it.
+
+## Acceptance criteria
+
+1. Adding the module = folder + one line in `modules/index.ts`; no core file edited (1.8) — the reviewer checks the diff of `core/`.
+2. Generated access suite covers all four models automatically (14.1), incl. IDOR on `/crm/contacts/<id>` and deals for a user without read.
+3. E2E desktop + mobile, light + dark: create a company (wrong NIF → localized error), create a person linked to it, open the company card → Deals and Activities tabs; create a deal; on the pipeline drag it to Propuesta, then move it with the keyboard "Move to…" to Ganado → toast Undo → undo preview → applied; move another to Perdido → lost reason required; my activities as `ventas@woodoo.test` shows only theirs, mark done; palette finds a contact and a deal; contact name `<b>x</b>` renders as text; CSV export of contacts escapes `=SUM(1)`.
+4. Unit/DB tests: stage rules (lost reason, won/lost kinds), pipeline totals, API functions, events emitted with payloads, widget queries; RLS directly in the DB for each table.
+5. Module can be disabled in Settings → Modules: menu, pages (404/disabled state), widgets, palette results and tabs disappear; re-enable restores them (1.7) — e2e.
+6. All checks green: typecheck, lint, format:check, test, test:e2e (dev + prod), security, build, Linux unit-test run.
+
+## DIRECTRICES sections
+
+1.1–1.9, 2.3–2.5, 3.1–3.4, 3.6, 4.1–4.4, 5.1–5.5, 8.1, 8.2, 11, 12, 14.1, 14.2.
