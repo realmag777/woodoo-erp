@@ -4,7 +4,7 @@ Updated: 2026-11-24
 
 ## Current stage
 
-**Stage 2 — Core**: 2.1, 2.2a, 2.2b done; task 2.2c (coverage gate) in progress. Stages 0 and 1 done (tags `stage-0`, `stage-1`).
+**Stage 2 — Core**: 2.1, 2.2a, 2.2b, 2.2c done; task 2.3 (audit, operations, record service, change sets) in progress. Stages 0 and 1 done (tags `stage-0`, `stage-1`).
 
 ## Stages
 
@@ -23,6 +23,8 @@ Updated: 2026-11-24
 | 10 | Deployment readiness (prepare only, no cloud) | pending |
 
 ## Done
+
+- 2.2c Coverage gate (DIRECTRICES 8.4): 80/80/80/75 global, 60 % lines per file; coverage now ~99 % lines — Testing PASS round 1.
 
 - 2.2b Auth (server-only httpOnly sessions, sign-in/out, password reset via Mailpit), UI foundation (shadcn/Base UI, tokens, Inter, light/dark), next-intl, demo users per role — Testing PASS in round 2. Login: http://127.0.0.1:3300/login, users and password in `docs/demo-credentials.md`.
 

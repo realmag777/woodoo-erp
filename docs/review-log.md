@@ -37,3 +37,7 @@ Commit: 76ed3d5
 - Round 1: Testing FAIL — open redirect through dot segments (`/.//evil.test` after normalisation, signed-in GET /login); password-reset request revealed existing accounts through Supabase Auth's own 429; sign-in timing revealed existing accounts (151 vs 109 ms); reset could not be retried after a same/weak password error (token already spent).
 - Round 2: Testing PASS — redirect output re-checked after normalisation (14 payloads), Auth 429 answered like success, refusals padded to a fixed floor (medians 510 vs 512 ms), password validated before the token is spent with a clear "link used" state; per-account sign-in cap added; all checks green incl. prod build and Linux.
 Commit: 901a621
+
+## 2026-11-24 — 2.2c Coverage gate (Ross's request)
+- Round 1: Testing PASS — gate proven with Testing's own global and per-file probes; added tests judged meaningful; coverage L 99.03 % / S 97.79 % / F 97.94 % / B 92.28 %; all checks green incl. Linux with coverage.
+Commit: c7b1abd
