@@ -4,7 +4,7 @@ Updated: 2026-11-24
 
 ## Current stage
 
-**Stage 2 — Core**: 2.1, 2.2a, 2.2b, 2.2c done; task 2.3 (audit, operations, record service, change sets) in progress. Stages 0 and 1 done (tags `stage-0`, `stage-1`).
+**Stage 2 — Core**: 2.1–2.3 done; task 2.4 (model engine, generic list/form, generated access tests) in progress. Stages 0 and 1 done (tags `stage-0`, `stage-1`).
 
 ## Stages
 
@@ -23,6 +23,8 @@ Updated: 2026-11-24
 | 10 | Deployment readiness (prepare only, no cloud) | pending |
 
 ## Done
+
+- 2.3 Audit by triggers, operations, record service, change-set engine (preview → token + count → apply → undo) — Testing PASS in round 3.
 
 - 2.2c Coverage gate (DIRECTRICES 8.4): 80/80/80/75 global, 60 % lines per file; coverage now ~99 % lines — Testing PASS round 1.
 
@@ -64,6 +66,8 @@ Updated: 2026-11-24
 - None yet.
 
 ## Carry-overs for later tasks
+
+- Hardening idea (non-blocking): `operation_mark_undone` could also compare restored values with the target's before-values.
 
 - Stage 10: measure reset-request timing with real SMTP; if existing accounts answer slower, add the same response-time floor to `forgotPasswordFlow`. Document the per-account sign-in cap (10 / 15 min) and its lockout trade-off.
 

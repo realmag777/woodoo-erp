@@ -41,3 +41,9 @@ Commit: 901a621
 ## 2026-11-24 — 2.2c Coverage gate (Ross's request)
 - Round 1: Testing PASS — gate proven with Testing's own global and per-file probes; added tests judged meaningful; coverage L 99.03 % / S 97.79 % / F 97.94 % / B 92.28 %; all checks green incl. Linux with coverage.
 Commit: c7b1abd
+
+## 2026-11-24 — 2.3 Audit, operations, record service, change-set engine
+- Round 1: Testing FAIL — an agent key with an empty map could read its owner's operations; SECURITY DEFINER operation functions had no rights checks (a read-only user could mark someone else's operation undone without restoring anything, or fake history).
+- Round 2: Testing FAIL — an undo whose restores all became no-ops between preview and apply crashed with the wrong error and left its operation stuck in `applying`.
+- Round 3: Testing PASS — operations always closed with a DB-computed status, typed `stale` refusal; undo may touch only the target's records plus declared compensation inserts; heartbeat-based cleanup; all attacks refused; all checks green (931 tests, coverage L 98.2 %).
+Commit: 6608c02
