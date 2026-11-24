@@ -1,0 +1,179 @@
+// Field definitions (DIRECTRICES 1.6, 11): how a model declares a field, and the resolved form
+// every surface reads. Built-in fields come from code (defineModel); custom fields (2.5) come
+// from metadata and resolve to the same shape, so they share every behaviour of their type.
+
+export const fieldTypeNames = [
+  "text",
+  "longtext",
+  "email",
+  "phone",
+  "number",
+  "money",
+  "percent",
+  "date",
+  "datetime",
+  "boolean",
+  "choice",
+  "multichoice",
+  "relation",
+  "tags",
+] as const;
+
+export type FieldTypeName = (typeof fieldTypeNames)[number];
+
+/**
+ * A label: an i18n key (built-in fields, from the translation files) or text per language
+ * (custom fields, from metadata — 11.4).
+ */
+export type LabelSource = string | Readonly<Record<string, string>>;
+
+/** Tone of a status choice; one of the status palettes of docs/design.md 6.4. */
+export const statusTones = [
+  "draft",
+  "sent",
+  "confirmed",
+  "partially-delivered",
+  "delivered",
+  "issued",
+  "paid",
+  "overdue",
+  "cancelled",
+] as const;
+export type StatusTone = (typeof statusTones)[number];
+
+export interface ChoiceOption {
+  /** Stored value: ^[a-z0-9_-]{1,40}$. */
+  readonly value: string;
+  readonly label: LabelSource;
+  /** Badge colour when the field is the model's status field. */
+  readonly tone?: StatusTone;
+}
+
+interface BaseFieldDef {
+  readonly label: LabelSource;
+  readonly help?: LabelSource;
+  readonly required?: boolean;
+  /** Shown, never written through forms, REST or MCP (e.g. a value owned by another system). */
+  readonly readOnly?: boolean;
+  /** Table column; default: the field key. */
+  readonly column?: string;
+  /**
+   * Read-only SQL expression over the table row (alias `t`), written in code only — never from
+   * metadata or input. E.g. `app.user_email(t.user_id)`.
+   */
+  readonly expression?: string;
+}
+
+export interface TextFieldDef extends BaseFieldDef {
+  readonly type: "text" | "longtext" | "email" | "phone";
+  readonly min?: number;
+  readonly max?: number;
+}
+
+export interface NumberFieldDef extends BaseFieldDef {
+  readonly type: "number";
+  /** Total digits (numeric precision); default 12. */
+  readonly precision?: number;
+  /** Digits after the decimal point (numeric scale); default 2. */
+  readonly scale?: number;
+  readonly min?: number;
+  readonly max?: number;
+}
+
+/** Integer cents plus a currency code (DIRECTRICES 3.2). */
+export interface MoneyFieldDef extends BaseFieldDef {
+  readonly type: "money";
+  /** ISO 4217 code; default EUR (company currency arrives in 2.6). */
+  readonly currency?: string;
+  /** Bounds in cents. */
+  readonly min?: number;
+  readonly max?: number;
+}
+
+/** Percentage points: 21 means 21 %. */
+export interface PercentFieldDef extends BaseFieldDef {
+  readonly type: "percent";
+  readonly scale?: number;
+  readonly min?: number;
+  readonly max?: number;
+}
+
+/** `date`: a calendar day (YYYY-MM-DD). `datetime`: an instant, stored in UTC (3.2). */
+export interface TemporalFieldDef extends BaseFieldDef {
+  readonly type: "date" | "datetime";
+}
+
+export interface BooleanFieldDef extends BaseFieldDef {
+  readonly type: "boolean";
+}
+
+export interface ChoiceFieldDef extends BaseFieldDef {
+  readonly type: "choice" | "multichoice";
+  readonly options: readonly ChoiceOption[];
+}
+
+/** A link to a record of another model (built-in fields only; custom links are roadmap). */
+export interface RelationFieldDef extends BaseFieldDef {
+  readonly type: "relation";
+  /** Subject of the target model, e.g. `crm.contact`. */
+  readonly target: string;
+}
+
+export interface TagsFieldDef extends BaseFieldDef {
+  readonly type: "tags";
+  readonly maxItems?: number;
+}
+
+export type FieldDef =
+  | TextFieldDef
+  | NumberFieldDef
+  | MoneyFieldDef
+  | PercentFieldDef
+  | TemporalFieldDef
+  | BooleanFieldDef
+  | ChoiceFieldDef
+  | RelationFieldDef
+  | TagsFieldDef;
+
+export type FieldDefOf<T extends FieldTypeName> = Extract<FieldDef, { type: T }>;
+
+/** Where a field's value lives. */
+export type FieldStorage =
+  | { readonly kind: "column"; readonly column: string }
+  /** A key inside the row's `custom` JSONB column (11.1). */
+  | { readonly kind: "custom"; readonly key: string }
+  | { readonly kind: "expression"; readonly sql: string };
+
+/** A field as every surface sees it: definition, key, storage and write flag. */
+export type ResolvedField = FieldDef & {
+  readonly key: string;
+  readonly storage: FieldStorage;
+  /** A custom field (from metadata). */
+  readonly custom: boolean;
+  /** Writable through forms, REST and MCP. */
+  readonly writable: boolean;
+};
+
+/** Filter operators. Each field type offers a subset (the registry says which). */
+export const filterOperators = [
+  "eq",
+  "neq",
+  "contains",
+  "starts",
+  "gt",
+  "gte",
+  "lt",
+  "lte",
+  "in",
+  "not_in",
+  "any",
+  "empty",
+  "not_empty",
+] as const;
+export type FilterOperator = (typeof filterOperators)[number];
+
+/** Operators that take no value. */
+export const valuelessOperators: readonly FilterOperator[] = ["empty", "not_empty"];
+
+/** Operators that take a list of values. */
+export const listOperators: readonly FilterOperator[] = ["in", "not_in", "any"];

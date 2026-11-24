@@ -55,7 +55,7 @@ describe("adapter registry", () => {
     );
   });
 
-  it.each([["Bad"], ["t.dot"], [""]])("refuses the subject %j", (subject) => {
+  it.each([["Bad"], ["t.dot.more"], ["crm."], [""]])("refuses the subject %j", (subject) => {
     expect(() => createAdapterRegistry([adapter(subject)])).toThrow(RecordError);
   });
 

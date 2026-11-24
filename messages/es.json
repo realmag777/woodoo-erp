@@ -45,7 +45,8 @@
       "invalid": "Algunos valores no son válidos. Revisa los campos marcados.",
       "locked": "Este registro ya no se puede modificar.",
       "conflict": "Otro registro ya usa alguno de estos valores.",
-      "outboxWithoutTransaction": "El evento «{event}» se emitió fuera de una escritura."
+      "outboxWithoutTransaction": "El evento «{event}» se emitió fuera de una escritura.",
+      "unsupported": "Este tipo de registro no admite esta acción."
     },
     "changes": {
       "invalidChangeSet": "Los cambios solicitados no son válidos: {issues}.",
@@ -59,6 +60,12 @@
       "alreadyUndone": "Esta operación ya se deshizo.",
       "notUndoable": "Esta operación no se puede deshacer.",
       "undoRefused": "Esta operación no se puede deshacer."
+    },
+    "models": {
+      "definitionInvalid": "La definición del modelo «{subject}» no es válida: {issues}."
+    },
+    "data": {
+      "invalidQuery": "La búsqueda o los filtros no son válidos."
     }
   },
   "common": {
@@ -134,7 +141,20 @@
     "passwordTooLong": "Usa como máximo {max} caracteres.",
     "passwordLettersAndDigits": "Usa letras y números.",
     "passwordMismatch": "Las dos contraseñas no coinciden.",
-    "invalid": "Revisa este campo."
+    "invalid": "Revisa este campo.",
+    "required": "Este campo es obligatorio.",
+    "tooShort": "Usa al menos {min} caracteres.",
+    "tooLong": "Usa como máximo {max} caracteres.",
+    "tooSmall": "Introduce un valor de {min} o más.",
+    "tooBig": "Introduce un valor de {max} o menos.",
+    "invalidNumber": "Introduce un número, por ejemplo 12,50.",
+    "tooManyDecimals": "Usa como máximo {scale} decimales.",
+    "invalidEmail": "Introduce un correo válido, por ejemplo nombre@empresa.com.",
+    "invalidPhone": "Introduce un teléfono válido, por ejemplo +34 600 000 000.",
+    "invalidDate": "Introduce una fecha válida.",
+    "invalidChoice": "Elige una de las opciones.",
+    "tooManyItems": "Usa como máximo {max} elementos.",
+    "notWritable": "Este campo no se puede cambiar."
   },
   "email": {
     "recovery": {
@@ -170,6 +190,136 @@
       "saved": "Cambio guardado",
       "changeSet": "{count, plural, one {# registro modificado} other {# registros modificados}}",
       "undo": "Deshacer ({count, plural, one {# registro} other {# registros}})"
+    }
+  },
+  "models": {
+    "core_user": {
+      "singular": "Usuario",
+      "plural": "Usuarios",
+      "fields": {
+        "display_name": "Nombre",
+        "email": "Correo electrónico",
+        "role": "Rol",
+        "locale": "Idioma",
+        "is_active": "Activo",
+        "created_at": "Creado",
+        "updated_at": "Actualizado"
+      },
+      "help": {
+        "is_active": "Un usuario inactivo no puede iniciar sesión."
+      },
+      "roles": {
+        "admin": "Administración",
+        "manager": "Gerencia",
+        "sales": "Ventas",
+        "warehouse": "Almacén",
+        "readonly": "Solo lectura"
+      },
+      "locales": {
+        "es": "español",
+        "en": "English"
+      },
+      "sections": {
+        "profile": "Perfil"
+      }
+    }
+  },
+  "views": {
+    "yes": "Sí",
+    "no": "No",
+    "shell": {
+      "home": "Ir al inicio"
+    },
+    "list": {
+      "export": "Exportar CSV",
+      "searchLabel": "Buscar",
+      "searchPlaceholder": "Buscar…",
+      "total": "{count, plural, one {# registro} other {# registros}}",
+      "sortBy": "Ordenar por {field}",
+      "sortAsc": "{field}, ascendente",
+      "sortDesc": "{field}, descendente",
+      "noResultsTitle": "Sin resultados",
+      "noResultsText": "Ningún registro coincide con la búsqueda o los filtros.",
+      "emptyTitle": "Todavía no hay {model}",
+      "emptyText": "Cuando haya registros, aparecerán aquí.",
+      "selectPage": "Seleccionar todos los de esta página",
+      "selectRow": "Seleccionar {title}",
+      "selected": "{count, plural, one {# seleccionado} other {# seleccionados}}",
+      "clearSelection": "Quitar selección",
+      "pagination": "Paginación",
+      "rowsPerPage": "Filas por página",
+      "range": "{first}–{last} de {total}",
+      "previous": "Anterior",
+      "next": "Siguiente"
+    },
+    "filters": {
+      "button": "Filtros",
+      "buttonActive": "Filtros ({count})",
+      "title": "Filtros",
+      "apply": "Aplicar",
+      "cancel": "Cancelar",
+      "clear": "Limpiar filtros",
+      "remove": "Quitar el filtro {filter}",
+      "any": "Cualquiera",
+      "yes": "Sí",
+      "no": "No",
+      "from": "Desde",
+      "to": "Hasta",
+      "contains": "Contiene…",
+      "sort": "Ordenar",
+      "sortDefault": "Orden predeterminado",
+      "chip": {
+        "eq": "{field}: {value}",
+        "neq": "{field}: no {value}",
+        "contains": "{field} contiene {value}",
+        "starts": "{field} empieza por {value}",
+        "gt": "{field} > {value}",
+        "gte": "{field} ≥ {value}",
+        "lt": "{field} < {value}",
+        "lte": "{field} ≤ {value}",
+        "in": "{field}: {value}",
+        "not_in": "{field}: no {value}",
+        "any": "{field}: {value}",
+        "empty": "{field}: vacío",
+        "not_empty": "{field}: con valor"
+      }
+    },
+    "record": {
+      "untitled": "Sin nombre",
+      "details": "Detalles",
+      "tabs": "Secciones del registro"
+    },
+    "form": {
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "saved": "Guardado",
+      "unchanged": "No había cambios que guardar",
+      "undo": "Deshacer",
+      "none": "Ninguno",
+      "requiredNote": "Los campos marcados con * son obligatorios.",
+      "customSection": "Campos personalizados"
+    },
+    "undo": {
+      "title": "Deshacer cambios",
+      "loading": "Preparando la vista previa…",
+      "description": "{count, plural, one {Se restaurará # registro a sus valores anteriores.} other {Se restaurarán # registros a sus valores anteriores.}}",
+      "overwriteWarning": "Deshacer sobrescribe los cambios hechos después de esta operación.",
+      "changedSince": "{count, plural, one {# registro cambió después:} other {# registros cambiaron después:}}",
+      "field": "Campo",
+      "current": "Valor actual",
+      "restored": "Valor restaurado",
+      "apply": "{count, plural, one {Deshacer en # registro} other {Deshacer en # registros}}",
+      "cancel": "Cancelar",
+      "done": "{count, plural, one {Cambio deshecho en # registro} other {Cambios deshechos en # registros}}",
+      "partial": "Solo se pudo deshacer una parte. Revisa el historial.",
+      "failed": "No se pudo deshacer. Inténtalo de nuevo."
+    },
+    "denied": {
+      "title": "No tienes acceso a esto",
+      "text": "Pide a una persona administradora que te dé permiso si lo necesitas."
+    },
+    "errors": {
+      "generic": "No se pudo completar la acción. Inténtalo de nuevo."
     }
   }
 }

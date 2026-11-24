@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { ModelDefinition } from "../models/types";
 import type { ModuleManifest } from "../modules";
 
 import { computePermissionDefaults, computeRolePermissions } from "./defaults";
@@ -8,27 +9,50 @@ import { coreCapabilities, roles } from "./types";
 const levelOf = (rows: ReturnType<typeof computeRolePermissions>, role: string, subject: string) =>
   rows.find((row) => row.role === role && row.subject === subject)?.level;
 
+function model(subject: string, extra: Partial<ModelDefinition> = {}): ModelDefinition {
+  return {
+    subject,
+    table: "app.x",
+    label: { singular: "x.singular", plural: "x.plural" },
+    fields: { name: { type: "text", label: "x.name" } },
+    list: { columns: ["name"], defaultSort: { field: "name", direction: "asc" } },
+    form: { sections: [] },
+    search: [],
+    filters: [],
+    titleField: "name",
+    softDelete: true,
+    ...extra,
+  };
+}
+
 const contacts: ModuleManifest = {
-  id: "contacts",
-  name: "contacts.module.name",
+  id: "crm",
+  name: "crm.module.name",
   version: "1.0.0",
-  models: ["contacts", "contact_tags"],
+  models: [
+    model("crm.contact", {
+      permissions: { manager: "delete", sales: "write", readonly: "read" },
+    }),
+    model("crm.contact_tag", {
+      permissions: { manager: "write", sales: "read" },
+      keyAccess: false,
+    }),
+  ],
   permissions: {
     capabilities: ["contacts_import"],
-    defaults: {
-      manager: { contacts: "delete", contact_tags: "write", contacts_import: "write" },
-      sales: { contacts: "write", contact_tags: "read" },
-      readonly: { contacts: "read" },
-      admin: { contacts: "read" }, // ignored: the admin always has everything
-    },
+    defaults: { manager: { contacts_import: "write" } },
   },
 };
 
 describe("default role permissions", () => {
-  it("has one row per role and core capability", () => {
-    const rows = computeRolePermissions([]);
+  it("has one row per role and core capability and core model", () => {
+    const rows = computeRolePermissions([], []);
     expect(rows).toHaveLength(roles.length * coreCapabilities.length);
     expect(rows.every((row) => row.kind === "capability")).toBe(true);
+    // With the core models (core.user: admin only).
+    const withCore = computeRolePermissions([]);
+    expect(levelOf(withCore, "admin", "core.user")).toBe("delete");
+    expect(levelOf(withCore, "manager", "core.user")).toBe("none");
   });
 
   it("follows the documented core matrix", () => {
@@ -41,21 +65,21 @@ describe("default role permissions", () => {
     expect(granted("sales")).toEqual(["undo"]);
     expect(granted("warehouse")).toEqual(["bulk", "undo"]);
     expect(granted("readonly")).toEqual([]);
-    expect(rows.every((row) => row.level === "write" || row.level === "none")).toBe(true);
   });
 
-  it("adds module models and capabilities with their defaults, none elsewhere", () => {
+  it("takes model levels from the definitions and capability levels from the manifest", () => {
     const rows = computeRolePermissions([contacts]);
 
-    expect(levelOf(rows, "admin", "contacts")).toBe("delete");
+    expect(levelOf(rows, "admin", "crm.contact")).toBe("delete");
     expect(levelOf(rows, "admin", "contacts_import")).toBe("write");
-    expect(levelOf(rows, "manager", "contacts")).toBe("delete");
-    expect(levelOf(rows, "sales", "contacts")).toBe("write");
-    expect(levelOf(rows, "sales", "contact_tags")).toBe("read");
+    expect(levelOf(rows, "manager", "crm.contact")).toBe("delete");
+    expect(levelOf(rows, "manager", "contacts_import")).toBe("write");
+    expect(levelOf(rows, "sales", "crm.contact")).toBe("write");
+    expect(levelOf(rows, "sales", "crm.contact_tag")).toBe("read");
     expect(levelOf(rows, "sales", "contacts_import")).toBe("none");
-    expect(levelOf(rows, "warehouse", "contacts")).toBe("none");
-    expect(levelOf(rows, "readonly", "contacts")).toBe("read");
-    expect(rows.find((row) => row.subject === "contacts")?.kind).toBe("model");
+    expect(levelOf(rows, "warehouse", "crm.contact")).toBe("none");
+    expect(levelOf(rows, "readonly", "crm.contact")).toBe("read");
+    expect(rows.find((row) => row.subject === "crm.contact")?.kind).toBe("model");
     expect(rows.find((row) => row.subject === "contacts_import")?.kind).toBe("capability");
   });
 
@@ -68,13 +92,23 @@ describe("default role permissions", () => {
 
   it.each([
     [
-      "unknown role",
-      { ...contacts, permissions: { defaults: { owner: { contacts: "read" } } } },
+      "unknown role in a manifest",
+      { ...contacts, permissions: { defaults: { owner: { contacts_import: "read" } } } },
+      /unknown role/,
+    ],
+    [
+      "unknown role in a model",
+      { ...contacts, models: [model("crm.deal", { permissions: { owner: "read" } as never })] },
       /unknown role/,
     ],
     [
       "undeclared subject",
-      { ...contacts, permissions: { defaults: { sales: { invoices: "read" } } } },
+      { ...contacts, permissions: { defaults: { sales: { invoices: "write" } } } },
+      /not declared/,
+    ],
+    [
+      "a model level in the manifest (it belongs in the definition)",
+      { ...contacts, permissions: { defaults: { sales: { "crm.contact": "read" } } } },
       /not declared/,
     ],
     [
@@ -102,7 +136,7 @@ describe("default role permissions", () => {
     );
   });
 
-  it("keeps the core admin capabilities away from keys and follows keyAllowed", () => {
+  it("keeps the core admin capabilities and key-less models away from keys", () => {
     const withKeys: ModuleManifest = {
       ...contacts,
       permissions: {
@@ -117,8 +151,9 @@ describe("default role permissions", () => {
     expect(keyAllowed).toEqual({
       audit: false,
       bulk: true,
-      contact_tags: false,
-      contacts: false,
+      "core.user": false,
+      "crm.contact": true,
+      "crm.contact_tag": false,
       contacts_import: true,
       contacts_pipeline_admin: false,
       custom_fields: true,
@@ -144,11 +179,23 @@ describe("default role permissions", () => {
 
   it("rejects the same subject from two modules", () => {
     const other: ModuleManifest = {
-      id: "crm",
-      name: "crm.module.name",
+      id: "sales",
+      name: "sales.module.name",
       version: "1.0.0",
-      models: ["contacts"],
+      models: [model("crm.contact")],
     };
     expect(() => computeRolePermissions([contacts, other])).toThrow(/defaultsInvalid/);
+  });
+});
+
+describe("people-only models", () => {
+  it("never lets keys carry core.user, even if a definition asked for it", async () => {
+    const { userModel } = await import("../models/user");
+    const subjects = computePermissionDefaults([], [{ ...userModel, keyAccess: true }]).subjects;
+    expect(subjects.find((s) => s.subject === "core.user")).toEqual({
+      subject: "core.user",
+      kind: "model",
+      keyAllowed: false,
+    });
   });
 });

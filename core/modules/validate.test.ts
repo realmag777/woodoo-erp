@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ModuleError } from "./errors";
+import type { ModuleManifest } from "./types";
 import { checkUniqueness, validateManifest } from "./validate";
 
 const base = { id: "contacts", name: "contacts.module.name", version: "1.0.0" };
@@ -25,7 +26,7 @@ describe("manifest validation", () => {
       ...base,
       version: "2.10.3-rc.1+build.5",
       dependencies: ["core_extras"],
-      models: ["contact", "contact_tag"],
+      models: [{ subject: "contacts.contact" }, { subject: "contacts.contact_tag" }],
       hooks: ["mcp.tools", "sales.order.confirmed"],
       slots: ["app.menu", "record.contact.tabs"],
       mcpTools: ["contacts_merge", "contacts-export"],
@@ -34,7 +35,7 @@ describe("manifest validation", () => {
       permissions: {
         capabilities: ["contacts_merge"],
         keyAllowed: ["contacts_merge"],
-        defaults: { sales: { contact: "write", contacts_merge: "read" } },
+        defaults: { sales: { contacts_merge: "write" } },
       },
       api: { find: () => null },
       register: () => {},
@@ -82,6 +83,15 @@ describe("manifest validation", () => {
     ]);
   });
 
+  it("rejects models that are not definitions or not the module own", () => {
+    expect(
+      issuesOf({ ...base, models: ["contact", { subject: "crm.contact" }, { subject: "nodot" }] }),
+    ).toEqual(["models.0: not_a_model", "models.2: not_a_model"]);
+    expect(issuesOf({ ...base, models: [{ subject: "crm.contact" }] })).toEqual([
+      "models.0: subject_not_owned",
+    ]);
+  });
+
   it("rejects unknown keys, so a typo in a field name is not silently ignored", () => {
     expect(issuesOf({ ...base, dependancies: ["sales"] })).toEqual([
       "(manifest): unrecognized_keys",
@@ -121,14 +131,14 @@ describe("uniqueness across modules", () => {
   });
 
   it.each([
-    ["model", { models: ["contact"] }],
+    ["model", { models: [{ subject: "shared.contact" }] }],
     ["mcpTool", { mcpTools: ["contacts_merge"] }],
     ["restRoute", { restRoutes: [{ method: "GET", path: "/x" }] }],
   ] as const)("rejects two modules declaring the same %s", (kind, declaration) => {
     const first = { ...base, ...declaration };
     const second = { ...base, id: "crm", ...declaration };
 
-    expect(() => checkUniqueness([first, second])).toThrow(
+    expect(() => checkUniqueness([first, second] as unknown as ModuleManifest[])).toThrow(
       expect.objectContaining({
         code: "module_conflict",
         params: expect.objectContaining({ kind, modules: ["contacts", "crm"] }),

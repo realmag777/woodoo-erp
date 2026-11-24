@@ -2,11 +2,13 @@
 // set stored in a preview (parsed again at apply — the database row is not trusted blindly).
 import { z } from "zod";
 
+import { SUBJECT_MAX_LENGTH, subjectPattern } from "../models/subject";
+
 /** Records per change set: a bulk selection or an MCP call never exceeds this. */
 export const MAX_CHANGE_ITEMS = 10_000;
 
 const name = /^[a-z][a-z0-9_]*$/;
-const subject = z.string().max(64).regex(name);
+const subject = z.string().max(SUBJECT_MAX_LENGTH).regex(subjectPattern);
 const kind = z.string().max(64).regex(name);
 const values = z.record(z.string().max(63).regex(name), z.unknown());
 

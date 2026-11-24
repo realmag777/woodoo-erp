@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { validationKeys as fieldValidationKeys } from "@/core/fields/validate";
 import es from "@/messages/es.json";
 
 import {
@@ -17,8 +18,11 @@ import {
 const strong = "Nueva-clave-2027";
 
 describe("validation keys", () => {
-  it("match the validation namespace of the messages exactly", () => {
-    expect([...validationKeyList].sort()).toEqual(Object.keys(es.validation).sort());
+  it("with the field type keys, match the validation namespace of the messages exactly", () => {
+    // The namespace is shared with the field type registry (core/fields/validate.ts) and the
+    // generated adapters ("notWritable").
+    const all = new Set<string>([...validationKeyList, ...fieldValidationKeys, "notWritable"]);
+    expect([...all].sort()).toEqual(Object.keys(es.validation).sort());
   });
 });
 

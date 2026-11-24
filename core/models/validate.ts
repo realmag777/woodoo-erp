@@ -1,0 +1,224 @@
+// Model definitions are checked with Zod when the model registry is built (DIRECTRICES 1.6, 2.5):
+// shape, names, and every reference — list columns, form rows, search, filters, title, status,
+// sort — must name a field of the model, with a type that supports the use.
+import { z } from "zod";
+
+import { CoreError } from "../errors";
+import { fieldTypes } from "../fields/registry";
+import { statusTones } from "../fields/types";
+import { permissionLevels, roles } from "../permissions/types";
+
+import { modelSubjectPattern, SUBJECT_MAX_LENGTH } from "./subject";
+import type { ModelDefinition } from "./types";
+
+export class ModelDefinitionError extends CoreError<"model_definition_invalid"> {
+  constructor(subject: string, issues: readonly string[]) {
+    super("model_definition_invalid", "errors.models.definitionInvalid", { subject, issues });
+  }
+}
+
+export const fieldKeyPattern = /^[a-z][a-z0-9_]{0,39}$/;
+const identifierPattern = /^[a-z_][a-z0-9_]*$/;
+const tablePattern = /^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$/;
+const i18nKey = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+$/);
+const label = z.union([
+  i18nKey,
+  z.record(z.string().regex(/^[a-z]{2}$/), z.string().min(1).max(120)),
+]);
+const fieldKey = z.string().regex(fieldKeyPattern);
+// Columns the engine manages itself; a field may not claim them.
+const reservedKeys = new Set(["id", "custom", "deleted_at", "created_by", "updated_by"]);
+
+const bounds = { min: z.number().optional(), max: z.number().optional() };
+
+const base = {
+  label,
+  help: label.optional(),
+  required: z.boolean().optional(),
+  readOnly: z.boolean().optional(),
+  column: z.string().regex(identifierPattern).optional(),
+  // Code-defined SQL, never from input; kept to a conservative character set.
+  expression: z
+    .string()
+    .regex(/^[a-z0-9_.(), ]+$/)
+    .max(200)
+    .optional(),
+  visibleTo: z
+    .strictObject({
+      subject: z.string().max(SUBJECT_MAX_LENGTH),
+      level: z.enum(["read", "write", "delete"]),
+    })
+    .optional(),
+};
+
+const option = z.strictObject({
+  value: z.string().regex(/^[a-z0-9_-]{1,40}$/),
+  label,
+  tone: z.enum(statusTones).optional(),
+});
+
+const fieldSchema = z.discriminatedUnion("type", [
+  z.strictObject({
+    ...base,
+    type: z.enum(["text", "longtext", "email", "phone"]),
+    min: z.number().int().min(0).optional(),
+    max: z.number().int().min(1).max(100_000).optional(),
+  }),
+  z.strictObject({
+    ...base,
+    type: z.literal("number"),
+    precision: z.number().int().min(1).max(18).optional(),
+    scale: z.number().int().min(0).max(6).optional(),
+    ...bounds,
+  }),
+  z.strictObject({
+    ...base,
+    type: z.literal("money"),
+    currency: z
+      .string()
+      .regex(/^[A-Z]{3}$/)
+      .optional(),
+    ...bounds,
+  }),
+  z.strictObject({
+    ...base,
+    type: z.literal("percent"),
+    scale: z.number().int().min(0).max(6).optional(),
+    ...bounds,
+  }),
+  z.strictObject({ ...base, type: z.enum(["date", "datetime"]) }),
+  z.strictObject({ ...base, type: z.literal("boolean") }),
+  z.strictObject({
+    ...base,
+    type: z.enum(["choice", "multichoice"]),
+    options: z
+      .array(option)
+      .min(1)
+      .refine((list) => new Set(list.map((o) => o.value)).size === list.length, "duplicate option"),
+  }),
+  z.strictObject({
+    ...base,
+    type: z.literal("relation"),
+    target: z.string().regex(modelSubjectPattern),
+  }),
+  z.strictObject({
+    ...base,
+    type: z.literal("tags"),
+    maxItems: z.number().int().min(1).max(100).optional(),
+  }),
+]);
+
+const levelByRole = z.partialRecord(
+  z.enum(roles.filter((role) => role !== "admin") as [string, ...string[]]),
+  z.enum(permissionLevels),
+);
+
+const definitionSchema = z.strictObject({
+  subject: z.string().max(SUBJECT_MAX_LENGTH).regex(modelSubjectPattern),
+  table: z.string().regex(tablePattern),
+  idColumn: z.string().regex(identifierPattern).optional(),
+  label: z.strictObject({ singular: i18nKey, plural: i18nKey }),
+  plural: z
+    .string()
+    .regex(/^[a-z][a-z0-9_-]{0,63}$/)
+    .optional(),
+  fields: z.record(fieldKey, fieldSchema),
+  list: z.strictObject({
+    columns: z.array(fieldKey).min(1),
+    defaultSort: z.strictObject({ field: fieldKey, direction: z.enum(["asc", "desc"]) }),
+    pageSizes: z.array(z.number().int().min(1).max(200)).min(1).optional(),
+  }),
+  form: z.strictObject({
+    sections: z.array(
+      z.strictObject({
+        title: i18nKey,
+        description: i18nKey.optional(),
+        rows: z.array(z.array(fieldKey).min(1).max(2)),
+      }),
+    ),
+  }),
+  search: z.array(fieldKey),
+  filters: z.array(fieldKey),
+  titleField: fieldKey,
+  statusField: fieldKey.optional(),
+  softDelete: z.boolean(),
+  operations: z
+    .strictObject({ create: z.boolean().optional(), delete: z.boolean().optional() })
+    .optional(),
+  permissions: levelByRole.optional(),
+  keyAccess: z.boolean().optional(),
+  recordPath: z
+    .string()
+    .regex(/^\/[a-z0-9/_-]*$/)
+    .optional(),
+  lockedReason: z
+    .custom<ModelDefinition["lockedReason"]>((v) => typeof v === "function")
+    .optional(),
+  undoStrategy: z
+    .custom<ModelDefinition["undoStrategy"]>((v) => typeof v === "function")
+    .optional(),
+});
+
+function references(definition: ModelDefinition): string[] {
+  const problems: string[] = [];
+  const fields = definition.fields;
+  const has = (key: string) => Object.hasOwn(fields, key);
+  const check = (
+    where: string,
+    key: string,
+    rule?: (field: (typeof fields)[string]) => boolean,
+  ) => {
+    if (!has(key)) problems.push(`${where}: unknown field "${key}"`);
+    else if (rule && !rule(fields[key] as (typeof fields)[string])) {
+      problems.push(`${where}: field "${key}" cannot be used here`);
+    }
+  };
+
+  for (const key of Object.keys(fields)) {
+    if (reservedKeys.has(key)) problems.push(`fields: "${key}" is reserved`);
+    const field = fields[key];
+    if (field?.expression && !field.readOnly)
+      problems.push(`fields.${key}: an expression is read-only`);
+  }
+  definition.list.columns.forEach((key, i) => check(`list.columns.${i}`, key));
+  check("list.defaultSort", definition.list.defaultSort.field, (f) => fieldTypes[f.type].sortable);
+  definition.form.sections.forEach((section, s) =>
+    section.rows.forEach((row, r) =>
+      row.forEach((key) => check(`form.sections.${s}.rows.${r}`, key)),
+    ),
+  );
+  const formKeys = definition.form.sections.flatMap((s) => s.rows.flat());
+  if (new Set(formKeys).size !== formKeys.length) problems.push("form: a field appears twice");
+  definition.search.forEach((key, i) =>
+    check(`search.${i}`, key, (f) => fieldTypes[f.type].searchable),
+  );
+  definition.filters.forEach((key, i) =>
+    check(`filters.${i}`, key, (f) => fieldTypes[f.type].operators.length > 0),
+  );
+  check("titleField", definition.titleField, (f) => f.type === "text" || f.type === "email");
+  if (definition.statusField)
+    check("statusField", definition.statusField, (f) => f.type === "choice");
+  if (definition.operations?.delete && !definition.softDelete) {
+    problems.push("operations.delete: needs softDelete (hard deletes never happen)");
+  }
+  return problems;
+}
+
+/** Checks one definition; throws ModelDefinitionError with every problem. */
+export function validateModelDefinition(definition: unknown): ModelDefinition {
+  const parsed = definitionSchema.safeParse(definition);
+  const subject =
+    typeof (definition as { subject?: unknown } | null)?.subject === "string"
+      ? (definition as { subject: string }).subject
+      : "(unknown)";
+  if (!parsed.success) {
+    throw new ModelDefinitionError(
+      subject,
+      parsed.error.issues.map((issue) => `${issue.path.join(".") || "(model)"}: ${issue.message}`),
+    );
+  }
+  const problems = references(definition as ModelDefinition);
+  if (problems.length > 0) throw new ModelDefinitionError(subject, problems);
+  // The original object: it carries functions (lockedReason, undoStrategy) by reference.
+  return definition as ModelDefinition;
+}

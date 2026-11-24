@@ -13,6 +13,7 @@ import {
   fixtureDb,
   grantSubject,
   insertKey,
+  setProfile,
   skipDb,
   uniqueSubject,
   type TestUser,
@@ -124,24 +125,32 @@ describe.skipIf(skipDb)("row level security on the core tables", () => {
       expect(all).toHaveLength(2);
     });
 
-    it("lets a user change their own display name and locale but not their role or status", async () => {
-      await withActor(
-        sales.actor,
-        (tx) => tx`update app.core_profiles set locale = 'en' where user_id = ${sales.userId}`,
-      );
+    // Profiles are audited (core.user, 2.4): every write needs an operation of the same actor.
+    // A person without write on core.user cannot open one, so their own edit passes RLS and is
+    // then stopped by the audit trigger; role and status are stopped earlier by the guard.
+    it("lets a user's own name and locale through RLS, but never their role or status", async () => {
+      await expect(
+        withActor(
+          sales.actor,
+          (tx) => tx`update app.core_profiles set locale = 'en' where user_id = ${sales.userId}`,
+        ),
+      ).rejects.toMatchObject({
+        ...refused,
+        message: expect.stringMatching(/outside an operation/),
+      });
       await expect(
         withActor(
           sales.actor,
           (tx) => tx`update app.core_profiles set role = 'admin' where user_id = ${sales.userId}`,
         ),
-      ).rejects.toMatchObject(refused);
+      ).rejects.toMatchObject({ ...refused, message: expect.stringMatching(/write on core.user/) });
       await expect(
         withActor(
           readonly.actor,
           (tx) =>
             tx`update app.core_profiles set is_active = true, role = 'manager' where user_id = ${readonly.userId}`,
         ),
-      ).rejects.toMatchObject(refused);
+      ).rejects.toMatchObject({ ...refused, message: expect.stringMatching(/write on core.user/) });
     });
 
     it("silently skips another user's profile on update (IDOR)", async () => {
@@ -153,14 +162,16 @@ describe.skipIf(skipDb)("row level security on the core tables", () => {
       expect(changed).toEqual([]);
     });
 
-    it("lets an admin change roles, and refuses profile creation without `users`", async () => {
-      const changed = await rows(
-        admin.actor,
-        (tx) =>
-          tx`update app.core_profiles set role = 'warehouse' where user_id = ${readonly.userId} returning role`,
-      );
+    it("lets an admin change roles in an operation, and refuses profile creation to others", async () => {
+      const changed = await rows(admin.actor, async (tx) => {
+        await tx`select app.operation_begin('save', 'core.user')`;
+        return tx`update app.core_profiles set role = 'warehouse' where user_id = ${readonly.userId} returning role`;
+      });
       expect(changed).toEqual([{ role: "warehouse" }]);
-      await fixtureDb()`update app.core_profiles set role = 'readonly' where user_id = ${readonly.userId}`;
+      await setProfile(readonly, { role: "readonly" });
+      await expect(
+        withActor(manager.actor, (tx) => tx`select app.operation_begin('save', 'core.user')`),
+      ).rejects.toMatchObject(refused);
 
       await expect(
         withActor(
@@ -172,16 +183,16 @@ describe.skipIf(skipDb)("row level security on the core tables", () => {
     });
 
     it("sets created_by and updated_by from the actor, not from the client", async () => {
-      const [row] = await rows(
-        sales.actor,
-        (tx) => tx`
-          update app.core_profiles set display_name = 'Vendedora', updated_by = ${admin.userId},
-            created_by = ${admin.userId}
+      const [row] = await rows(admin.actor, async (tx) => {
+        await tx`select app.operation_begin('save', 'core.user')`;
+        return tx`
+          update app.core_profiles set display_name = 'Vendedora', updated_by = ${sales.userId},
+            created_by = ${sales.userId}
           where user_id = ${sales.userId}
           returning created_by, updated_by
-        `,
-      );
-      expect(row).toEqual({ created_by: null, updated_by: sales.userId });
+        `;
+      });
+      expect(row).toEqual({ created_by: null, updated_by: admin.userId });
     });
   });
 
@@ -326,6 +337,48 @@ describe.skipIf(skipDb)("row level security on the core tables", () => {
         `,
       );
       expect(changed).toEqual([]);
+    });
+  });
+
+  describe("core.user is people-only (DIRECTRICES 2.6)", () => {
+    it("never lets an agent or integration key reach core.user, whatever its map says", async () => {
+      for (const kind of ["agent", "integration"] as const) {
+        const keyId = await insertKey(admin, kind === "agent" ? "mcp" : "rest", {
+          models: { "core.user": "write" },
+          capabilities: {},
+        });
+        const actor: Actor = { kind, userId: admin.userId, keyId, keyName: "prueba" };
+        const [row] = await rows(
+          actor,
+          (tx) => tx`
+            select app.can('core.user', 'read') as read, app.can('core.user', 'write') as write
+          `,
+        );
+        expect(row, kind).toEqual({ read: false, write: false });
+        expect(
+          await rows(
+            actor,
+            (tx) => tx`select user_id from app.core_profiles where user_id = ${readonly.userId}`,
+          ),
+          kind,
+        ).toEqual([]);
+      }
+      // The same admin in person keeps it.
+      const [person] = await rows(
+        admin.actor,
+        (tx) => tx`select app.can('core.user', 'write') as write`,
+      );
+      expect(person).toEqual({ write: true });
+    });
+
+    it("refuses key_allowed for core.user in the subjects table", async () => {
+      await expect(
+        fixtureDb()`update app.core_permission_subjects set key_allowed = true where subject = 'core.user'`,
+      ).rejects.toMatchObject({ code: "23514" });
+      const [subject] = await fixtureDb()<{ key_allowed: boolean }[]>`
+        select key_allowed from app.core_permission_subjects where subject = 'core.user'
+      `;
+      expect(subject).toEqual({ key_allowed: false });
     });
   });
 

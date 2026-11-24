@@ -1,5 +1,6 @@
 // Module manifest types (DIRECTRICES 1.2) and the module-scoped registration API.
 import type { HookName, HookRegistrar, EventName, RestRouteDefinition } from "../hooks";
+import type { ModelDefinition } from "../models/types";
 import type { PermissionLevel } from "../permissions/types";
 import type { SlotName, SlotRegistrar } from "../slots";
 
@@ -25,7 +26,10 @@ export interface ModulePermissions {
    * people; keep admin-like capabilities out of this list (DIRECTRICES 2.6).
    */
   readonly keyAllowed?: readonly string[];
-  /** Default level per role, per model or capability: `{ sales: { contacts: "write" } }`. */
+  /**
+   * Default per role for the module's capabilities ("none" or "write"):
+   * `{ sales: { contacts_import: "write" } }`. Model levels belong in each model definition.
+   */
   readonly defaults?: Readonly<Record<string, Readonly<Record<string, PermissionLevel>>>>;
 }
 
@@ -52,8 +56,11 @@ export interface ModuleManifest {
   readonly version: string;
   /** Ids of the modules this one needs; they are registered and enabled first. */
   readonly dependencies?: readonly string[];
-  /** Ids of the models the module defines (definitions come with the model engine, 2.4). */
-  readonly models?: readonly string[];
+  /**
+   * The models the module defines (`defineModel`), with subjects `<module id>.<model>`. Their
+   * default role levels come from each definition's `permissions`.
+   */
+  readonly models?: readonly ModelDefinition[];
   /** Actions, filters and events the module hooks into. */
   readonly hooks?: readonly HookName[];
   /** UI slots the module fills. */

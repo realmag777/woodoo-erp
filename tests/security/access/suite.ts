@@ -1,0 +1,278 @@
+// The generated access-control suite (DIRECTRICES 14.1): for every registered model, every role
+// and every action — list, get, create, update, delete, CSV export — the expectation comes from
+// the model definition (its default levels, admin always `delete`, and which operations it
+// offers); the outcome is observed through the services, directly in the database under RLS
+// with the role's claims, and through the HTTP surface (CSV route, form server action). Adding a
+// model adds its cases. Hand-written parts are only the seeding of models whose rows cannot be
+// inserted generically (core.user needs an auth user).
+import { randomUUID } from "node:crypto";
+
+import { withActor, type Actor, type Tx } from "@/core/db";
+import type { Engine } from "@/core/engine";
+import { ident, join, sql } from "@/core/fields/sql";
+import type { ResolvedField } from "@/core/fields/types";
+import { runQuery } from "@/core/models/query";
+import { canCreate, canDelete, idColumnOf } from "@/core/models/registry";
+import type { ModelDefinition } from "@/core/models/types";
+import { roles, type PermissionLevel, type Role } from "@/core/permissions";
+import { asSystem, createTestUser, type TestUser } from "@/tests/helpers/db";
+
+export const actions = ["list", "get", "create", "update", "delete", "export"] as const;
+export type Action = (typeof actions)[number];
+export type Surface = "service" | "database" | "http";
+
+export interface Outcome {
+  readonly model: string;
+  readonly role: Role;
+  readonly surface: Surface;
+  readonly action: Action;
+  readonly expected: boolean;
+  readonly actual: boolean;
+}
+
+const rank: Record<PermissionLevel, number> = { none: 0, read: 1, write: 2, delete: 3 };
+
+/** The default level of `role` on a model, as the permission sync writes it. */
+export function defaultLevel(definition: ModelDefinition, role: Role): PermissionLevel {
+  return role === "admin" ? "delete" : (definition.permissions?.[role] ?? "none");
+}
+
+/** What `role` may do on the model, from the definition alone. */
+export function expectedAccess(definition: ModelDefinition, role: Role): Record<Action, boolean> {
+  const level = rank[defaultLevel(definition, role)];
+  return {
+    list: level >= rank.read,
+    get: level >= rank.read,
+    export: level >= rank.read,
+    create: level >= rank.write && canCreate(definition),
+    update: level >= rank.write,
+    delete: level >= rank.delete && canDelete(definition),
+  };
+}
+
+/** What the database alone allows under RLS (no app-level operation flags). */
+export function expectedDatabase(definition: ModelDefinition, role: Role) {
+  const level = rank[defaultLevel(definition, role)];
+  return { read: level >= rank.read, create: level >= rank.write, update: level >= rank.write };
+}
+
+// --- Sample data from the field types ----------------------------------------------------------
+
+function sampleValue(field: ResolvedField, tag: string): unknown {
+  switch (field.type) {
+    case "text":
+    case "longtext":
+      return `Muestra ${tag}`.slice(0, field.max ?? 100);
+    case "email":
+      return `muestra-${tag}@woodoo.test`;
+    case "phone":
+      return "+34 600 000 000";
+    case "number":
+    case "percent":
+      return field.min ?? 1;
+    case "money":
+      return field.min ?? 100;
+    case "date":
+      return "2026-01-01";
+    case "datetime":
+      return "2026-01-01T00:00:00Z";
+    case "boolean":
+      return true;
+    case "choice":
+      return field.options[0]?.value ?? null;
+    case "multichoice":
+      return field.options[0] ? [field.options[0].value] : [];
+    case "tags":
+      return ["a"];
+    case "relation":
+      return null;
+  }
+}
+
+/** Valid values for a new record: every required writable field plus the title. */
+export function sampleValues(engine: Engine, definition: ModelDefinition, tag: string) {
+  const fields = engine.models.builtinFields(definition.subject);
+  return Object.fromEntries(
+    fields
+      .filter((field) => field.writable && (field.required || field.key === definition.titleField))
+      .map((field) => [field.key, sampleValue(field, tag)]),
+  );
+}
+
+export interface ModelFixture {
+  readonly definition: ModelDefinition;
+  /** A record every reader may look for (the IDOR target). */
+  readonly targetId: string;
+  /** Per role, a record that role may try to delete. */
+  readonly deletable: Readonly<Record<Role, string>>;
+  /** Users created for core.user rows, removed by the caller. */
+  readonly users: readonly TestUser[];
+}
+
+/** Seeds records of a model as a system job (generic insert of sample values). */
+async function seedGeneric(
+  engine: Engine,
+  definition: ModelDefinition,
+  tag: string,
+): Promise<string> {
+  const values = sampleValues(engine, definition, tag);
+  const keys = Object.keys(values);
+  const byKey = new Map(engine.models.builtinFields(definition.subject).map((f) => [f.key, f]));
+  const row = await asSystem(async (tx) => {
+    const [inserted] = await runQuery<{ id: string }>(
+      tx as unknown as Tx,
+      sql`insert into ${ident(definition.table)} (${join(
+        keys.map((key) => sql`${ident(columnOf(byKey.get(key) as ResolvedField))}`),
+        ", ",
+      )})
+        values (${join(
+          keys.map((key) => writeParam(byKey.get(key) as ResolvedField, values[key])),
+          ", ",
+        )})
+        returning ${ident(idColumnOf(definition))}::text as id`,
+    );
+    return inserted;
+  });
+  return (row as { id: string }).id;
+}
+
+function columnOf(field: ResolvedField): string {
+  return field.storage.kind === "column" ? field.storage.column : field.key;
+}
+
+function writeParam(field: ResolvedField, value: unknown) {
+  if (Array.isArray(value)) {
+    return sql`array(select jsonb_array_elements_text(${JSON.stringify(value)}::text::jsonb))`;
+  }
+  return sql`${value as string | number | boolean | null}`;
+}
+
+/** Models whose rows need more than an insert (hand-written, DIRECTRICES 14.1). */
+const seeders: Readonly<Record<string, () => Promise<{ id: string; user?: TestUser }>>> = {
+  "core.user": async () => {
+    const user = await createTestUser("readonly");
+    return { id: user.userId, user };
+  },
+};
+
+export async function prepareModel(
+  engine: Engine,
+  definition: ModelDefinition,
+): Promise<ModelFixture> {
+  const users: TestUser[] = [];
+  const seed = async (tag: string) => {
+    const custom = seeders[definition.subject];
+    if (custom) {
+      const { id, user } = await custom();
+      if (user) users.push(user);
+      return id;
+    }
+    return seedGeneric(engine, definition, tag);
+  };
+  const targetId = await seed("objetivo");
+  const deletable = {} as Record<Role, string>;
+  for (const role of roles) deletable[role] = await seed(`borrar-${role}`);
+  return { definition, targetId, deletable, users };
+}
+
+// --- Database checks under RLS -------------------------------------------------------------------
+
+class Rollback extends Error {}
+
+/** Runs `fn` as the actor and rolls back whatever it wrote. */
+async function attempt(actor: Actor, fn: (tx: Tx) => Promise<unknown>): Promise<unknown> {
+  try {
+    await withActor(actor, async (tx) => {
+      await fn(tx);
+      throw new Rollback();
+    });
+    return null;
+  } catch (error) {
+    return error instanceof Rollback ? null : error;
+  }
+}
+
+const rlsRefusal = (error: unknown) =>
+  error instanceof Error &&
+  "code" in error &&
+  (error as { code: string }).code === "42501" &&
+  /row-level security|permission denied/.test(error.message);
+
+export interface DatabaseObservation {
+  readonly read: boolean;
+  readonly create: boolean;
+  readonly update: boolean;
+  /** A hard DELETE removed the row (never expected: models soft-delete). */
+  readonly hardDelete: boolean;
+}
+
+export async function observeDatabase(
+  engine: Engine,
+  fixture: ModelFixture,
+  actor: Actor,
+  role: Role,
+): Promise<DatabaseObservation> {
+  const { definition, targetId } = fixture;
+  const table = ident(definition.table);
+  const id = ident(idColumnOf(definition));
+  const title = ident(
+    columnOf(
+      engine.models
+        .builtinFields(definition.subject)
+        .find((f) => f.key === definition.titleField) as ResolvedField,
+    ),
+  );
+
+  const visible = await withActor(actor, (tx) =>
+    runQuery<{ n: number }>(
+      tx,
+      sql`select count(*)::int as n from ${table} where ${id} = ${targetId}::uuid`,
+    ),
+  );
+
+  // An update that RLS lets through reaches the audit trigger, which then wants an operation.
+  let updatedRows = 0;
+  const updateError = await attempt(actor, async (tx) => {
+    const rows = await runQuery(
+      tx,
+      sql`update ${table} set ${title} = ${title} where ${id} = ${targetId}::uuid returning 1`,
+    );
+    updatedRows = rows.length;
+  });
+  const update = updatedRows > 0 || (updateError !== null && !rlsRefusal(updateError));
+
+  const values = sampleValues(engine, definition, `rls-${role}`);
+  const byKey = new Map(engine.models.builtinFields(definition.subject).map((f) => [f.key, f]));
+  const keys = Object.keys(values);
+  const createError = await attempt(actor, (tx) =>
+    runQuery(
+      tx,
+      sql`insert into ${table} (${join(
+        keys.map((key) => sql`${ident(columnOf(byKey.get(key) as ResolvedField))}`),
+        ", ",
+      )})
+        values (${join(
+          keys.map((key) => writeParam(byKey.get(key) as ResolvedField, values[key])),
+          ", ",
+        )})`,
+    ),
+  );
+  const create = !rlsRefusal(createError);
+
+  await attempt(actor, (tx) =>
+    runQuery(tx, sql`delete from ${table} where ${id} = ${targetId}::uuid`),
+  );
+  const [still] = await asSystem((tx) =>
+    runQuery<{ n: number }>(
+      tx as unknown as Tx,
+      sql`select count(*)::int as n from ${table} where ${id} = ${targetId}::uuid`,
+    ),
+  );
+
+  return { read: (visible[0]?.n ?? 0) === 1, create, update, hardDelete: (still?.n ?? 0) === 0 };
+}
+
+/** A unique table name for a fixture model. */
+export function fixtureTableName(): string {
+  return `t_acc_${randomUUID().replace(/-/g, "").slice(0, 10)}`;
+}

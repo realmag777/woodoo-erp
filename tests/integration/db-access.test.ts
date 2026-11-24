@@ -139,16 +139,20 @@ describe.skipIf(skipDb)("data access layer", () => {
   it("rolls back everything when the callback fails", async () => {
     await expect(
       withActor(alice.actor, async (tx) => {
-        await tx`update app.core_profiles set display_name = 'Cambiado' where user_id = ${alice.userId}`;
+        // A table without audit (profiles are audited and need an operation since 2.4).
+        await tx`
+          insert into app.core_access_keys (user_id, type, name, prefix, secret_hash)
+          values (${alice.userId}, 'mcp', 'rollback', 'rollbak1', ${Buffer.alloc(32, 7)})
+        `;
         throw new Error("boom");
       }),
     ).rejects.toThrow("boom");
 
-    const [row] = await withActor(
+    const rows = await withActor(
       alice.actor,
-      (tx) => tx`select display_name from app.core_profiles where user_id = ${alice.userId}`,
+      (tx) => tx`select id from app.core_access_keys where prefix = 'rollbak1'`,
     );
-    expect(row?.display_name).toBe("Prueba sales");
+    expect(rows).toEqual([]);
   });
 
   it("runs withAnonymous as anon, without claims and without table access", async () => {

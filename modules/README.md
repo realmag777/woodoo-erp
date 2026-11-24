@@ -20,12 +20,27 @@ mcpTools, restRoutes, webhookEvents, permissions, api, register })` from `@/core
   augmentation.
 - `api.ts` — the public API, its type added to `ModuleApiMap` in `@/core/modules/types`.
 
+Models (DIRECTRICES 1.6):
+
+- Each model is one `defineModel({ subject: '<module>.<model>', table, label, fields, list, form,
+search, filters, titleField, statusField?, softDelete, operations?, permissions, keyAccess?,
+recordPath?, lockedReason?, undoStrategy? })` from `@/core/models/define`, listed in the
+  manifest's `models`. Its default role levels are its `permissions` (the manifest's
+  `permissions.defaults` hold capabilities only). Field types and their behaviour come from the
+  field type registry (`@/core/fields`). The core builds the list and record pages, filters, CSV
+  export and the record-service adapter from it; the generated access-control suite covers it.
+- Subjects are `<module>.<model>` everywhere (permissions, audit, operations, events, slots
+  `list.<subject>.columns`…). MCP tool names and REST paths drop the dot: `crm_contact_list`,
+  `crm/contacts` (`toolName`, `restPath` in `@/core/models/subject`).
+
 Tables and writes (DIRECTRICES 2.3, 3.3, 3.4, 3.6):
 
 - Every table of a module is created in the module's own migration with RLS policies that call
-  `app.can('<model>', level)`, plus `created_at`, `created_by`, `updated_at`, `updated_by`,
-  `deleted_at` (models soft-delete) and `custom jsonb`.
-- The same migration registers it for audit: `select app.enable_audit('app.<table>', '<model>');`
+  `app.can('<module>.<model>', level)` (read for select, write for insert and update; no hard
+  delete: models soft-delete), plus `created_at`, `created_by`, `updated_at`, `updated_by`,
+  `deleted_at` and `custom jsonb not null default '{}'` with one GIN index on it (11.1).
+- The same migration registers it for audit:
+  `select app.enable_audit('app.<table>', '<module>.<model>');`
   — this installs `app.touch_row` (housekeeping columns) and `app.audit_row` (one append-only
   entry per changed record in `app.core_audit_log`). The id column must be a `uuid`.
 - Writes go through the record service (`@/core/records`, single saves) or the change-set engine

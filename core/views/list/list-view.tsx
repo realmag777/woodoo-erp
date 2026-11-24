@@ -1,0 +1,492 @@
+// The generic list page of a model (DIRECTRICES 1.6, 5.4, docs/design.md 11.2): search, filters,
+// sortable headers, pagination with page size, row selection, CSV export of the current filter,
+// empty / no-results / permission-denied states, and a card layout below 768 px. Everything
+// comes from the effective schema (schema resolver); the URL holds the state, so lists are
+// shareable and the back button works. Extra columns come from the slot `list.<subject>.columns`.
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  X,
+} from "lucide-react";
+import Link from "next/link";
+import type * as React from "react";
+
+import type { Actor } from "@/core/db";
+import type { Engine } from "@/core/engine";
+import { FieldCell } from "@/core/fields/components/cells";
+import { fieldTypes, formatValue } from "@/core/fields/registry";
+import type { ResolvedField } from "@/core/fields/types";
+import { cn } from "@/core/lib/utils";
+import {
+  listInputFromSearchParams,
+  pageRange,
+  searchParamsOf,
+  type ListQuery,
+} from "@/core/data/query";
+import type { ListResult, RecordRow } from "@/core/data/service";
+import type { ModelSchema } from "@/core/models/resolver";
+import { buttonVariants } from "@/core/ui/button";
+
+import type { ViewContext } from "../format";
+import { SlotOutlet } from "../slot-outlet";
+import { EmptyState, NoResultsState, PermissionDenied } from "../states";
+
+import { FilterPanel, type FilterDescriptor, type FilterKind } from "./filter-panel";
+import { PageSizeSelect } from "./page-size";
+import { SearchBox } from "./search-box";
+import { PageCheckbox, RowCheckbox, SelectionBar, SelectionProvider } from "./selection";
+
+export type SearchParamsRecord = Readonly<Record<string, string | string[] | undefined>>;
+
+export function toSearchParams(record: SearchParamsRecord): URLSearchParams {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(record)) {
+    for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value]) {
+      params.append(name, item);
+    }
+  }
+  return params;
+}
+
+function hrefWith(
+  basePath: string,
+  query: Partial<ListQuery> & Pick<ListQuery, "filters">,
+): string {
+  const params = searchParamsOf(query).toString();
+  return params ? `${basePath}?${params}` : basePath;
+}
+
+function filterKind(field: ResolvedField): FilterKind {
+  const family = fieldTypes[field.type].family;
+  if (family === "choice" || family === "relation") return "options";
+  if (family === "list") return field.type === "multichoice" ? "list" : "text";
+  if (family === "boolean") return "boolean";
+  if (family === "date" || family === "datetime") return "date";
+  if (family === "numeric" || family === "money") return "range";
+  return "text";
+}
+
+function filterDescriptors(
+  schema: ModelSchema,
+  query: ListQuery,
+  context: ViewContext,
+): FilterDescriptor[] {
+  return schema.filters.map((field) => {
+    const current: Record<string, string[]> = {};
+    for (const filter of query.filters) {
+      if (filter.field === field.key) current[filter.operator] = [...filter.raw];
+    }
+    return {
+      key: field.key,
+      label: context.label(field.label),
+      kind: filterKind(field),
+      ...(field.type === "choice" || field.type === "multichoice"
+        ? { options: field.options.map((o) => ({ value: o.value, label: context.label(o.label) })) }
+        : {}),
+      current,
+    };
+  });
+}
+
+/** Text of an applied filter chip: "Rol: Administración, Ventas" / "Precio ≥ 10". */
+function chipText(
+  schema: ModelSchema,
+  filter: ListQuery["filters"][number],
+  context: ViewContext,
+): string {
+  const field = schema.field(filter.field) as ResolvedField;
+  const label = context.label(field.label);
+  const values = Array.isArray(filter.value) ? filter.value : [filter.value];
+  const shown = values
+    .map((value) => formatValue(field, value, context) || String(value))
+    .join(", ");
+  return context.t(`views.filters.chip.${filter.operator}`, { field: label, value: shown });
+}
+
+function SortHeader({
+  field,
+  label,
+  query,
+  basePath,
+  context,
+}: {
+  field: ResolvedField;
+  label: string;
+  query: ListQuery;
+  basePath: string;
+  context: ViewContext;
+}) {
+  const sortable = fieldTypes[field.type].sortable;
+  const numeric = fieldTypes[field.type].numeric;
+  const active = query.sort?.field === field.key ? query.sort.direction : null;
+  const ariaSort = active === "asc" ? "ascending" : active === "desc" ? "descending" : "none";
+  // asc → desc → none (design.md 11.2).
+  const next = active === null ? "asc" : active === "asc" ? "desc" : null;
+  const href = hrefWith(basePath, {
+    ...query,
+    page: 1,
+    sort: next ? { field: field.key, direction: next } : null,
+  });
+  const Icon = active === "asc" ? ArrowUp : active === "desc" ? ArrowDown : ArrowUpDown;
+  return (
+    <th
+      scope="col"
+      aria-sort={sortable ? ariaSort : undefined}
+      className={cn(
+        "h-10 px-3 text-xs font-medium whitespace-nowrap text-muted-foreground",
+        numeric ? "text-end" : "text-start",
+      )}
+    >
+      {sortable ? (
+        <Link
+          href={href}
+          scroll={false}
+          title={label}
+          aria-label={context.t("views.list.sortBy", { field: label })}
+          className={cn(
+            "inline-flex max-w-full items-center gap-1 rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+            active ? "text-foreground" : undefined,
+          )}
+        >
+          <span className="truncate">{label}</span>
+          <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+        </Link>
+      ) : (
+        <span title={label} className="block truncate">
+          {label}
+        </span>
+      )}
+    </th>
+  );
+}
+
+export interface ListViewProps {
+  readonly engine: Engine;
+  readonly actor: Actor;
+  readonly subject: string;
+  readonly searchParams: SearchParamsRecord;
+  /** Path of this list page, e.g. /settings/users. */
+  readonly basePath: string;
+  /** Path of the CSV route of this model. */
+  readonly exportPath: string;
+  readonly context: ViewContext;
+}
+
+export async function ListView({
+  engine,
+  actor,
+  subject,
+  searchParams,
+  basePath,
+  exportPath,
+  context,
+}: ListViewProps) {
+  const { t } = context;
+  const schema = await engine.resolver.getModelSchema(subject, actor);
+  const title = context.label(schema.label.plural);
+  if (!schema.access.read) {
+    return (
+      <section aria-labelledby="list-title" className="flex flex-col gap-4">
+        <h1 id="list-title" className="text-xl font-semibold tracking-[-0.01em] md:text-2xl">
+          {title}
+        </h1>
+        <PermissionDenied title={t("views.denied.title")} text={t("views.denied.text")} />
+      </section>
+    );
+  }
+
+  const params = toSearchParams(searchParams);
+  const result: ListResult = await engine.data.list(
+    actor,
+    subject,
+    listInputFromSearchParams(params),
+    "lenient",
+  );
+  const { query, rows, total } = result;
+  const columns = schema.list.columns;
+  const formatContext = { ...context, relationTitles: result.relationTitles };
+  const filtered = query.q !== "" || query.filters.length > 0;
+  const listQuery = searchParamsOf(query).toString();
+  const recordHref = (row: RecordRow) =>
+    `${basePath}/${row.id}${listQuery ? `?list=${encodeURIComponent(listQuery)}` : ""}`;
+  const exportParams = searchParamsOf({ ...query, page: 1 });
+  exportParams.delete("size");
+  const exportHref = `${exportPath}${exportParams.size > 0 ? `?${exportParams.toString()}` : ""}`;
+  const { first, last } = pageRange(query, rows.length);
+  const pages = Math.max(1, Math.ceil(total / query.pageSize));
+  const slotColumns = `list.${subject}.columns` as const;
+  const sortOptions = columns
+    .filter((field) => fieldTypes[field.type].sortable)
+    .flatMap((field) => {
+      const label = context.label(field.label);
+      return [
+        { value: `${field.key}:asc`, label: t("views.list.sortAsc", { field: label }) },
+        { value: `${field.key}:desc`, label: t("views.list.sortDesc", { field: label }) },
+      ];
+    });
+
+  const cell = (field: ResolvedField, row: RecordRow) => (
+    <FieldCell
+      field={field}
+      value={row.values[field.key]}
+      display={formatValue(field, row.values[field.key], formatContext)}
+      status={field.key === schema.statusField}
+    />
+  );
+
+  return (
+    <section aria-labelledby="list-title" className="flex min-w-0 flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h1 id="list-title" className="text-xl font-semibold tracking-[-0.01em] md:text-2xl">
+          {title}
+        </h1>
+        <span
+          className="text-sm text-muted-foreground tabular-nums"
+          aria-label={t("views.list.total", { count: total })}
+        >
+          {context.formatters.number(total)}
+        </span>
+        <div className="ms-auto flex flex-wrap gap-2">
+          {schema.access.export ? (
+            <a href={exportHref} download className={buttonVariants({ variant: "outline" })}>
+              <Download aria-hidden="true" />
+              {t("views.list.export")}
+            </a>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchBox
+          label={t("views.list.searchLabel")}
+          placeholder={t("views.list.searchPlaceholder")}
+        />
+        <FilterPanel
+          filters={filterDescriptors(schema, query, context)}
+          activeCount={query.filters.length}
+          sort={{
+            options: sortOptions,
+            current: query.sort ? `${query.sort.field}:${query.sort.direction}` : "",
+          }}
+        />
+        {query.filters.map((filter) => (
+          <Link
+            key={`${filter.field}:${filter.operator}`}
+            href={hrefWith(basePath, {
+              ...query,
+              page: 1,
+              filters: query.filters.filter((other) => other !== filter),
+            })}
+            scroll={false}
+            aria-label={t("views.filters.remove", {
+              filter: chipText(schema, filter, formatContext),
+            })}
+            className="inline-flex h-8 max-w-full items-center gap-1 rounded-full border border-border bg-muted px-3 text-xs font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <span className="truncate">{chipText(schema, filter, formatContext)}</span>
+            <X aria-hidden="true" className="size-3.5 shrink-0" />
+          </Link>
+        ))}
+        {filtered ? (
+          <Link
+            href={hrefWith(basePath, { ...query, q: "", page: 1, filters: [] })}
+            scroll={false}
+            className={buttonVariants({ variant: "ghost", size: "sm" })}
+          >
+            {t("views.filters.clear")}
+          </Link>
+        ) : null}
+      </div>
+
+      {rows.length === 0 ? (
+        // "Nothing yet" only for a whole, empty list; anything else offers the way back.
+        filtered || total > 0 ? (
+          <NoResultsState
+            title={t("views.list.noResultsTitle")}
+            text={t("views.list.noResultsText")}
+            clear={{ href: basePath, label: t("views.filters.clear") }}
+          />
+        ) : (
+          <EmptyState
+            title={t("views.list.emptyTitle", { model: title })}
+            text={t("views.list.emptyText")}
+          />
+        )
+      ) : (
+        <SelectionProvider pageIds={rows.map((row) => row.id)}>
+          <SelectionBar />
+          {/* Desktop and tablet: a table that scrolls inside its own container. */}
+          <div className="hidden overflow-x-auto rounded-lg border border-border bg-card md:block">
+            <table className="w-full border-collapse text-sm">
+              <caption className="sr-only">{title}</caption>
+              <thead className="border-b border-border">
+                <tr>
+                  <th scope="col" className="w-10 px-3">
+                    <PageCheckbox label={t("views.list.selectPage")} />
+                  </th>
+                  {columns.map((field) => (
+                    <SortHeader
+                      key={field.key}
+                      field={field}
+                      label={context.label(field.label)}
+                      query={query}
+                      basePath={basePath}
+                      context={context}
+                    />
+                  ))}
+                  <SlotOutlet
+                    engine={engine}
+                    actor={actor}
+                    slot={slotColumns}
+                    props={{ subject, header: true }}
+                    wrap="th"
+                  />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr
+                    key={row.id}
+                    className="h-10 border-b border-border last:border-b-0 hover:bg-muted/50"
+                  >
+                    <td className="w-10 px-3">
+                      <RowCheckbox
+                        id={row.id}
+                        label={t("views.list.selectRow", { title: row.title })}
+                      />
+                    </td>
+                    {columns.map((field) => (
+                      <td key={field.key} className="max-w-64 px-3 py-2">
+                        {field.key === schema.titleField ? (
+                          <Link
+                            href={recordHref(row)}
+                            className="block truncate font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                          >
+                            {row.title || t("views.record.untitled")}
+                          </Link>
+                        ) : (
+                          cell(field, row)
+                        )}
+                      </td>
+                    ))}
+                    <SlotOutlet
+                      engine={engine}
+                      actor={actor}
+                      slot={slotColumns}
+                      props={{ subject, record: row }}
+                      wrap="td"
+                    />
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {/* Below 768 px: one card per record; the whole card opens it. */}
+          <ul className="flex flex-col divide-y divide-border rounded-lg border border-border bg-card md:hidden">
+            {rows.map((row) => {
+              const others = columns.filter((field) => field.key !== schema.titleField);
+              return (
+                <li key={row.id} className="flex items-start gap-3 px-3 py-3">
+                  <div className="pt-1">
+                    <RowCheckbox
+                      id={row.id}
+                      label={t("views.list.selectRow", { title: row.title })}
+                    />
+                  </div>
+                  <Link
+                    href={recordHref(row)}
+                    className="flex min-h-10 min-w-0 flex-1 flex-col gap-1 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    <span className="truncate font-medium">
+                      {row.title || t("views.record.untitled")}
+                    </span>
+                    <span className="flex flex-wrap gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                      {others.map((field) => (
+                        <span key={field.key} className="min-w-0 truncate">
+                          <span className="sr-only">{context.label(field.label)}: </span>
+                          {formatValue(field, row.values[field.key], formatContext) || "—"}
+                        </span>
+                      ))}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </SelectionProvider>
+      )}
+
+      {rows.length > 0 ? (
+        <nav
+          aria-label={t("views.list.pagination")}
+          className="flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="hidden md:block">
+            <PageSizeSelect
+              label={t("views.list.rowsPerPage")}
+              sizes={schema.list.pageSizes}
+              current={query.pageSize}
+            />
+          </div>
+          <p className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
+            {t("views.list.range", { first, last, total })}
+          </p>
+          <div className="flex gap-2">
+            <PageLink
+              href={query.page > 1 ? hrefWith(basePath, { ...query, page: query.page - 1 }) : null}
+              label={t("views.list.previous")}
+              icon={<ChevronLeft aria-hidden="true" />}
+            />
+            <PageLink
+              href={
+                query.page < pages ? hrefWith(basePath, { ...query, page: query.page + 1 }) : null
+              }
+              label={t("views.list.next")}
+              icon={<ChevronRight aria-hidden="true" />}
+              iconAfter
+            />
+          </div>
+        </nav>
+      ) : null}
+    </section>
+  );
+}
+
+function PageLink({
+  href,
+  label,
+  icon,
+  iconAfter = false,
+}: {
+  href: string | null;
+  label: string;
+  icon: React.ReactNode;
+  iconAfter?: boolean;
+}) {
+  const content = (
+    <>
+      {iconAfter ? null : icon}
+      <span>{label}</span>
+      {iconAfter ? icon : null}
+    </>
+  );
+  if (!href) {
+    return (
+      <span
+        aria-disabled="true"
+        className={cn(buttonVariants({ variant: "outline" }), "pointer-events-none opacity-50")}
+      >
+        {content}
+      </span>
+    );
+  }
+  return (
+    <Link href={href} scroll={false} className={buttonVariants({ variant: "outline" })}>
+      {content}
+    </Link>
+  );
+}

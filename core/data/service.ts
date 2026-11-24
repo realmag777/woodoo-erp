@@ -1,0 +1,269 @@
+// The generic data service (DIRECTRICES 1.6, 2.7, 5.4): list, get and CSV export of any model,
+// read through the schema resolver and run as the actor under RLS. Writes are not here: they go
+// through the record service and the change-set engine (1.9).
+import "server-only";
+
+import { withActor, type Actor, type Tx } from "../db";
+import { CSV_BOM, csvLine } from "../fields/csv";
+import {
+  csvValue,
+  filterCondition,
+  fieldTypes,
+  fromDb,
+  searchCondition,
+  selectExpression,
+  sortExpression,
+  TABLE_ALIAS,
+  type FormatContext,
+} from "../fields/registry";
+import { Fragment, ident, join, sql } from "../fields/sql";
+import type { ResolvedField } from "../fields/types";
+import { runQuery } from "../models/query";
+import { idColumnOf, type ModelRegistry } from "../models/registry";
+import type { ModelSchema, SchemaResolver } from "../models/resolver";
+import { requirePermission } from "../permissions/can";
+
+import { clampPage, resolveListQuery, type ListQuery, type ListQueryInput } from "./query";
+
+/** Rows per CSV export (docs/design.md 11.2: the current filter, all pages, up to this). */
+export const CSV_MAX_ROWS = 50_000;
+const CSV_BATCH = 500;
+const ID = "__id";
+const CUSTOM = "__custom";
+
+export interface RecordRow {
+  readonly id: string;
+  /** Values by field key, in canonical form (fields/registry fromDb). */
+  readonly values: Readonly<Record<string, unknown>>;
+  readonly title: string;
+}
+
+export interface ListResult {
+  readonly schema: ModelSchema;
+  readonly query: ListQuery;
+  readonly rows: readonly RecordRow[];
+  readonly total: number;
+  /** Titles of related records by id, for relation fields (read under RLS). */
+  readonly relationTitles: ReadonlyMap<string, string>;
+}
+
+export interface GetResult {
+  readonly schema: ModelSchema;
+  readonly record: RecordRow;
+  readonly relationTitles: ReadonlyMap<string, string>;
+}
+
+export interface CsvExport {
+  /** Format context in the active locale (labels, yes/no, formatters). */
+  readonly context: FormatContext;
+  /** Receives the file in chunks (header first). */
+  readonly write: (chunk: string) => void | Promise<void>;
+}
+
+export interface DataService {
+  list(
+    actor: Actor,
+    subject: string,
+    input: ListQueryInput,
+    mode?: "strict" | "lenient",
+  ): Promise<ListResult>;
+  /** One record the actor can read, or null (not found, not visible or soft-deleted). */
+  get(actor: Actor, subject: string, id: string): Promise<GetResult | null>;
+  /** Streams the current filter and sort as CSV; returns the number of rows written. */
+  exportCsv(
+    actor: Actor,
+    subject: string,
+    input: ListQueryInput,
+    output: CsvExport,
+  ): Promise<number>;
+}
+
+export interface DataServiceDeps {
+  readonly models: ModelRegistry;
+  readonly resolver: SchemaResolver;
+}
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function selectList(schema: ModelSchema): Fragment {
+  const columns = schema.fields
+    .filter((field) => field.storage.kind !== "custom")
+    .map((field) => sql`${selectExpression(field)} as ${ident(field.key)}`);
+  return join(
+    [
+      sql`${ident(TABLE_ALIAS, schema.idColumn)} as ${ident(ID)}`,
+      ...columns,
+      sql`${ident(TABLE_ALIAS, "custom")} as ${ident(CUSTOM)}`,
+    ],
+    ", ",
+  );
+}
+
+function whereClause(schema: ModelSchema, query: ListQuery): Fragment {
+  const conditions: Fragment[] = [];
+  if (schema.softDelete) conditions.push(sql`${ident(TABLE_ALIAS, "deleted_at")} is null`);
+  if (query.q !== "" && schema.search.length > 0)
+    conditions.push(searchCondition(schema.search, query.q));
+  for (const filter of query.filters) {
+    const field = schema.field(filter.field) as ResolvedField;
+    conditions.push(filterCondition(field, filter.operator, filter.value));
+  }
+  return join(conditions, " and ", sql`true`);
+}
+
+function orderBy(schema: ModelSchema, query: ListQuery): Fragment {
+  const sort = query.sort ?? schema.list.defaultSort;
+  const field = schema.field(sort.field);
+  const expression = field ? sortExpression(field) : null;
+  const id = sql`${ident(TABLE_ALIAS, schema.idColumn)} asc`;
+  if (!expression) return id;
+  const direction = sort.direction === "desc" ? sql`desc nulls last` : sql`asc nulls last`;
+  // The id breaks ties, so pages never overlap or skip rows.
+  return sql`${expression} ${direction}, ${id}`;
+}
+
+function toRow(schema: ModelSchema, raw: Record<string, unknown>): RecordRow {
+  const custom = (raw[CUSTOM] as Record<string, unknown> | null) ?? {};
+  const values: Record<string, unknown> = {};
+  for (const field of schema.fields) {
+    values[field.key] = fromDb(
+      field,
+      field.storage.kind === "custom" ? custom[field.storage.key] : raw[field.key],
+    );
+  }
+  const title = values[schema.titleField];
+  return { id: String(raw[ID]), values, title: typeof title === "string" ? title : "" };
+}
+
+export function createDataService({ models, resolver }: DataServiceDeps): DataService {
+  async function readableSchema(actor: Actor, subject: string): Promise<ModelSchema> {
+    const schema = await resolver.getModelSchema(subject, actor);
+    await requirePermission(actor, subject, "read");
+    return schema;
+  }
+
+  /** Titles of related records, read as the actor: a record they cannot see has no title. */
+  async function relationTitles(
+    tx: Tx,
+    schema: ModelSchema,
+    rows: readonly RecordRow[],
+  ): Promise<Map<string, string>> {
+    const titles = new Map<string, string>();
+    for (const field of schema.fields) {
+      if (field.type !== "relation") continue;
+      const ids = [
+        ...new Set(
+          rows
+            .map((row) => row.values[field.key])
+            .filter((v): v is string => typeof v === "string" && uuidPattern.test(v)),
+        ),
+      ];
+      const target = models.get(field.target);
+      if (ids.length === 0 || !target) continue;
+      const titleField = models
+        .builtinFields(target.subject)
+        .find((f) => f.key === target.titleField);
+      if (!titleField) continue;
+      const found = await runQuery<{ id: string; title: string | null }>(
+        tx,
+        sql`select ${ident(TABLE_ALIAS, idColumnOf(target))}::text as id, ${selectExpression(titleField)} as title
+          from ${ident(target.table)} as ${ident(TABLE_ALIAS)}
+          where ${ident(TABLE_ALIAS, idColumnOf(target))} = any(array(select jsonb_array_elements_text(${JSON.stringify(ids)}::text::jsonb))::uuid[])`,
+      );
+      for (const row of found) if (row.title) titles.set(row.id, row.title);
+    }
+    return titles;
+  }
+
+  return {
+    async list(actor, subject, input, mode = "strict") {
+      const schema = await readableSchema(actor, subject);
+      const requested = resolveListQuery(schema, input, mode);
+      const from = sql`from ${ident(schema.table)} as ${ident(TABLE_ALIAS)} where ${whereClause(schema, requested)}`;
+      return withActor(actor, async (tx) => {
+        const [count] = await runQuery<{ total: number }>(
+          tx,
+          sql`select count(*)::int as total ${from}`,
+        );
+        // Pages from a URL (lenient): past the end means the last page. An API caller (strict)
+        // gets the empty page it asked for.
+        const query = mode === "lenient" ? clampPage(requested, count?.total ?? 0) : requested;
+        const raw = await runQuery<Record<string, unknown>>(
+          tx,
+          sql`select ${selectList(schema)} ${from} order by ${orderBy(schema, query)}
+            limit ${query.pageSize}::int offset ${(query.page - 1) * query.pageSize}::bigint`,
+        );
+        const rows = raw.map((row) => toRow(schema, row));
+        return {
+          schema,
+          query,
+          rows,
+          total: count?.total ?? 0,
+          relationTitles: await relationTitles(tx, schema, rows),
+        };
+      });
+    },
+
+    async get(actor, subject, id) {
+      const schema = await readableSchema(actor, subject);
+      if (!uuidPattern.test(id)) return null;
+      return withActor(actor, async (tx) => {
+        const deleted = schema.softDelete
+          ? sql` and ${ident(TABLE_ALIAS, "deleted_at")} is null`
+          : sql``;
+        const [raw] = await runQuery<Record<string, unknown>>(
+          tx,
+          sql`select ${selectList(schema)} from ${ident(schema.table)} as ${ident(TABLE_ALIAS)}
+            where ${ident(TABLE_ALIAS, schema.idColumn)} = ${id}::uuid${deleted}`,
+        );
+        if (!raw) return null;
+        const record = toRow(schema, raw);
+        return { schema, record, relationTitles: await relationTitles(tx, schema, [record]) };
+      });
+    },
+
+    async exportCsv(actor, subject, input, { context, write }) {
+      const schema = await readableSchema(actor, subject);
+      const query = resolveListQuery(schema, { ...input, page: 1 }, "strict");
+      const fields = schema.fields;
+      const textual = fields.map((field) => fieldTypes[field.type].textual);
+      await write(
+        CSV_BOM +
+          csvLine(
+            fields.map((field) => context.label(field.label)),
+            fields.map(() => true),
+          ),
+      );
+      return withActor(actor, async (tx) => {
+        let written = 0;
+        // Batches in the list's own order (id tiebreak), so memory stays flat for 50 000 rows.
+        while (written < CSV_MAX_ROWS) {
+          const limit = Math.min(CSV_BATCH, CSV_MAX_ROWS - written);
+          const raw = await runQuery<Record<string, unknown>>(
+            tx,
+            sql`select ${selectList(schema)} from ${ident(schema.table)} as ${ident(TABLE_ALIAS)}
+              where ${whereClause(schema, query)} order by ${orderBy(schema, query)}
+              limit ${limit}::int offset ${written}::bigint`,
+          );
+          if (raw.length === 0) break;
+          const rows = raw.map((row) => toRow(schema, row));
+          const batchContext = {
+            ...context,
+            relationTitles: await relationTitles(tx, schema, rows),
+          };
+          let chunk = "";
+          for (const row of rows) {
+            chunk += csvLine(
+              fields.map((field) => csvValue(field, row.values[field.key], batchContext)),
+              textual,
+            );
+          }
+          written += rows.length;
+          await write(chunk);
+          if (raw.length < limit) break;
+        }
+        return written;
+      });
+    },
+  };
+}

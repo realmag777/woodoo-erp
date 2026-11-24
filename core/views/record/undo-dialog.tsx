@@ -1,0 +1,184 @@
+"use client";
+
+// Undo with warning (DIRECTRICES 3.6, docs/design.md 13.3): the server previews the undo of an
+// operation — records, fields, current value → restored value — with a mandatory warning that
+// undo overwrites later changes (and which records changed since). Confirming applies it with the
+// preview's token and exact count. Refusals are explained and leave no confirm button.
+import { Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import * as React from "react";
+
+import { Alert } from "@/core/ui/alert";
+import { Button } from "@/core/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/core/ui/dialog";
+import { toast } from "@/core/ui/toast";
+
+import type { ApplyUndoState, UndoPreviewView } from "../save-state";
+
+export type PreviewUndoAction = (operationId: string) => Promise<UndoPreviewView>;
+export type ApplyUndoAction = (input: { token: string; count: number }) => Promise<ApplyUndoState>;
+
+export function UndoDialog({
+  operationId,
+  onClose,
+  previewUndo,
+  applyUndo,
+  onApplied,
+}: {
+  /** The operation to undo; the dialog is open while set. */
+  operationId: string | null;
+  onClose: () => void;
+  previewUndo: PreviewUndoAction;
+  applyUndo: ApplyUndoAction;
+  onApplied?: () => void;
+}) {
+  const t = useTranslations("views.undo");
+  const tc = useTranslations("common");
+  const router = useRouter();
+  const [preview, setPreview] = React.useState<{ id: string; view: UndoPreviewView } | null>(null);
+  const [applying, setApplying] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!operationId) return;
+    let live = true;
+    previewUndo(operationId).then(
+      (view) => {
+        if (live) setPreview({ id: operationId, view });
+      },
+      () => {
+        if (live)
+          setPreview({ id: operationId, view: { status: "refused", message: t("failed") } });
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [operationId, previewUndo, t]);
+
+  const view = preview && preview.id === operationId ? preview.view : null;
+  const close = () => {
+    setPreview(null);
+    setError(null);
+    onClose();
+  };
+
+  async function confirm() {
+    if (!view?.token || !view.count) return;
+    setApplying(true);
+    setError(null);
+    try {
+      const result = await applyUndo({ token: view.token, count: view.count });
+      if (result.status === "applied") {
+        toast.add({ title: result.message, type: "success" });
+        close();
+        onApplied?.();
+        router.refresh();
+      } else {
+        setError(result.message);
+      }
+    } catch {
+      setError(t("failed"));
+    } finally {
+      setApplying(false);
+    }
+  }
+
+  return (
+    <Dialog open={operationId !== null} onOpenChange={(open) => (open ? undefined : close())}>
+      <DialogContent closeLabel={tc("close")} aria-busy={view === null}>
+        <DialogTitle>{t("title")}</DialogTitle>
+        {view === null ? (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+            <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+            {t("loading")}
+          </p>
+        ) : view.status !== "ready" ? (
+          <Alert variant={view.status === "refused" ? "danger" : "info"}>{view.message}</Alert>
+        ) : (
+          <>
+            <DialogDescription>{t("description", { count: view.count ?? 0 })}</DialogDescription>
+            <Alert variant="warning">
+              <p className="font-medium">{t("overwriteWarning")}</p>
+              {view.overwrites && view.overwrites.length > 0 ? (
+                <>
+                  <p className="pt-1">{t("changedSince", { count: view.overwrites.length })}</p>
+                  <ul className="list-disc ps-5 pt-1">
+                    {view.overwrites.map((item, index) => (
+                      <li key={index}>
+                        {item.title}: {item.fields.join(", ")}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+            </Alert>
+            <div className="flex flex-col gap-3">
+              {(view.items ?? []).map((item, index) => (
+                <section key={index} className="rounded-md border border-border">
+                  <h3 className="border-b border-border px-3 py-2 text-sm font-medium">
+                    {item.title}
+                  </h3>
+                  <table className="w-full text-sm">
+                    <thead className="sr-only">
+                      <tr>
+                        <th scope="col">{t("field")}</th>
+                        <th scope="col">{t("current")}</th>
+                        <th scope="col">{t("restored")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {item.changes.map((change, row) => (
+                        <tr key={row} className="border-b border-border last:border-b-0">
+                          <th
+                            scope="row"
+                            className="px-3 py-2 text-start font-normal text-muted-foreground"
+                          >
+                            {change.field}
+                          </th>
+                          <td className="px-3 py-2 text-muted-foreground">
+                            <span className="sr-only">{t("current")}: </span>
+                            {change.current}
+                          </td>
+                          <td className="px-3 py-2 font-medium">
+                            <span aria-hidden="true" className="pe-2 text-muted-foreground">
+                              →
+                            </span>
+                            <span className="sr-only">{t("restored")}: </span>
+                            {change.restored}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
+              ))}
+            </div>
+          </>
+        )}
+        {error ? <Alert variant="danger">{error}</Alert> : null}
+        <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
+          <DialogClose render={<Button variant="outline" />}>{t("cancel")}</DialogClose>
+          {view?.status === "ready" ? (
+            <Button
+              onClick={confirm}
+              disabled={applying}
+              focusableWhenDisabled
+              aria-busy={applying}
+            >
+              {applying ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
+              {t("apply", { count: view.count ?? 0 })}
+            </Button>
+          ) : null}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -1,0 +1,216 @@
+"use client";
+
+// Form inputs of the field type registry (DIRECTRICES 1.6, docs/design.md 11.4, 13.5): one input
+// per type, the same for built-in and custom fields. Each validates on blur with the type's own
+// rules (fields/validate.ts, the same the server applies) and shows localized messages; server
+// errors arrive through <Form errors> under the field's key.
+import { useTranslations } from "next-intl";
+import type * as React from "react";
+
+import { Checkbox } from "@/core/ui/checkbox";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/core/ui/field";
+import { Input } from "@/core/ui/input";
+import { SelectField } from "@/core/ui/select";
+import { Switch } from "@/core/ui/switch";
+import { Textarea } from "@/core/ui/textarea";
+
+import type { ClientField } from "../client";
+import { formatInput, parseInput, UNREADABLE, type InputContext } from "../input";
+import type { FieldTypeName } from "../types";
+import { checkValue, issueParams, type ValidationKey } from "../validate";
+
+export interface FieldInputProps {
+  readonly field: ClientField;
+  /** Current stored value (canonical form). */
+  readonly value: unknown;
+  readonly context: InputContext;
+  readonly disabled?: boolean;
+}
+
+const unreadableKey: Partial<Record<FieldTypeName, ValidationKey>> = {
+  number: "invalidNumber",
+  money: "invalidNumber",
+  percent: "invalidNumber",
+  datetime: "invalidDate",
+};
+
+/** Client-side check of one field's input; null when valid (the server checks again). */
+function useFieldValidator(field: ClientField, context: InputContext) {
+  const t = useTranslations("validation");
+  return (raw: unknown): string | null => {
+    const text = Array.isArray(raw)
+      ? raw.map(String)
+      : raw === null || raw === undefined
+        ? null
+        : String(raw);
+    const parsed = parseInput(
+      field,
+      field.type === "boolean" ? String(raw === true) : text,
+      context,
+    );
+    if (parsed === UNREADABLE) {
+      const rule = unreadableKey[field.type] ?? "invalid";
+      return t(rule as never);
+    }
+    const result = checkValue(field, parsed);
+    if (result.ok) return null;
+    const rule = result.key ?? "invalid";
+    // Dynamic key from the type's rules; every key exists in messages (tested).
+    return t(rule as never, issueParams(field, rule) as never);
+  };
+}
+
+function FieldShell({
+  field,
+  validate,
+  children,
+}: {
+  field: ClientField;
+  validate?: (value: unknown) => string | null;
+  children: React.ReactNode;
+}) {
+  return (
+    <Field name={field.key} validate={validate} className="min-w-0">
+      {children}
+      {field.help ? <FieldDescription>{field.help}</FieldDescription> : null}
+      <FieldError />
+    </Field>
+  );
+}
+
+function TextualInput({ field, value, context, disabled }: FieldInputProps) {
+  const validate = useFieldValidator(field, context);
+  const inputMode =
+    field.type === "email"
+      ? "email"
+      : field.type === "phone"
+        ? "tel"
+        : field.type === "number" || field.type === "money" || field.type === "percent"
+          ? "decimal"
+          : undefined;
+  const htmlType =
+    field.type === "date" ? "date" : field.type === "datetime" ? "datetime-local" : "text";
+  const numeric = inputMode === "decimal";
+  return (
+    <FieldShell field={field} validate={validate}>
+      <FieldLabel required={field.required}>{field.label}</FieldLabel>
+      <Input
+        type={htmlType}
+        inputMode={inputMode}
+        autoComplete={field.type === "email" ? "email" : "off"}
+        spellCheck={field.type === "text" || field.type === "longtext"}
+        aria-required={field.required || undefined}
+        defaultValue={formatInput(field, value, context)}
+        disabled={disabled}
+        className={numeric ? "text-end tabular-nums" : undefined}
+      />
+    </FieldShell>
+  );
+}
+
+function LongTextInput({ field, value, context, disabled }: FieldInputProps) {
+  const validate = useFieldValidator(field, context);
+  return (
+    <FieldShell field={field} validate={validate}>
+      <FieldLabel required={field.required}>{field.label}</FieldLabel>
+      <Textarea
+        aria-required={field.required || undefined}
+        defaultValue={formatInput(field, value, context)}
+        disabled={disabled}
+      />
+    </FieldShell>
+  );
+}
+
+function BooleanInput({ field, value, disabled }: FieldInputProps) {
+  return (
+    <Field name={field.key} className="min-w-0">
+      <FieldLabel className="flex items-center gap-3">
+        <Switch defaultChecked={value === true} disabled={disabled} />
+        {field.label}
+      </FieldLabel>
+      {field.help ? <FieldDescription>{field.help}</FieldDescription> : null}
+      <FieldError />
+    </Field>
+  );
+}
+
+function ChoiceInput({ field, value, context, disabled }: FieldInputProps) {
+  const t = useTranslations("views.form");
+  const validate = useFieldValidator(field, context);
+  const base =
+    field.type === "relation"
+      ? (field.relationOptions ?? [])
+      : "options" in field
+        ? field.options
+        : [];
+  // An optional choice can be cleared: "" is read as empty.
+  const options = field.required ? base : [{ value: "", label: t("none") }, ...base];
+  return (
+    <FieldShell field={field} validate={validate}>
+      <SelectField
+        label={
+          <>
+            {field.label}
+            {field.required ? (
+              <span aria-hidden="true" className="ms-0.5 text-danger">
+                *
+              </span>
+            ) : null}
+          </>
+        }
+        options={options}
+        defaultValue={typeof value === "string" ? value : ""}
+        disabled={disabled}
+        triggerProps={{ "aria-required": field.required || undefined }}
+      />
+    </FieldShell>
+  );
+}
+
+function MultiChoiceInput({ field, value, disabled }: FieldInputProps) {
+  const selected = new Set(Array.isArray(value) ? value.map(String) : []);
+  const options = "options" in field ? field.options : [];
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-1.5">
+      <legend className="text-sm leading-5 font-medium text-foreground">{field.label}</legend>
+      <div className="flex flex-wrap gap-x-4 gap-y-2 pt-1">
+        {options.map((option) => (
+          <label key={option.value} className="flex items-center gap-2 text-sm">
+            <Checkbox
+              name={field.key}
+              value={option.value}
+              defaultChecked={selected.has(option.value)}
+              disabled={disabled}
+            />
+            {option.label}
+          </label>
+        ))}
+      </div>
+      {field.help ? <p className="text-xs text-muted-foreground">{field.help}</p> : null}
+    </fieldset>
+  );
+}
+
+/** The input component of each field type: every type has one (typecheck enforces it). */
+export const fieldInputs: Readonly<Record<FieldTypeName, React.ComponentType<FieldInputProps>>> = {
+  text: TextualInput,
+  longtext: LongTextInput,
+  email: TextualInput,
+  phone: TextualInput,
+  number: TextualInput,
+  money: TextualInput,
+  percent: TextualInput,
+  date: TextualInput,
+  datetime: TextualInput,
+  boolean: BooleanInput,
+  choice: ChoiceInput,
+  multichoice: MultiChoiceInput,
+  relation: ChoiceInput,
+  tags: TextualInput,
+};
+
+export function FieldInput(props: FieldInputProps) {
+  const Component = fieldInputs[props.field.type];
+  return <Component {...props} />;
+}

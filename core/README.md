@@ -72,7 +72,27 @@ The shared foundation of WooDoo. It knows nothing about specific modules (DIRECT
   `previewUndo` (inverse from the audit entries with each adapter's undo strategy, overwrite
   warnings; an operation is undone once, an undo is never undone).
 
-Planned next: the model engine (schema resolver and field type registry), custom fields,
+## Model engine (stage 2.4)
+
+- `fields/` — the field type registry (`registry.ts`: storage expressions, filter operators with
+  parameterised SQL, sort, search, CSV, JSON Schema, locale formatting), value validation shared
+  by server and browser (`validate.ts`, Zod Mini), form input parsing (`input.ts`), the SQL
+  fragment builder (`sql.ts`: parameters, checked identifiers, trusted code text only), CSV
+  escaping (`csv.ts`), and the React side: list cells and form inputs per type (`components/`).
+- `models/` — `defineModel`, definition validation, the model registry, subjects
+  (`<module>.<model>`), the schema resolver (code definition + custom fields from the
+  `CustomFieldSource` port + the actor's access; cached per request, `invalidate` for 2.5), the
+  generated `ModelAdapter`, and the core model `core.user`.
+- `data/` — the generic data service: `list` (search, AND filters, sort with id tiebreak, pages
+  up to 200), `get`, `exportCsv` (current filter, max 50 000 rows, streamed), all as the actor.
+- `engine/` — `createEngine(manifests)`: one model registry, resolver, data service, record
+  service and change engine (generated adapters of the enabled models) sharing the module hooks.
+  The app keeps one per server bundle (`app/_server/engine.ts`).
+- `views/` — generic list (`ListView`), record page (`RecordView`), form (`FormView`) with the
+  undo dialog, screen states, slot outlets, and the server logic of the form, undo and CSV
+  actions (the app wraps it in server actions and a route handler).
+
+Planned next: custom fields,
 settings and the app shell.
 
 Core translations live in `messages/` at the repository root.

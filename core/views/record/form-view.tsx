@@ -1,0 +1,210 @@
+"use client";
+
+// The generic form of a record (DIRECTRICES 1.6, 1.9, docs/design.md 11.4, 13.4, 13.5): sections
+// from the model definition, inputs from the field type registry, client validation on blur with
+// the same rules the server applies, a server action that saves through the record service (one
+// operation), localized field errors, and a success toast with "Undo" that opens the undo
+// preview. Read-only fields show their formatted value.
+import { Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import * as React from "react";
+
+import { FormAlert } from "@/core/auth/components/form-alert";
+import type { ClientField } from "@/core/fields/client";
+import { FieldInput } from "@/core/fields/components/inputs";
+import type { InputContext } from "@/core/fields/input";
+import { cn } from "@/core/lib/utils";
+import { Button } from "@/core/ui/button";
+import { Form } from "@/core/ui/field";
+import { toast } from "@/core/ui/toast";
+
+import { initialSaveState, type SaveFormState } from "../save-state";
+
+import { UndoDialog, type ApplyUndoAction, type PreviewUndoAction } from "./undo-dialog";
+
+export type SaveAction = (previous: SaveFormState, formData: FormData) => Promise<SaveFormState>;
+
+export interface FormSectionView {
+  readonly title: string;
+  readonly description?: string;
+  readonly rows: readonly (readonly string[])[];
+}
+
+export interface FormViewProps {
+  readonly subject: string;
+  readonly recordId: string;
+  readonly sections: readonly FormSectionView[];
+  readonly fields: Readonly<Record<string, ClientField>>;
+  readonly values: Readonly<Record<string, unknown>>;
+  /** Read-only fields, formatted for the locale. */
+  readonly displays: Readonly<Record<string, string>>;
+  readonly context: InputContext;
+  readonly canEdit: boolean;
+  readonly save: SaveAction;
+  readonly previewUndo: PreviewUndoAction;
+  readonly applyUndo: ApplyUndoAction;
+  /** Extra fields from the slot `form.<subject>.fields`. */
+  readonly extra?: React.ReactNode;
+}
+
+function ReadOnlyField({ field, display }: { field: ClientField; display: string }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <span className="text-sm leading-5 font-medium text-foreground">{field.label}</span>
+      <p className="min-h-9 truncate py-2 text-sm text-muted-foreground md:py-1.5">
+        {display || "—"}
+      </p>
+    </div>
+  );
+}
+
+const TOAST_WITH_ACTION_MS = 10_000;
+
+export function FormView(props: FormViewProps) {
+  const { subject, recordId, sections, fields, values, displays, context, canEdit } = props;
+  const t = useTranslations("views.form");
+  const router = useRouter();
+  const [state, action, pending] = React.useActionState(props.save, initialSaveState);
+  const [undoOf, setUndoOf] = React.useState<string | null>(null);
+  const announced = React.useRef<number | undefined>(undefined);
+  // "Cancel" discards edits by remounting the inputs with the stored values.
+  const [resetCount, setResetCount] = React.useState(0);
+  const formRef = React.useRef<HTMLFormElement>(null);
+  const fieldErrorCount =
+    state.status === "error" ? Object.keys(state.fieldErrors ?? {}).length : 0;
+
+  // On submit with errors, focus moves to the first invalid field (design.md 13.5): after the
+  // client validation of a blocked submit, and after server field errors are shown.
+  const focusFirstInvalid = React.useCallback(() => {
+    requestAnimationFrame(() => {
+      formRef.current?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus();
+    });
+  }, []);
+  React.useEffect(() => {
+    if (fieldErrorCount > 0) focusFirstInvalid();
+  }, [state, fieldErrorCount, focusFirstInvalid]);
+
+  React.useEffect(() => {
+    if (!state.savedAt || announced.current === state.savedAt) return;
+    announced.current = state.savedAt;
+    if (state.status === "saved" && state.operationId) {
+      const operationId = state.operationId;
+      const toastId: string = toast.add({
+        title: t("saved"),
+        type: "success",
+        timeout: TOAST_WITH_ACTION_MS,
+        actionProps: {
+          children: t("undo"),
+          // The toast closes: on small screens it would cover the undo dialog's buttons.
+          onClick: () => {
+            toast.close(toastId);
+            setUndoOf(operationId);
+          },
+        },
+      });
+      router.refresh();
+    } else if (state.status === "unchanged") {
+      toast.add({ title: t("unchanged"), type: "info" });
+    }
+  }, [state, router, t]);
+
+  // New values from the server (after a save or an undo) remount the inputs with them.
+  const valuesKey = JSON.stringify(values);
+  const fieldErrors = Object.fromEntries(
+    Object.entries(state.status === "error" ? (state.fieldErrors ?? {}) : {}).map(([key, list]) => [
+      key,
+      [...list],
+    ]),
+  );
+
+  const renderField = (key: string) => {
+    const field = fields[key];
+    if (!field) return null;
+    if (!field.writable || !canEdit) {
+      return <ReadOnlyField key={key} field={field} display={displays[key] ?? ""} />;
+    }
+    return <FieldInput key={key} field={field} value={values[key]} context={context} />;
+  };
+
+  const anyRequired = Object.values(fields).some((field) => field.required && field.writable);
+
+  return (
+    <>
+      <Form
+        key={`${valuesKey}:${resetCount}`}
+        ref={formRef}
+        action={action}
+        errors={fieldErrors}
+        validationMode="onBlur"
+        className="flex max-w-[960px] flex-col gap-6 pb-20 md:pb-0"
+      >
+        {/* Non-field errors (permission, conflict…): a callout that takes the focus. Field
+            errors stay under their fields. */}
+        {state.status === "error" && state.formError && fieldErrorCount === 0 ? (
+          <div id="form-error">
+            <FormAlert variant="danger" focusKey={state}>
+              {state.formError}
+            </FormAlert>
+          </div>
+        ) : null}
+        {canEdit && anyRequired ? (
+          <p className="text-xs text-muted-foreground">{t("requiredNote")}</p>
+        ) : null}
+        <input type="hidden" name="__subject" value={subject} />
+        <input type="hidden" name="__id" value={recordId} />
+        {sections.map((section) => (
+          <fieldset key={section.title} className="flex min-w-0 flex-col gap-4">
+            <legend className="pb-2 text-lg font-semibold">{section.title}</legend>
+            {section.description ? (
+              <p className="-mt-2 text-sm text-muted-foreground">{section.description}</p>
+            ) : null}
+            {section.rows.map((row, index) => (
+              <div
+                key={index}
+                className={cn(
+                  "grid gap-x-6 gap-y-4",
+                  row.length > 1 ? "md:grid-cols-2" : undefined,
+                )}
+              >
+                {row.map(renderField)}
+              </div>
+            ))}
+          </fieldset>
+        ))}
+        {props.extra}
+        {canEdit ? (
+          <div className="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t border-border bg-card p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:static md:justify-end md:border-0 md:bg-transparent md:p-0">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={pending}
+              className="md:order-first"
+              onClick={() => setResetCount((count) => count + 1)}
+            >
+              {t("cancel")}
+            </Button>
+            <Button
+              type="submit"
+              disabled={pending}
+              focusableWhenDisabled
+              aria-busy={pending}
+              // Also the target of an Enter in a field (implicit submission clicks it).
+              onClick={focusFirstInvalid}
+              className="flex-1 md:flex-none"
+            >
+              {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
+              {t("save")}
+            </Button>
+          </div>
+        ) : null}
+      </Form>
+      <UndoDialog
+        operationId={undoOf}
+        onClose={() => setUndoOf(null)}
+        previewUndo={props.previewUndo}
+        applyUndo={props.applyUndo}
+      />
+    </>
+  );
+}

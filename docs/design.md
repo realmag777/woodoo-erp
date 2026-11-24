@@ -71,7 +71,7 @@ All licences allow commercial use without fees. Font licence text (`OFL.txt`) is
 | Command palette | `command` (core-owned, Dialog + Autocomplete) | Base UI |
 | Status | `status-badge` (section 6.4) | — |
 | Skeleton | `skeleton` | — |
-| Table (lists) | `data-table` (TanStack Table, same cells as the grid, read-only) | — |
+| Table (lists) | server-rendered `<table>` in `core/views/list` with the field type registry's cells (decided in 2.4: read-only lists need no client table library; TanStack Table arrives with the grid in stage 4 and reuses the same cells) | — |
 | Grid (bulk editor) | `data-grid` (section 3) | — |
 
 ### 2.4 Measured sizes (stage 2.2b)
@@ -88,6 +88,8 @@ Measured on 2026-11-24 from the production build (`next build`, Turbopack) with 
 | `class-variance-authority` 0.7.1 (+ `clsx`) | component variants | 1.1 kB | 0.6 kB |
 | `tw-animate-css` 1.4.0 | animation utilities, build-time CSS | — | in the CSS total |
 | `@supabase/ssr` 0.12.7, `@supabase/supabase-js` 2.119.2 | server only | 0 | 0 (checked by `e2e/client-bundle.spec.ts`) |
+
+Stage 2.4 (model engine, generic list and form) added no package: Select, Switch, Checkbox, Dialog, Popover and Drawer are Base UI parts already counted above; the list table is server-rendered.
 
 Zod's chainable API would add about 90 kB gzip to every page with a form, hence Zod Mini for anything a client component imports (server-only code may use `zod`). `cn/config` is the largest UI helper; if bundles grow, its build-time tables (`cn build`) or `tailwind-merge` are the alternatives.
 

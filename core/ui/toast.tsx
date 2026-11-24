@@ -53,6 +53,12 @@ function ToastList({ closeLabel }: { closeLabel: string }) {
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <ToastPrimitive.Title className="text-sm font-medium" />
           <ToastPrimitive.Description className="text-sm text-muted-foreground" />
+          {/* "Undo" and other follow-ups (design.md 13.4): rendered only when actionProps are set. */}
+          {item.actionProps ? (
+            <ToastPrimitive.Action
+              render={<Button variant="outline" size="sm" className="mt-1 self-start" />}
+            />
+          ) : null}
         </div>
         <ToastPrimitive.Close
           aria-label={closeLabel}

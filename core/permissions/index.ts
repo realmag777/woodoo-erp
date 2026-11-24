@@ -22,6 +22,7 @@ export {
   CAPABILITY_GRANTED,
   coreCapabilities,
   keyForbiddenCapabilities,
+  keyForbiddenSubjects,
   permissionLevels,
   roles,
   type CoreCapability,

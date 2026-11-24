@@ -1,0 +1,41 @@
+// Result shapes of the record form and undo actions, shared by the server logic
+// (record-actions.ts) and the client components (no server code here).
+
+export interface SaveFormState {
+  readonly status: "idle" | "saved" | "unchanged" | "error";
+  readonly operationId?: string | null;
+  readonly formError?: string;
+  /** Localized messages by field key. */
+  readonly fieldErrors?: Readonly<Record<string, readonly string[]>>;
+  /** Changes on every completed save, so the form reacts to each one. */
+  readonly savedAt?: number;
+}
+
+export const initialSaveState: SaveFormState = { status: "idle" };
+
+export interface UndoChangeView {
+  readonly field: string;
+  /** The value now. */
+  readonly current: string;
+  /** The value the undo writes back. */
+  readonly restored: string;
+}
+
+export interface UndoPreviewView {
+  readonly status: "ready" | "refused" | "nothing";
+  readonly message?: string;
+  readonly token?: string;
+  readonly count?: number;
+  readonly expiresAt?: string;
+  readonly items?: readonly {
+    readonly title: string;
+    readonly changes: readonly UndoChangeView[];
+  }[];
+  /** Records changed after the operation that the undo overwrites (DIRECTRICES 3.6). */
+  readonly overwrites?: readonly { readonly title: string; readonly fields: readonly string[] }[];
+}
+
+export interface ApplyUndoState {
+  readonly status: "applied" | "error";
+  readonly message: string;
+}

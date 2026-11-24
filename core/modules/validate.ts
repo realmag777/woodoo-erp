@@ -2,6 +2,8 @@
 import { z } from "zod";
 
 import { CORE_OWNER, httpMethods } from "../hooks/registry";
+import { isModelSubject } from "../models/subject";
+import type { ModelDefinition } from "../models/types";
 import { permissionLevels } from "../permissions/types";
 import { isSlotName } from "../slots/names";
 
@@ -34,7 +36,16 @@ const manifestSchema = z.strictObject({
   name: z.string().regex(i18nKeyPattern),
   version: z.string().regex(semverPattern),
   dependencies: uniqueList(id).optional(),
-  models: uniqueList(id).optional(),
+  models: uniqueList(
+    z.custom<ModelDefinition>(
+      (value) =>
+        typeof value === "object" &&
+        value !== null &&
+        isModelSubject((value as { subject?: unknown }).subject),
+      { error: "not_a_model" },
+    ),
+    (model) => model.subject,
+  ).optional(),
   hooks: uniqueList(z.string().regex(hookNamePattern)).optional(),
   slots: uniqueList(z.string().refine(isSlotName, { error: "unknown_slot" })).optional(),
   mcpTools: uniqueList(z.string().regex(toolNamePattern)).optional(),
@@ -65,9 +76,18 @@ function describeIssues(error: z.ZodError): string[] {
   });
 }
 
+// A module's models carry its id: `<module id>.<model>` (core/models/subject).
+const ownedModels = manifestSchema.superRefine((manifest, ctx) => {
+  manifest.models?.forEach((model, index) => {
+    if (!model.subject.startsWith(`${manifest.id}.`)) {
+      ctx.addIssue({ code: "custom", path: ["models", index], message: "subject_not_owned" });
+    }
+  });
+});
+
 /** Throws ModuleError `module_manifest_invalid` naming the module and every problem. */
 export function validateManifest(manifest: unknown, index: number): ModuleManifest {
-  const result = manifestSchema.safeParse(manifest);
+  const result = ownedModels.safeParse(manifest);
   if (!result.success) {
     const candidate = (manifest as { id?: unknown } | null)?.id;
     throw new ModuleError(
@@ -106,7 +126,7 @@ export function checkUniqueness(manifests: readonly ModuleManifest[]): void {
   };
 
   for (const manifest of manifests) {
-    for (const model of manifest.models ?? []) claim("model", model, manifest.id);
+    for (const model of manifest.models ?? []) claim("model", model.subject, manifest.id);
     for (const tool of manifest.mcpTools ?? []) claim("mcpTool", tool, manifest.id);
     for (const route of manifest.restRoutes ?? []) {
       claim("restRoute", `${route.method} ${route.path}`, manifest.id);

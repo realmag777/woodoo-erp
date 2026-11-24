@@ -1,6 +1,8 @@
 // Default role permissions: the core's own plus what module manifests declare (DIRECTRICES 1.2,
 // 2.6). `npm run db:sync-permissions` writes them to app.core_permission_subjects and
 // app.core_role_permissions.
+import { coreModels } from "../models/core";
+import type { ModelDefinition } from "../models/types";
 import type { ModuleManifest } from "../modules";
 
 import { PermissionError } from "./errors";
@@ -8,6 +10,7 @@ import {
   CAPABILITY_GRANTED,
   coreCapabilities,
   keyForbiddenCapabilities,
+  keyForbiddenSubjects,
   roles,
   type CoreCapability,
   type PermissionLevel,
@@ -49,6 +52,8 @@ export const coreCapabilityDefaults: Readonly<
 };
 
 const isRole = (value: string): value is Role => (roles as readonly string[]).includes(value);
+const isKeyForbiddenSubject = (subject: string) =>
+  (keyForbiddenSubjects as readonly string[]).includes(subject);
 const isKeyForbidden = (subject: string) =>
   (keyForbiddenCapabilities as readonly string[]).includes(subject);
 
@@ -59,14 +64,18 @@ function invalid(module: string, problem: string): never {
 const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
- * Every subject, and every (role, subject) pair with its default level, sorted. Pairs a
- * manifest does not mention get "none". Throws PermissionError `permission_defaults_invalid` on
- * an unknown role, a default for a subject the module does not declare, a capability level
- * other than none/write, a subject declared twice, or a keyAllowed entry that is not one of the
- * module's capabilities.
+ * Every subject, and every (role, subject) pair with its default level, sorted: the core's
+ * capabilities and models (`coreModels`), then each module's. Model levels come from each
+ * model definition's `permissions`; capability levels from the manifest's
+ * `permissions.defaults`. Pairs nobody mentions get "none". Throws PermissionError
+ * `permission_defaults_invalid` on an unknown role, a default for a subject the module does not
+ * declare (or for a model: those belong in the definition), a capability level other than
+ * none/write, a subject declared twice, or a keyAllowed entry that is not one of the module's
+ * capabilities.
  */
 export function computePermissionDefaults(
   manifests: readonly ModuleManifest[],
+  coreModelDefinitions: readonly ModelDefinition[] = coreModels,
 ): PermissionDefaults {
   const subjects = new Map<string, PermissionSubject>(
     coreCapabilities.map((capability) => [
@@ -89,6 +98,21 @@ export function computePermissionDefaults(
     }
   }
 
+  const declareModels = (module: string, models: readonly ModelDefinition[]) => {
+    for (const model of models) {
+      declare(module, {
+        subject: model.subject,
+        kind: "model",
+        keyAllowed: (model.keyAccess ?? true) && !isKeyForbiddenSubject(model.subject),
+      });
+      for (const [role, level] of Object.entries(model.permissions ?? {})) {
+        if (!isRole(role) || role === "admin") invalid(module, `unknown role "${role}"`);
+        levels.set(`${role}:${model.subject}`, level);
+      }
+    }
+  };
+  declareModels("core", coreModelDefinitions);
+
   for (const manifest of manifests) {
     const own = new Set<string>();
     const capabilities = manifest.permissions?.capabilities ?? [];
@@ -98,10 +122,7 @@ export function computePermissionDefaults(
         invalid(manifest.id, `keyAllowed "${name}" is not a capability of the module`);
       }
     }
-    for (const model of manifest.models ?? []) {
-      declare(manifest.id, { subject: model, kind: "model", keyAllowed: false });
-      own.add(model);
-    }
+    declareModels(manifest.id, manifest.models ?? []);
     for (const capability of capabilities) {
       declare(manifest.id, {
         subject: capability,
@@ -114,11 +135,7 @@ export function computePermissionDefaults(
       if (!isRole(role)) invalid(manifest.id, `unknown role "${role}"`);
       for (const [subject, level] of Object.entries(defaults)) {
         if (!own.has(subject)) invalid(manifest.id, `"${subject}" is not declared by the module`);
-        if (
-          subjects.get(subject)?.kind === "capability" &&
-          level !== "none" &&
-          level !== CAPABILITY_GRANTED
-        ) {
+        if (level !== "none" && level !== CAPABILITY_GRANTED) {
           invalid(manifest.id, `capability "${subject}" takes "none" or "${CAPABILITY_GRANTED}"`);
         }
         levels.set(`${role}:${subject}`, level);
@@ -145,6 +162,7 @@ export function computePermissionDefaults(
 /** The role rows of computePermissionDefaults. */
 export function computeRolePermissions(
   manifests: readonly ModuleManifest[],
+  coreModelDefinitions: readonly ModelDefinition[] = coreModels,
 ): readonly RolePermissionRow[] {
-  return computePermissionDefaults(manifests).rows;
+  return computePermissionDefaults(manifests, coreModelDefinitions).rows;
 }

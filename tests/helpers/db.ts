@@ -30,6 +30,17 @@ export async function closeFixtureDb(): Promise<void> {
   await sql?.end({ timeout: 5 });
 }
 
+/**
+ * Runs fixture writes as a system job (actor type `system`): audited tables (core_profiles since
+ * 2.4) refuse writes without actor context (DIRECTRICES 3.4).
+ */
+export async function asSystem<T>(fn: (tx: postgres.TransactionSql) => Promise<T>): Promise<T> {
+  return fixtureDb().begin(async (tx) => {
+    await tx`select set_config('app.actor_type', 'system', true)`;
+    return fn(tx);
+  }) as Promise<T>;
+}
+
 /** The permission defaults of the real module list, as `npm run db:sync-permissions` writes them. */
 export const moduleDefaults = () => computePermissionDefaults(modules);
 
@@ -47,10 +58,12 @@ export async function createTestUser(role: Role, options: { active?: boolean } =
     values (${userId}, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
       ${`test-${userId}@woodoo.test`}, now(), now())
   `;
-  await sql`
-    insert into app.core_profiles (user_id, display_name, role, is_active)
-    values (${userId}, ${`Prueba ${role}`}, ${role}, ${options.active ?? true})
-  `;
+  await asSystem(
+    (tx) => tx`
+      insert into app.core_profiles (user_id, display_name, role, is_active)
+      values (${userId}, ${`Prueba ${role}`}, ${role}, ${options.active ?? true})
+    `,
+  );
   const user: TestUser = { userId, actor: { kind: "human", userId } };
   return user;
 }
@@ -58,22 +71,24 @@ export async function createTestUser(role: Role, options: { active?: boolean } =
 export async function deleteTestUsers(users: readonly TestUser[]): Promise<void> {
   const ids = users.map((user) => user.userId);
   if (ids.length === 0) return;
-  await fixtureDb()`delete from auth.users where id in ${fixtureDb()(ids)}`;
+  // The profile goes with the user (foreign key) and is audited: delete as a system job.
+  await asSystem((tx) => tx`delete from auth.users where id in ${tx(ids)}`);
 }
 
 export async function setProfile(
   user: TestUser,
   changes: { role?: Role; active?: boolean },
 ): Promise<void> {
-  const sql = fixtureDb();
-  if (changes.role) {
-    await sql`update app.core_profiles set role = ${changes.role} where user_id = ${user.userId}`;
-  }
-  if (changes.active !== undefined) {
-    await sql`
-      update app.core_profiles set is_active = ${changes.active} where user_id = ${user.userId}
-    `;
-  }
+  await asSystem(async (tx) => {
+    if (changes.role) {
+      await tx`update app.core_profiles set role = ${changes.role} where user_id = ${user.userId}`;
+    }
+    if (changes.active !== undefined) {
+      await tx`
+        update app.core_profiles set is_active = ${changes.active} where user_id = ${user.userId}
+      `;
+    }
+  });
 }
 
 /**
@@ -105,7 +120,10 @@ export function uniqueSubject(prefix = "t"): string {
   return `${prefix}_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
 }
 
-/** Declares a fixture subject and writes role levels for it; remove it with deleteSubjects. */
+/**
+ * Declares a fixture subject and writes role levels for it; remove it with deleteSubjects. Models
+ * are usable by keys unless `keyAllowed: false` (as the sync declares them by default).
+ */
 export async function grantSubject(
   subject: string,
   kind: "model" | "capability",
@@ -116,7 +134,7 @@ export async function grantSubject(
   const sql = fixtureDb();
   await sql`
     insert into app.core_permission_subjects (subject, kind, key_allowed)
-    values (${subject}, ${kind}, ${options.keyAllowed ?? false})
+    values (${subject}, ${kind}, ${options.keyAllowed ?? kind === "model"})
     on conflict (subject) do nothing
   `;
   if (rows.length === 0) return;

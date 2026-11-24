@@ -1,18 +1,16 @@
 import { defineModule } from "@/core/modules";
 
 import { fixtureAlphaApi } from "./api";
+import { fixtureThing } from "./model";
 import "./hooks";
 
 export const fixtureAlpha = defineModule({
   id: "fixture_alpha",
   name: "fixture_alpha.module.name",
   version: "1.0.0",
-  models: ["fixture_thing"],
+  models: [fixtureThing],
   hooks: ["fixture_alpha.ping", "fixture_alpha.greeting", "fixture_alpha.created"],
   webhookEvents: ["fixture_alpha.created"],
-  permissions: {
-    defaults: { admin: { fixture_thing: "delete" }, readonly: { fixture_thing: "read" } },
-  },
   api: fixtureAlphaApi,
   register(ctx) {
     ctx.addAction("fixture_alpha.ping", (log) => {

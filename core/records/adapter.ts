@@ -5,6 +5,7 @@
 import type { ChangeSetInput } from "../changes/types";
 import type { Tx } from "../db";
 import type { ErrorParams } from "../errors";
+import { isSubject } from "../models/subject";
 
 import { RecordError } from "./errors";
 
@@ -46,7 +47,7 @@ export type UndoStrategy =
   "restore" | { readonly compensate: ChangeSetInput } | { readonly refuse: string };
 
 export interface ModelAdapter {
-  /** Permission subject and audit subject of the model (^[a-z][a-z0-9_]*$). */
+  /** Permission and audit subject of the model: `<module>.<model>` (core/models/subject). */
   readonly subject: string;
   /**
    * Validates user input with the model's Zod schema. "create" checks required fields;
@@ -83,12 +84,10 @@ export interface AdapterSource {
   get(subject: string): ModelAdapter | undefined;
 }
 
-const subjectPattern = /^[a-z][a-z0-9_]*$/;
-
 export function createAdapterRegistry(adapters: readonly ModelAdapter[]): AdapterSource {
   const bySubject = new Map<string, ModelAdapter>();
   for (const adapter of adapters) {
-    if (!subjectPattern.test(adapter.subject) || bySubject.has(adapter.subject)) {
+    if (!isSubject(adapter.subject) || bySubject.has(adapter.subject)) {
       throw new RecordError("adapter_invalid", { subject: adapter.subject });
     }
     bySubject.set(adapter.subject, adapter);

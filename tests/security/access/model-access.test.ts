@@ -1,0 +1,291 @@
+// Generated access-control suite (DIRECTRICES 14.1, 2.3, 2.4): every registered model (the
+// core's, the modules', and a fixture model with every field type) × every role × list, get,
+// create, update, delete, CSV export — through the services, directly in the database under RLS,
+// and through the HTTP surface (CSV route handler, form server action) — plus IDOR attempts. The
+// expectation of each case comes from the model definition (expectedAccess). A last test proves
+// the suite is not vacuous: with one permission default changed in a copy of a definition, the
+// same observations no longer match.
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { closeDb } from "@/core/db";
+import { createEngine, type Engine } from "@/core/engine";
+import { formatInput } from "@/core/fields/input";
+import { createMemoryModuleStateStore } from "@/core/modules";
+import type { ModelDefinition } from "@/core/models/types";
+import { roles, type Role } from "@/core/permissions";
+import { formFields } from "@/core/views/record-actions";
+import { modules } from "@/modules";
+import { createAllTypesModel, type AllTypesModel } from "@/tests/fixtures/models/all-types";
+import {
+  closeFixtureDb,
+  createTestUser,
+  deleteTestUsers,
+  skipDb,
+  type TestUser,
+} from "@/tests/helpers/db";
+
+import {
+  actions,
+  expectedAccess,
+  expectedDatabase,
+  fixtureTableName,
+  observeDatabase,
+  prepareModel,
+  sampleValues,
+  type Action,
+  type ModelFixture,
+  type Outcome,
+} from "./suite";
+
+// The HTTP surface runs as whoever `current.user` is; Next.js request APIs are replaced.
+const current = vi.hoisted(() => ({
+  user: null as null | { actor: { kind: "human"; userId: string } },
+  engine: null as unknown,
+}));
+vi.mock("@/core/auth/session", () => ({
+  requireUser: async () => {
+    if (!current.user) throw new Error("no user");
+    return { actor: current.user.actor, user: {} };
+  },
+}));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ host: "127.0.0.1:3300", origin: "http://127.0.0.1:3300" }),
+}));
+vi.mock("next-intl/server", () => ({
+  getLocale: async () => "es",
+  getTranslations: async () => (key: string) => key,
+}));
+vi.mock("@/app/_server/engine", () => ({ getEngine: async () => current.engine }));
+
+import { saveRecordAction } from "@/app/_server/record-actions";
+import { GET as exportRoute } from "@/app/api/models/[subject]/export/route";
+
+const isRefusal = (error: unknown) =>
+  error instanceof Error &&
+  "code" in error &&
+  ["forbidden", "unsupported", "not_found"].includes(String((error as { code: string }).code));
+
+async function succeeds(run: () => Promise<unknown>): Promise<boolean> {
+  try {
+    await run();
+    return true;
+  } catch (error) {
+    if (isRefusal(error)) return false;
+    throw error;
+  }
+}
+
+describe.skipIf(skipDb)("generated access-control suite", () => {
+  let engine: Engine;
+  let fixtureModel: AllTypesModel;
+  const users = {} as Record<Role, TestUser>;
+  const fixtures = new Map<string, ModelFixture>();
+  const outcomes: Outcome[] = [];
+  let definitions: ModelDefinition[] = [];
+
+  beforeAll(async () => {
+    fixtureModel = await createAllTypesModel(fixtureTableName());
+    engine = await createEngine(modules, {
+      extraModels: [fixtureModel.definition],
+      moduleState: createMemoryModuleStateStore(),
+    });
+    current.engine = engine;
+    for (const role of roles) users[role] = await createTestUser(role);
+    definitions = [...engine.models.all()];
+    for (const definition of definitions)
+      fixtures.set(definition.subject, await prepareModel(engine, definition));
+  }, 120_000);
+
+  afterAll(async () => {
+    await fixtureModel?.drop();
+    await deleteTestUsers([
+      ...Object.values(users),
+      ...[...fixtures.values()].flatMap((f) => f.users),
+    ]);
+    await closeFixtureDb();
+    await closeDb();
+  });
+
+  /** Observes every action of `role` on one model, on all three surfaces. */
+  async function observe(definition: ModelDefinition, role: Role): Promise<Outcome[]> {
+    const fixture = fixtures.get(definition.subject) as ModelFixture;
+    const user = users[role];
+    const subject = definition.subject;
+    const expected = expectedAccess(definition, role);
+    const record = (
+      surface: Outcome["surface"],
+      action: Action,
+      actual: boolean,
+      wanted = expected[action],
+    ) => ({
+      model: subject,
+      role,
+      surface,
+      action,
+      expected: wanted,
+      actual,
+    });
+    const results: Outcome[] = [];
+
+    // (a) Services.
+    results.push(
+      record("service", "list", await succeeds(() => engine.data.list(user.actor, subject, {}))),
+    );
+    results.push(
+      record(
+        "service",
+        "get",
+        await succeeds(async () => {
+          // IDOR: a known id gives the record to readers and nothing to anyone else.
+          const found = await engine.data.get(user.actor, subject, fixture.targetId);
+          if (!found) throw Object.assign(new Error("no record"), { code: "not_found" });
+        }),
+      ),
+    );
+    let written = "";
+    const exported = await succeeds(() =>
+      engine.data.exportCsv(
+        user.actor,
+        subject,
+        {},
+        {
+          context: { formatters: {} as never, label: () => "x", yes: "y", no: "n" },
+          write: (chunk) => void (written += chunk),
+        },
+      ),
+    );
+    results.push(record("service", "export", exported && written.length > 0));
+    results.push(
+      record(
+        "service",
+        "create",
+        await succeeds(() =>
+          engine.records.save(user.actor, subject, {
+            values: sampleValues(engine, definition, `svc-${role}`),
+          }),
+        ),
+      ),
+    );
+    const titlePatch = { [definition.titleField]: `Cambio ${role}` };
+    results.push(
+      record(
+        "service",
+        "update",
+        await succeeds(() =>
+          engine.records.save(user.actor, subject, { id: fixture.targetId, values: titlePatch }),
+        ),
+      ),
+    );
+    results.push(
+      record(
+        "service",
+        "delete",
+        await succeeds(() => engine.records.remove(user.actor, subject, fixture.deletable[role])),
+      ),
+    );
+
+    // (b) The database under RLS, with this role's claims.
+    const db = await observeDatabase(engine, fixture, user.actor, role);
+    const dbExpected = expectedDatabase(definition, role);
+    results.push(record("database", "list", db.read, dbExpected.read));
+    results.push(record("database", "get", db.read, dbExpected.read));
+    results.push(record("database", "create", db.create, dbExpected.create));
+    results.push(record("database", "update", db.update, dbExpected.update));
+    // Models soft-delete: a hard DELETE never removes a row, whoever tries.
+    results.push(record("database", "delete", db.hardDelete, false));
+
+    // (c) HTTP: the CSV route handler and the form's server action.
+    current.user = { actor: user.actor };
+    const response = await exportRoute(
+      new Request(`http://127.0.0.1:3300/api/models/${subject}/export`),
+      {
+        params: Promise.resolve({ subject }),
+      },
+    );
+    const body = await response.text();
+    const csvOk =
+      response.status === 200 &&
+      response.headers.get("content-type")?.startsWith("text/csv") === true;
+    if (!csvOk)
+      expect(body, `${subject} ${role}: refusal carries no data`).not.toContain(fixture.targetId);
+    results.push(record("http", "export", csvOk));
+
+    const admin = users.admin;
+    const schema = await engine.resolver.getModelSchema(subject, admin.actor);
+    const before = await engine.data.get(admin.actor, subject, fixture.targetId);
+    const form = new FormData();
+    form.set("__subject", subject);
+    form.set("__id", fixture.targetId);
+    for (const field of formFields(schema)) {
+      const value = before?.record.values[field.key];
+      if (field.type === "boolean") {
+        if (value === true) form.set(field.key, "on");
+      } else if (field.type === "multichoice") {
+        for (const item of (value as string[] | undefined) ?? []) form.append(field.key, item);
+      } else {
+        form.set(field.key, formatInput(field, value, { locale: "es", timeZone: "Europe/Madrid" }));
+      }
+    }
+    form.set(definition.titleField, `Formulario ${role}`);
+    const state = await saveRecordAction({ status: "idle" }, form);
+    results.push(
+      record("http", "update", state.status === "saved" || state.status === "unchanged"),
+    );
+    const after = await engine.data.get(admin.actor, subject, fixture.targetId);
+    if (state.status === "error") {
+      // IDOR through the action: a refused save changed nothing.
+      expect(after?.record.values[definition.titleField]).toBe(
+        before?.record.values[definition.titleField],
+      );
+    }
+    current.user = null;
+    return results;
+  }
+
+  it("covers every registered model, the core's included", () => {
+    expect(definitions.map((d) => d.subject)).toEqual(
+      expect.arrayContaining(["core.user", fixtureModel.subject]),
+    );
+    expect(actions).toHaveLength(6);
+  });
+
+  it("matches the definitions for every model, role and action on every surface", async () => {
+    for (const definition of definitions) {
+      for (const role of roles) outcomes.push(...(await observe(definition, role)));
+    }
+    const mismatches = outcomes.filter((o) => o.expected !== o.actual);
+    expect(mismatches).toEqual([]);
+    // Every model × role × action is checked on the service surface.
+    expect(outcomes.filter((o) => o.surface === "service")).toHaveLength(
+      definitions.length * roles.length * 6,
+    );
+    // Both answers occur: the suite is not all-allowed or all-refused.
+    expect(outcomes.some((o) => o.actual)).toBe(true);
+    expect(outcomes.some((o) => !o.actual)).toBe(true);
+  }, 300_000);
+
+  it("is not vacuous: a changed permission default in a copy of a definition is caught", async () => {
+    expect(outcomes.length).toBeGreaterThan(0);
+    const real = fixtureModel.definition;
+    // readonly: none → write in the copy; the database still says none.
+    const changed: ModelDefinition = {
+      ...real,
+      permissions: { ...real.permissions, readonly: "write" },
+    };
+    const recomputed = outcomes
+      .filter((o) => o.model === real.subject && o.role === "readonly" && o.surface === "service")
+      .map((o) => ({ ...o, expected: expectedAccess(changed, "readonly")[o.action] }));
+    const caught = recomputed.filter((o) => o.expected !== o.actual).map((o) => o.action);
+    expect(caught).toEqual(expect.arrayContaining(["list", "get", "export", "create", "update"]));
+
+    // And for core.user: giving `sales` read in a copy is caught too.
+    const user = engine.models.require("core.user");
+    const userCopy: ModelDefinition = { ...user, permissions: { sales: "read" } };
+    const salesCases = outcomes.filter(
+      (o) => o.model === "core.user" && o.role === "sales" && o.surface === "service",
+    );
+    expect(
+      salesCases.filter((o) => expectedAccess(userCopy, "sales")[o.action] !== o.actual).length,
+    ).toBeGreaterThan(0);
+  });
+});

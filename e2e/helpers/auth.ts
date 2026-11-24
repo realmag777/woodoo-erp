@@ -124,10 +124,14 @@ export async function createTempUser(prefix: string, password: string): Promise<
     email_confirm: true,
   });
   if (error || !data.user) throw error ?? new Error("no user created");
-  await db()`
-    insert into app.core_profiles (user_id, display_name, role, locale, is_active)
-    values (${data.user.id}, ${displayName}, 'readonly', 'es', true)
-  `;
+  // A system write (actor type `system`): the profile table is audited (DIRECTRICES 3.4).
+  await db().begin(async (tx) => {
+    await tx`select set_config('app.actor_type', 'system', true)`;
+    await tx`
+      insert into app.core_profiles (user_id, display_name, role, locale, is_active)
+      values (${data.user.id}, ${displayName}, 'readonly', 'es', true)
+    `;
+  });
   return { id: data.user.id, email, displayName };
 }
 

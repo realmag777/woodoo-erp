@@ -53,7 +53,7 @@ export default defineConfig({
     },
     {
       name: "prod",
-      testMatch: ["security-headers.spec.ts", "client-bundle.spec.ts"],
+      testMatch: ["security-headers.spec.ts", "client-bundle.spec.ts", "users-csp.spec.ts"],
       use: { ...desktop, baseURL: prodURL },
     },
   ],

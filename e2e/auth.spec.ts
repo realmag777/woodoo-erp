@@ -24,13 +24,20 @@ test.afterAll(closeHelpers);
 const greeting = (name: string) => es.auth.home.greeting.replace("{name}", name);
 const formAlert = (page: Page) => page.getByTestId("form-alert");
 
-/** Submits the sign-in form and waits for the server action's answer. */
+/**
+ * Submits the sign-in form and waits until its answer is on screen: the server action's response
+ * arrived and the submit button left its busy state. A click on a still-busy button sends
+ * nothing, so the next attempt only starts once the form is ready again.
+ */
 async function attempt(page: Page, email: string, password: string): Promise<void> {
+  const submit = page.getByRole("button", { name: loginTexts.submit });
+  await expect(submit).toHaveAttribute("aria-busy", "false");
   const answered = page.waitForResponse(
     (response) => response.request().method() === "POST" && response.url().includes("/login"),
   );
   await submitLogin(page, email, password);
   await answered;
+  await expect(submit).toHaveAttribute("aria-busy", "false");
 }
 
 for (const user of demoUsers) {

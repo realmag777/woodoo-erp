@@ -9,7 +9,7 @@ describe("key permission map", () => {
 
   it("accepts levels per model, booleans per capability and tool", () => {
     const map = {
-      models: { contacts: "write", products: "none" },
+      models: { contacts: "write", products: "none", "crm.contact": "read" },
       capabilities: { bulk: true, undo: false },
       tools: { contacts_list: true, "sales-report": false },
     };
@@ -23,6 +23,10 @@ describe("key permission map", () => {
     [{ tools: { "contacts.list": true } }],
     [{ admin: true }],
     [{ models: [] }],
+    // People-only subjects (DIRECTRICES 2.6), as a model or as a capability.
+    [{ models: { "core.user": "read" } }],
+    [{ capabilities: { "core.user": true } }],
+    [{ models: { users: "read" } }],
   ])("rejects %j", (map) => {
     expect(keyPermissionsSchema.safeParse(map).success).toBe(false);
   });

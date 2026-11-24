@@ -17,6 +17,11 @@ A use that is not listed is a review failure: `tests/security/with-system-guard.
 driver are confined to `core/db/` as well (ESLint `no-restricted-imports`, plus the same test for
 dynamic imports and `require`), so no code can open its own connection around these rules.
 
+One more privileged writer is audited as `system` without being a job of ours: Supabase Auth's own
+connection (session user `supabase_auth_admin`) when it deletes a user — the profile goes with it
+through the foreign key, and `app.audit_row` records that delete with actor type `system` (stage
+2.4). Any other write without actor context is still refused.
+
 Not counted as uses: `core/db/` itself (the definition) and test code (`tests/`, `*.test.ts`), which
 creates fixture users through its own connection (`tests/helpers/db.ts`) and is never shipped.
 

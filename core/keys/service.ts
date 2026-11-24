@@ -96,13 +96,13 @@ export async function createKey(
     const generated = generateKey(input.type);
     try {
       const [row] = await withActor(owner, async (tx) => {
-        // Only declared models, and capabilities declared as usable by keys
+        // Only models and capabilities declared as usable by keys
         // (app.core_permission_subjects, written by the permission sync).
         const declared = await tx<{ subject: string; kind: string; key_allowed: boolean }[]>`
           select subject, kind, key_allowed from app.core_permission_subjects
         `;
         const isModel = (name: string) =>
-          declared.some((s) => s.subject === name && s.kind === "model");
+          declared.some((s) => s.subject === name && s.kind === "model" && s.key_allowed);
         const isKeyCapability = (name: string) =>
           declared.some((s) => s.subject === name && s.kind === "capability" && s.key_allowed);
         const issues = [

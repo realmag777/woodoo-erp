@@ -45,7 +45,8 @@
       "invalid": "Some values are not valid. Check the marked fields.",
       "locked": "This record can no longer be changed.",
       "conflict": "Another record already uses one of these values.",
-      "outboxWithoutTransaction": "The event \"{event}\" was emitted outside a write."
+      "outboxWithoutTransaction": "The event \"{event}\" was emitted outside a write.",
+      "unsupported": "This kind of record does not support this action."
     },
     "changes": {
       "invalidChangeSet": "The requested changes are not valid: {issues}.",
@@ -59,6 +60,12 @@
       "alreadyUndone": "This operation was already undone.",
       "notUndoable": "This operation cannot be undone.",
       "undoRefused": "This operation cannot be undone."
+    },
+    "models": {
+      "definitionInvalid": "The definition of model “{subject}” is invalid: {issues}."
+    },
+    "data": {
+      "invalidQuery": "The search or the filters are not valid."
     }
   },
   "common": {
@@ -134,7 +141,20 @@
     "passwordTooLong": "Use at most {max} characters.",
     "passwordLettersAndDigits": "Use letters and numbers.",
     "passwordMismatch": "The two passwords do not match.",
-    "invalid": "Check this field."
+    "invalid": "Check this field.",
+    "required": "This field is required.",
+    "tooShort": "Use at least {min} characters.",
+    "tooLong": "Use at most {max} characters.",
+    "tooSmall": "Enter a value of {min} or more.",
+    "tooBig": "Enter a value of {max} or less.",
+    "invalidNumber": "Enter a number, for example 12.50.",
+    "tooManyDecimals": "Use at most {scale} decimal places.",
+    "invalidEmail": "Enter a valid email, for example name@company.com.",
+    "invalidPhone": "Enter a valid phone number, for example +34 600 000 000.",
+    "invalidDate": "Enter a valid date.",
+    "invalidChoice": "Choose one of the options.",
+    "tooManyItems": "Use at most {max} items.",
+    "notWritable": "This field cannot be changed."
   },
   "email": {
     "recovery": {
@@ -170,6 +190,136 @@
       "saved": "Change saved",
       "changeSet": "{count, plural, one {# record changed} other {# records changed}}",
       "undo": "Undo ({count, plural, one {# record} other {# records}})"
+    }
+  },
+  "models": {
+    "core_user": {
+      "singular": "User",
+      "plural": "Users",
+      "fields": {
+        "display_name": "Name",
+        "email": "Email",
+        "role": "Role",
+        "locale": "Language",
+        "is_active": "Active",
+        "created_at": "Created",
+        "updated_at": "Updated"
+      },
+      "help": {
+        "is_active": "An inactive user cannot sign in."
+      },
+      "roles": {
+        "admin": "Administration",
+        "manager": "Management",
+        "sales": "Sales",
+        "warehouse": "Warehouse",
+        "readonly": "Read only"
+      },
+      "locales": {
+        "es": "español",
+        "en": "English"
+      },
+      "sections": {
+        "profile": "Profile"
+      }
+    }
+  },
+  "views": {
+    "yes": "Yes",
+    "no": "No",
+    "shell": {
+      "home": "Go to the start page"
+    },
+    "list": {
+      "export": "Export CSV",
+      "searchLabel": "Search",
+      "searchPlaceholder": "Search…",
+      "total": "{count, plural, one {# record} other {# records}}",
+      "sortBy": "Sort by {field}",
+      "sortAsc": "{field}, ascending",
+      "sortDesc": "{field}, descending",
+      "noResultsTitle": "No results",
+      "noResultsText": "No record matches the search or the filters.",
+      "emptyTitle": "No {model} yet",
+      "emptyText": "Records will appear here once there are some.",
+      "selectPage": "Select all on this page",
+      "selectRow": "Select {title}",
+      "selected": "{count} selected",
+      "clearSelection": "Clear selection",
+      "pagination": "Pagination",
+      "rowsPerPage": "Rows per page",
+      "range": "{first}–{last} of {total}",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "filters": {
+      "button": "Filters",
+      "buttonActive": "Filters ({count})",
+      "title": "Filters",
+      "apply": "Apply",
+      "cancel": "Cancel",
+      "clear": "Clear filters",
+      "remove": "Remove the filter {filter}",
+      "any": "Any",
+      "yes": "Yes",
+      "no": "No",
+      "from": "From",
+      "to": "To",
+      "contains": "Contains…",
+      "sort": "Sort",
+      "sortDefault": "Default order",
+      "chip": {
+        "eq": "{field}: {value}",
+        "neq": "{field}: not {value}",
+        "contains": "{field} contains {value}",
+        "starts": "{field} starts with {value}",
+        "gt": "{field} > {value}",
+        "gte": "{field} ≥ {value}",
+        "lt": "{field} < {value}",
+        "lte": "{field} ≤ {value}",
+        "in": "{field}: {value}",
+        "not_in": "{field}: not {value}",
+        "any": "{field}: {value}",
+        "empty": "{field}: empty",
+        "not_empty": "{field}: has a value"
+      }
+    },
+    "record": {
+      "untitled": "Untitled",
+      "details": "Details",
+      "tabs": "Record sections"
+    },
+    "form": {
+      "save": "Save",
+      "cancel": "Cancel",
+      "saved": "Saved",
+      "unchanged": "There were no changes to save",
+      "undo": "Undo",
+      "none": "None",
+      "requiredNote": "Fields marked * are required.",
+      "customSection": "Custom fields"
+    },
+    "undo": {
+      "title": "Undo changes",
+      "loading": "Preparing the preview…",
+      "description": "{count, plural, one {# record will get its previous values back.} other {# records will get their previous values back.}}",
+      "overwriteWarning": "Undo overwrites changes made after this operation.",
+      "changedSince": "{count, plural, one {# record changed since:} other {# records changed since:}}",
+      "field": "Field",
+      "current": "Current value",
+      "restored": "Restored value",
+      "apply": "{count, plural, one {Undo # record} other {Undo # records}}",
+      "cancel": "Cancel",
+      "done": "{count, plural, one {Change undone in # record} other {Changes undone in # records}}",
+      "partial": "Only part of it could be undone. Check the history.",
+      "failed": "It could not be undone. Try again."
+    },
+    "denied": {
+      "title": "You do not have access to this",
+      "text": "Ask an administrator for permission if you need it."
+    },
+    "errors": {
+      "generic": "The action could not be completed. Try again."
     }
   }
 }

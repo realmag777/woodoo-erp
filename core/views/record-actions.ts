@@ -1,0 +1,248 @@
+// What the generic form and undo dialog ask of the server (DIRECTRICES 1.9, 2.4, 2.5, 3.6): save
+// a record from form data, preview the undo of an operation, apply it. Each takes the engine and
+// the signed-in actor; the app wraps them in server actions after authentication and the
+// same-origin check. Errors come back as localized text, never SQL or stack traces.
+import "server-only";
+
+import { z } from "zod";
+
+import { ChangeError } from "../changes";
+import type { FieldChange, UndoPreviewResult } from "../changes/types";
+import type { Actor } from "../db";
+import { DataError } from "../data/errors";
+import type { Engine } from "../engine";
+import { CoreError } from "../errors";
+import { formatValue } from "../fields/registry";
+import { parseInput, UNREADABLE } from "../fields/input";
+import type { ResolvedField } from "../fields/types";
+import { logger } from "../logger";
+import type { ModelSchema } from "../models/resolver";
+import { PermissionError } from "../permissions/errors";
+import { RecordError } from "../records/errors";
+
+import type { ViewContext } from "./format";
+import type { ApplyUndoState, SaveFormState, UndoChangeView, UndoPreviewView } from "./save-state";
+
+const log = logger.child({ area: "views" });
+
+const targetSchema = z.strictObject({
+  subject: z.string().max(64),
+  id: z.uuid(),
+});
+
+/** Localized text of a core error (permission, record, change, data) for a form or dialog. */
+export function errorText(error: unknown, context: ViewContext): string {
+  if (error instanceof PermissionError) return context.t("errors.permissions.forbidden");
+  if (error instanceof RecordError || error instanceof ChangeError || error instanceof DataError) {
+    const params = Object.fromEntries(
+      Object.entries(error.params).filter(([, value]) => typeof value !== "object"),
+    ) as Record<string, string | number>;
+    if (
+      error instanceof ChangeError &&
+      error.code === "undo_refused" &&
+      typeof params.reason === "string"
+    ) {
+      return context.t(params.reason);
+    }
+    return context.t(error.messageKey, params);
+  }
+  if (error instanceof CoreError) return context.t("views.errors.generic");
+  log.error("view action failed", { error });
+  return context.t("views.errors.generic");
+}
+
+/** The writable fields a form submits, in form order (built-in sections, then custom). */
+export function formFields(schema: ModelSchema): ResolvedField[] {
+  const keys = schema.form.flatMap((section) => section.rows.flat());
+  return keys
+    .map((key) => schema.field(key))
+    .filter((field): field is ResolvedField => !!field && field.writable);
+}
+
+/**
+ * Saves one record from a form: reads only the model's writable form fields, typed by their
+ * field types, and calls the record service (validation, permission, write, audit, one operation).
+ */
+export async function saveRecordFromForm(
+  engine: Engine,
+  actor: Actor,
+  formData: FormData,
+  context: ViewContext,
+): Promise<SaveFormState> {
+  const target = targetSchema.safeParse({
+    subject: formData.get("__subject"),
+    id: formData.get("__id"),
+  });
+  if (!target.success) return { status: "error", formError: context.t("views.errors.generic") };
+  const { subject, id } = target.data;
+
+  try {
+    const schema = await engine.resolver.getModelSchema(subject, actor);
+    if (!schema.access.update) throw new PermissionError("forbidden", { subject, level: "write" });
+
+    const values: Record<string, unknown> = {};
+    const fieldErrors: Record<string, string[]> = {};
+    for (const field of formFields(schema)) {
+      const raw = formData
+        .getAll(field.key)
+        .filter((entry): entry is string => typeof entry === "string");
+      const parsed = parseInput(
+        field,
+        field.type === "multichoice" ? raw : (raw[0] ?? null),
+        context,
+      );
+      if (parsed === UNREADABLE) {
+        const rule = field.type === "datetime" ? "invalidDate" : "invalidNumber";
+        fieldErrors[field.key] = [context.t(`validation.${rule}`)];
+        continue;
+      }
+      values[field.key] = parsed;
+    }
+    if (Object.keys(fieldErrors).length > 0) {
+      return { status: "error", fieldErrors, formError: context.t("errors.records.invalid") };
+    }
+
+    const result = await engine.records.save(actor, subject, { id, values });
+    if (!result.changed) return { status: "unchanged", operationId: null, savedAt: Date.now() };
+    return { status: "saved", operationId: result.operationId, savedAt: Date.now() };
+  } catch (error) {
+    if (error instanceof RecordError && error.code === "invalid" && error.issues.length > 0) {
+      const fieldErrors: Record<string, string[]> = {};
+      for (const issue of error.issues) {
+        const params = Object.fromEntries(
+          Object.entries(issue.params ?? {}).map(([name, value]) => [
+            name,
+            typeof value === "number" ? context.formatters.number(value) : String(value),
+          ]),
+        );
+        (fieldErrors[issue.field] ??= []).push(context.t(issue.messageKey, params));
+      }
+      return { status: "error", fieldErrors, formError: context.t("errors.records.invalid") };
+    }
+    return { status: "error", formError: errorText(error, context) };
+  }
+}
+
+// --- Undo ------------------------------------------------------------------------------------
+
+/** Field changes of a stored-column diff, labelled and formatted for people. */
+function describeChanges(
+  schema: ModelSchema,
+  changes: readonly FieldChange[],
+  context: ViewContext,
+): UndoChangeView[] {
+  const byColumn = new Map(
+    schema.fields
+      .filter((field) => field.storage.kind === "column")
+      .map((field) => [(field.storage as { column: string }).column, field]),
+  );
+  const show = (field: ResolvedField | undefined, value: unknown) =>
+    field ? formatValue(field, value, context) || "—" : "—";
+  const views: UndoChangeView[] = [];
+  for (const change of changes) {
+    if (change.field === "custom") {
+      const before = (change.before ?? {}) as Record<string, unknown>;
+      const after = (change.after ?? {}) as Record<string, unknown>;
+      for (const field of schema.custom) {
+        const key = (field.storage as { key: string }).key;
+        if (JSON.stringify(before[key] ?? null) === JSON.stringify(after[key] ?? null)) continue;
+        views.push({
+          field: context.label(field.label),
+          current: show(field, before[key]),
+          restored: show(field, after[key]),
+        });
+      }
+      continue;
+    }
+    const field = byColumn.get(change.field);
+    // Columns the actor cannot see are counted but not shown by value.
+    views.push({
+      field: field ? context.label(field.label) : change.field,
+      current: show(field, change.before),
+      restored: show(field, change.after),
+    });
+  }
+  return views;
+}
+
+const operationIdSchema = z.uuid();
+
+/** The undo preview of an operation, for the confirmation dialog (design.md 13.3). */
+export async function previewUndoForView(
+  engine: Engine,
+  actor: Actor,
+  operationId: unknown,
+  context: ViewContext,
+): Promise<UndoPreviewView> {
+  const id = operationIdSchema.safeParse(operationId);
+  if (!id.success) return { status: "refused", message: context.t("views.errors.generic") };
+  let preview: UndoPreviewResult;
+  try {
+    preview = await engine.changes.previewUndo(actor, id.data);
+  } catch (error) {
+    return { status: "refused", message: errorText(error, context) };
+  }
+  if (!preview.token || preview.count === 0) {
+    return { status: "nothing", message: context.t("changes.undo.nothingLeft") };
+  }
+  const schemas = new Map<string, ModelSchema>();
+  const schemaOf = async (subject: string) => {
+    if (!schemas.has(subject))
+      schemas.set(subject, await engine.resolver.getModelSchema(subject, actor));
+    return schemas.get(subject) as ModelSchema;
+  };
+  const items = [];
+  for (const item of preview.items) {
+    const schema = await schemaOf(item.subject);
+    items.push({
+      title: item.title ?? context.label(schema.label.singular),
+      changes: describeChanges(schema, item.changes, context),
+    });
+  }
+  const overwrites = [];
+  for (const warning of preview.overwrites.slice(0, 10)) {
+    const schema = await schemaOf(warning.subject);
+    overwrites.push({
+      title: warning.title ?? context.label(schema.label.singular),
+      fields: warning.fields.map((column) => {
+        const field = schema.fields.find(
+          (candidate) => candidate.storage.kind === "column" && candidate.storage.column === column,
+        );
+        return field ? context.label(field.label) : column;
+      }),
+    });
+  }
+  return {
+    status: "ready",
+    token: preview.token,
+    count: preview.count,
+    expiresAt: preview.expiresAt?.toISOString(),
+    items,
+    overwrites,
+  };
+}
+
+const applySchema = z.strictObject({
+  token: z.string().min(16).max(200),
+  count: z.number().int().min(1).max(100_000),
+});
+
+/** Applies a previewed undo with its token and exact count (13.1). */
+export async function applyUndoForView(
+  engine: Engine,
+  actor: Actor,
+  input: unknown,
+  context: ViewContext,
+): Promise<ApplyUndoState> {
+  const parsed = applySchema.safeParse(input);
+  if (!parsed.success) return { status: "error", message: context.t("views.errors.generic") };
+  try {
+    const result = await engine.changes.apply(actor, parsed.data.token, parsed.data.count);
+    if (result.status !== "applied") {
+      return { status: "error", message: context.t("views.undo.partial") };
+    }
+    return { status: "applied", message: context.t("views.undo.done", { count: result.applied }) };
+  } catch (error) {
+    return { status: "error", message: errorText(error, context) };
+  }
+}

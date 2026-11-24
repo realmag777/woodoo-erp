@@ -10,7 +10,7 @@ export const coreSlotNames = [
 
 export type CoreSlotName = (typeof coreSlotNames)[number];
 
-/** Slots per model, e.g. `record.contacts.actions`. */
+/** Slots per model, e.g. `record.crm.contact.actions` (the model's subject in the middle). */
 export type ModelSlotName =
   | `record.${string}.actions`
   | `record.${string}.tabs`
@@ -19,9 +19,11 @@ export type ModelSlotName =
 
 export type SlotName = CoreSlotName | ModelSlotName;
 
-// Model ids follow the module id format (lowercase, digits, underscore).
-const modelSlotPattern =
-  /^(?:record\.[a-z][a-z0-9_]*\.(?:actions|tabs)|list\.[a-z][a-z0-9_]*\.columns|form\.[a-z][a-z0-9_]*\.fields)$/;
+// The middle part is a subject: `<module>.<model>` or a single name (core/models/subject).
+const subject = String.raw`[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?`;
+const modelSlotPattern = new RegExp(
+  String.raw`^(?:record\.${subject}\.(?:actions|tabs)|list\.${subject}\.columns|form\.${subject}\.fields)$`,
+);
 
 export function isSlotName(name: string): name is SlotName {
   return (coreSlotNames as readonly string[]).includes(name) || modelSlotPattern.test(name);

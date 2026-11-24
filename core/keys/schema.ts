@@ -2,18 +2,19 @@
 // level and per capability / tool a boolean. Default {}: nothing.
 import { z } from "zod";
 
-import { keyForbiddenCapabilities, permissionLevels } from "../permissions/types";
+import { SUBJECT_MAX_LENGTH, subjectPattern } from "../models/subject";
+import { keyForbiddenSubjects, permissionLevels } from "../permissions/types";
 
 import { accessKeyTypes } from "./format";
 
-const subjectName = z.string().regex(/^[a-z][a-z0-9_]*$/);
+const subjectName = z.string().max(SUBJECT_MAX_LENGTH).regex(subjectPattern);
 // MCP tool and REST route names: no dots (DIRECTRICES 6.2).
 const toolName = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
 
-// The core admin capabilities (users, settings, modules, audit) belong to people only: a key
-// map never names them, as a capability or as a model (DIRECTRICES 2.6).
+// The core admin capabilities (users, settings, modules, audit) and the user records (core.user)
+// belong to people only: a key map never names them, as a capability or as a model (2.6).
 const notAdmin = subjectName.refine(
-  (name) => !(keyForbiddenCapabilities as readonly string[]).includes(name),
+  (name) => !(keyForbiddenSubjects as readonly string[]).includes(name),
   { error: "not_for_keys" },
 );
 
