@@ -1,0 +1,27 @@
+# Task brief — Stage 6: Module Facturación (`invoicing`)
+
+Depends on `sales` (and through it `crm`, `inventory`). SPEC "Module: Facturación"; DIRECTRICES 9.1–9.4 (numbering, locked issued invoices, tax data, no compliance claims), 3.6 (no undo of issued invoices).
+
+## Decisions already made
+
+1. **Models**: `invoicing.invoice` (series (from Settings series, 2.6), number null while draft, assigned **only on issue**, format `F2026-0001`; kind normal | rectifying (rectifies invoice id, reason, own series `R`); customer (crm contact, tax data **snapshotted** at issue: name, NIF/CIF, address — 9.3); source (order and/or delivery ids) or manual; dates (issue date, due date = issue + payment terms days); status draft | issued | paid | overdue | cancelled; totals cached as in sales); `invoicing.invoice_line` (same shape as order lines, reusing the sales totals library through `sales/api.ts`); `invoicing.payment` (invoice, date, amount (money), method: transfer | card | cash | direct debit, reference).
+2. **Numbering (9.2)**: table `app.invoicing_series_counters(series, year, last_number)`; issuing takes `SELECT … FOR UPDATE` on the counter row inside the issue transaction, so numbers are strictly consecutive with **no gaps** even under concurrency (a failed issue rolls back the increment). Drafts have no number. Test with parallel issues (e.g. 20 concurrent) → numbers 1..20 without gaps or duplicates.
+3. **Locking**: an issued invoice cannot be edited or deleted (DB trigger refusing updates except status/payment fields + RLS; `lockedReason` in the model adapter → UI shows read-only, record service refuses, undo refuses — 3.6, 9.2). Corrections only through a **rectifying invoice** (negative or replacing lines, references the original). "Cancel" of an issued invoice = issue a rectifying invoice for the full amount (no deletion).
+4. **Status**: paid when payments ≥ total; overdue computed (issued, unpaid, due date < today) — a nightly-safe computed status at read time (no job needed). Register payment = operation (undoable while the invoice stays consistent). Undo of issuing is refused (9.2).
+5. **From sales**: "Create invoice" on an order or delivery (lines from it, remaining uninvoiced quantities); sales order gets a `lockedReason` once invoiced via the `sales.order.locked_reason` filter (stage 5). Manual invoices too.
+6. **PDF** in the active language with company + customer tax data (snapshot), lines, totals per tax rate, due date, payment method info; rectifying invoices show the reference and reason; **no compliance claims** (no "Verifactu", no "factura electrónica conforme…" — 9.4); authenticated download route.
+7. **Dashboard widget**: unpaid and overdue totals (count + amount) and revenue this month (issued, net of rectifying). Customer card tab "Facturas".
+8. **Events** (`webhookEvents`): `invoicing.invoice.issued`, `invoicing.invoice.paid`, `invoicing.invoice.overdue` (emitted when first detected on read/scan; keep simple and idempotent). Timeline entries ("Invoice F2026-0012 created" on the order and customer).
+9. **Permissions**: admin/manager delete drafts; sales write drafts; **issuing requires capability `invoicing_issue`** (admin, manager); payments: manager/admin; readonly read.
+10. **Seed** (minimal): 4 issued invoices (2 paid, 1 overdue, 1 unpaid), 1 draft, 1 rectifying.
+
+## Acceptance criteria
+
+1. Unit/DB: numbering consecutive under concurrency (no gaps/duplicates), drafts unnumbered, issued immutable (direct SQL update refused, record service refused, undo refused), rectifying invoice flow, paid/overdue computation, totals per tax rate equal to the source order's, RLS + generated access suite + IDOR.
+2. E2E desktop + mobile: from a delivered order create an invoice → preview → issue (gets `F2026-000N`) → PDF (contains company and customer NIF, totals per rate, no compliance wording) → register a partial payment → status stays issued → second payment → paid; issued invoice has no edit controls and a direct POST of an edit is refused; create a rectifying invoice; dashboard widget numbers match; sales user cannot issue (no `invoicing_issue`).
+3. Grep of UI/docs/PDF templates: no tax-compliance claims (9.4).
+4. All checks green (typecheck, lint, format:check, test, test:e2e dev + prod, security, build, Linux).
+
+## DIRECTRICES sections
+
+1.1–1.9, 2.3–2.5, 3.1–3.6, 4.1–4.4, 5.1–5.5, 9.1–9.4, 12, 14.1, 14.2.

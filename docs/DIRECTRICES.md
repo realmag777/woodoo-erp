@@ -99,7 +99,7 @@ Rules every change to WooDoo must follow. The `testing` subagent checks Develop'
 
 ## 7. Repository hygiene
 
-7.1 Scripts in `package.json`: `dev`, `build`, `typecheck`, `lint`, `test`, `test:e2e`, `db:reset`, `db:seed`, `security`.
+7.1 Scripts in `package.json`: `dev`, `build`, `typecheck`, `lint`, `test`, `test:coverage`, `test:e2e`, `db:reset`, `db:seed`, `security`.
 
 7.2 `README.md` explains: what WooDoo is, how to run it locally from zero, the agent setup (Orchestrator, Develop, Testing) and links to these docs.
 
@@ -114,6 +114,8 @@ Rules every change to WooDoo must follow. The `testing` subagent checks Develop'
 8.2 Every user flow has an end-to-end test, including at least one wrong-input case.
 
 8.3 Tests run against local Supabase with seed data; they never depend on a cloud service. Each module ships the minimal seed its own tests need.
+
+8.4 Coverage gate: `npm run test:coverage` (Vitest, V8 provider) measures the server and logic code in `core/**/*.ts` and `modules/**/*.ts` (React components `*.tsx` are covered by the e2e suite and excluded, as are type-only files, test files and fixtures). The run fails below **80 % lines, 80 % statements, 80 % functions, 75 % branches** globally, and below **60 % lines for any single file**. Thresholds are only raised, never lowered; an excluded file needs a one-line reason in the config. Testing runs it on every task and reports the numbers.
 
 ## 9. Business rules (Spain)
 
