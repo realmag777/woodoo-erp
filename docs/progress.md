@@ -4,7 +4,7 @@ Updated: 2026-11-24
 
 ## Current stage
 
-**Stage 2 — Core**: 2.1–2.5 and 2.6a done; 2.6b (users admin, last-admin guard, module manager) next. Stages 0 and 1 done (tags `stage-0`, `stage-1`).
+**Stage 2 — Core**: 2.1–2.6 done; 2.7 (app shell) in progress. Stages 0 and 1 done (tags `stage-0`, `stage-1`).
 
 ## Stages
 
@@ -23,6 +23,8 @@ Updated: 2026-11-24
 | 10 | Deployment readiness (prepare only, no cloud) | pending |
 
 ## Done
+
+- 2.6b Users admin at /settings/users (create with setup e-mail or password, reset e-mail, deactivate = sessions ended + keys disabled, reactivate), last-admin guard on every path, module manager at /settings/modules (empty state until stage 3), audited module state and role overrides, sliding-window rate limiter — Testing PASS in round 3.
 
 - 2.6a Company settings (Ferretería Albaida S.L., NIF/CIF check, EUR, IVA 21/10/4/0, series F and R), Languages page with default language (profile → cookie → default → es), logo upload to a private bucket with content sniffing, "My profile" for every role (own name and language, undoable), forged system actor refused, real 307/404 from the proxy, settings navigation from the slot with tested i18n keys — Testing PASS in round 2.
 
@@ -65,10 +67,11 @@ Updated: 2026-11-24
 
 ## Next
 
-- 2.6b (`docs/briefs/02.6-i18n-settings-modules.md`, decisions 4–5 and the carry-overs), then 2.7, 2.8 and stage 3. Carry-overs from 2.4 are written into the briefs of 2.5, 2.6, 2.7, 3, 4 and 7.
+- 2.7 (`docs/briefs/02.7-app-shell.md`), then 2.8, 2.8 and stage 3. Carry-overs from 2.4 are written into the briefs of 2.5, 2.6, 2.7, 3, 4 and 7.
 
 ## Stubs (deliberate simplifications for the localhost demo)
 
+- Role overrides: service and tests only, no permissions page (not in scope; admin-equivalence is stated on the users pages).
 - Settings: no "remove logo" button (upload a new one instead); old logo objects are kept for undo, cleanup comes with stage 4.
 - Custom fields: `position` orders fields inside the "Custom fields" form section only; placing them between built-in sections is not offered (2.5).
 

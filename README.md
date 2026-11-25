@@ -80,6 +80,8 @@ No variable has the `NEXT_PUBLIC_` prefix: Supabase is used only from server cod
 | `npm run env:local`                          | Write `.env.local` from `supabase status`                                                                     |
 | `npm run security`                           | Secret scan + dependency audit + security unit tests                                                          |
 
+Before every `npm test` / `npm run test:coverage` run, the global test setup puts the demo users' roles and active flags back as `supabase/seed-users.json` defines them, so a role you change on a demo account by hand is reset by the next test run.
+
 Layout:
 
 - `app/` — Next.js App Router
