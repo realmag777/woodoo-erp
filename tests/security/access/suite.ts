@@ -5,7 +5,9 @@
 // with the role's claims, and through the HTTP surface (CSV route, form server action). Adding a
 // model adds its cases. Hand-written parts are only the seeding of models whose rows cannot be
 // inserted generically (core.user needs an auth user; a module state, a module id; a role
-// permission, a declared subject) and the update of models whose title is not free text.
+// permission, a declared subject) and the update of models whose title is not free text. A
+// required relation gets a record of its target, seeded the same generic way (a person for
+// `core.user`: the admin test user, who reads every model).
 import { randomUUID } from "node:crypto";
 
 import { withActor, type Actor, type Tx } from "@/core/db";
@@ -29,6 +31,8 @@ export interface Outcome {
   readonly action: Action;
   readonly expected: boolean;
   readonly actual: boolean;
+  /** What the case checks when the action alone does not say (e.g. the soft delete). */
+  readonly detail?: string;
 }
 
 const rank: Record<PermissionLevel, number> = { none: 0, read: 1, write: 2, delete: 3 };
@@ -52,10 +56,19 @@ export function expectedAccess(definition: ModelDefinition, role: Role): Record<
   };
 }
 
-/** What the database alone allows under RLS (no app-level operation flags). */
+/**
+ * What the database alone allows under RLS (no app-level operation flags). A soft delete — a
+ * change of `deleted_at` inside an open operation — needs the delete level (the soft-delete guard
+ * of every module table, app.enable_soft_delete_guard).
+ */
 export function expectedDatabase(definition: ModelDefinition, role: Role) {
   const level = rank[defaultLevel(definition, role)];
-  return { read: level >= rank.read, create: level >= rank.write, update: level >= rank.write };
+  return {
+    read: level >= rank.read,
+    create: level >= rank.write,
+    update: level >= rank.write,
+    softDelete: level >= rank.delete,
+  };
 }
 
 // --- Sample data from the field types ----------------------------------------------------------
@@ -87,7 +100,84 @@ function sampleValue(field: ResolvedField, tag: string): unknown {
     case "tags":
       return ["a"];
     case "relation":
-      return null;
+      return relationSamples.get(field.target) ?? null;
+  }
+}
+
+/**
+ * Removes what the suite wrote into module tables (their rows stay otherwise, unlike the fixture
+ * model's table): rows whose title the suite gave — "Muestra …" (seeded and created), "Cambio …"
+ * (service update), "Formulario …" (form update). Models that point at others go first. A system
+ * job, like the seeding.
+ */
+export async function removeModuleRows(
+  engine: Engine,
+  definitions: readonly ModelDefinition[],
+): Promise<void> {
+  const modelsOfModules = definitions.filter(
+    (definition) => !definition.subject.startsWith("core.") && definition.table.startsWith("app."),
+  );
+  const pointsAt = (from: ModelDefinition, to: ModelDefinition) =>
+    from !== to &&
+    engine.models
+      .builtinFields(from.subject)
+      .some((field) => field.type === "relation" && field.target === to.subject);
+  // Dependents first: a model that points at another is removed before it.
+  const ordered = [...modelsOfModules].sort((a, b) =>
+    pointsAt(a, b) ? -1 : pointsAt(b, a) ? 1 : 0,
+  );
+  const remaining = [...ordered];
+  for (let pass = 0; pass < ordered.length && remaining.length > 0; pass++) {
+    for (const definition of [...remaining]) {
+      const titleField = engine.models
+        .builtinFields(definition.subject)
+        .find((field) => field.key === definition.titleField) as ResolvedField;
+      const title = ident(columnOf(titleField));
+      try {
+        await asSystem((tx) =>
+          runQuery(
+            tx as unknown as Tx,
+            sql`delete from ${ident(definition.table)}
+              where ${title} like 'Muestra %' or ${title} like 'Cambio %'
+                or ${title} like 'Formulario %'`,
+          ),
+        );
+        remaining.splice(remaining.indexOf(definition), 1);
+      } catch {
+        // Still referenced by a model not removed yet: the next pass.
+      }
+    }
+  }
+}
+
+/** A record of each target of a required relation (see prepareRelationSamples), by subject. */
+const relationSamples = new Map<string, string>();
+
+/**
+ * Seeds one record of every model a required relation points at (recursively, for targets with
+ * required relations of their own), so sample values of every model are valid. People
+ * (`core.user`) are `person`, an active admin.
+ */
+export async function prepareRelationSamples(
+  engine: Engine,
+  definitions: readonly ModelDefinition[],
+  person: string,
+): Promise<void> {
+  relationSamples.set("core.user", person);
+  const ensure = async (subject: string, path: readonly string[]): Promise<void> => {
+    if (relationSamples.has(subject) || path.includes(subject)) return;
+    const target = engine.models.get(subject);
+    if (!target) return;
+    for (const field of engine.models.builtinFields(subject)) {
+      if (field.type === "relation" && field.required)
+        await ensure(field.target, [...path, subject]);
+    }
+    relationSamples.set(subject, await seedGeneric(engine, target, `rel-${subject}`));
+  };
+  for (const definition of definitions) {
+    for (const field of engine.models.builtinFields(definition.subject)) {
+      if (field.type === "relation" && field.required) await ensure(field.target, []);
+    }
   }
 }
 
@@ -298,6 +388,8 @@ export interface DatabaseObservation {
   readonly update: boolean;
   /** A hard DELETE removed the row (never expected: models soft-delete). */
   readonly hardDelete: boolean;
+  /** Inside an open operation, a change of `deleted_at` went through (null: no soft delete). */
+  readonly softDelete: boolean | null;
 }
 
 export async function observeDatabase(
@@ -363,7 +455,32 @@ export async function observeDatabase(
     ),
   );
 
-  return { read: (visible[0]?.n ?? 0) === 1, create, update, hardDelete: (still?.n ?? 0) === 0 };
+  // A soft delete as the record service would make it: inside an open operation, so only RLS and
+  // the soft-delete guard can refuse it (operation_begin itself needs write on the model).
+  let softDelete: boolean | null = null;
+  if (definition.softDelete) {
+    let softRows = 0;
+    const softError = await attempt(actor, async (tx) => {
+      await runQuery(
+        tx,
+        sql`select app.operation_begin('save', ${definition.subject}, '{}'::jsonb)`,
+      );
+      const rows = await runQuery(
+        tx,
+        sql`update ${table} set deleted_at = now() where ${id} = ${targetId}::uuid returning 1`,
+      );
+      softRows = rows.length;
+    });
+    softDelete = softError === null && softRows > 0;
+  }
+
+  return {
+    read: (visible[0]?.n ?? 0) === 1,
+    create,
+    update,
+    hardDelete: (still?.n ?? 0) === 0,
+    softDelete,
+  };
 }
 
 /** A unique table name for a fixture model. */

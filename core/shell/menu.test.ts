@@ -168,7 +168,7 @@ describe("breadcrumbs", () => {
 
 describe("breadcrumb labels", () => {
   it("name only what the person may open", async () => {
-    const granted = new Set(["core.user:read"]);
+    const granted = new Set(["core.user:read", "x.stage:read"]);
     const labels = await visibleCrumbLabels({
       menu: [
         { href: "/", label: "Panel" },
@@ -188,8 +188,17 @@ describe("breadcrumb labels", () => {
         },
       ],
       models: [
-        { subject: "core.user", recordPath: "/settings/users", label: { singular: "k.user" } },
+        {
+          subject: "core.user",
+          recordPath: "/settings/users",
+          label: { singular: "k.user", plural: "k.users.plural" },
+        },
         { subject: "crm.contact", recordPath: "/crm/contacts", label: { singular: "k.contact" } },
+        {
+          subject: "x.stage",
+          recordPath: "/settings/x-stages",
+          label: { singular: "k.stage", plural: "k.stages" },
+        },
         { subject: "core.settings", label: { singular: "k.settings" } },
       ],
       can: ({ subject, level }) => granted.has(`${subject}:${level}`),
@@ -197,12 +206,14 @@ describe("breadcrumb labels", () => {
     });
     expect(labels).toEqual({
       paths: {
+        // A model's list is named by its plural, unless a section or menu item names the path.
+        "/settings/x-stages": "t:k.stages",
         "/settings/profile": "t:k.profile",
         "/settings/users": "t:k.users",
         "/": "Panel",
         "/settings": "Ajustes",
       },
-      records: { "/settings/users": "t:k.user" },
+      records: { "/settings/users": "t:k.user", "/settings/x-stages": "t:k.stage" },
     });
   });
 });

@@ -39,6 +39,7 @@ export const undoRefusalKeys = {
   notSupported: "changes.undo.notSupported",
   recordMissing: "changes.undo.recordMissing",
   nothingLeft: "changes.undo.nothingLeft",
+  othersCreation: "changes.undo.othersCreation",
 } as const;
 
 /** i18n key of a batch that failed for a reason other than an excluded record. */

@@ -369,11 +369,59 @@ The shared foundation of WooDoo. It knows nothing about specific modules (DIRECT
   "@" people picker — an ARIA combobox on the text area, written by hand: Base UI Autocomplete
   takes the arrow keys of a text area —, entry, note body, relative time).
 - `RecordView` takes `timeline` (the server actions) and `tab`: from 1280 px the timeline is a
-  360 px side panel; below, the last tab "Activity" (`?tab=activity`). Notification links lead to
+  360 px side panel; below, the last tab "History" (`?tab=activity`; "Activity" until stage 3a). Notification links lead to
   `<recordPath>/<id>?tab=activity#note-<id>`.
 - `shell/components/notifications-bell.tsx` — unread count every 60 s while the tab is visible
   (and when it becomes visible), popover from 1024 px, full-height drawer below, "Mark all as read",
   opening an item re-checks the record (refused state otherwise).
 - `records/service.ts` `remove(…, { internal, summary })` for internal-only adapters (notes).
+
+## What modules need from the core (stage 3a)
+
+Generic extension points added with the first module (crm), none of them module-specific:
+
+- Database (`supabase/migrations/20261201120000_*`): `app.enable_soft_delete_guard(table, subject)`
+  — a change of `deleted_at` needs `app.can(subject, 'delete')`, except an undo by the same actor
+  (same person, same key or none) cancelling a record their own undone operation created
+  (`app.undo_cancels_created`; `changes/engine.ts` `checkCancelRights` refuses another's at the
+  preview, reason `changes.undo.othersCreation`, for adapters with `cancelSoftDeletes`);
+  `app.subject_people(subject, ids)` — the active people whose role reads a subject, for relations
+  to people (options and names), answered only for models flagged `people` in
+  `app.core_permission_subjects` (a relation to `core.user`, written by the permission sync).
+- Module pages without files under app/ (`modules/routes.ts` `resolveModuleRoute`, manifest
+  `pages`, `views/module-page.ts` `ModulePageProps`): the app's generic routes
+  (`app/(app)/[module]/[...path]`, `app/(app)/settings/[...path]`) render a model's list, record
+  and new record, or a module's own page; `auth/proxy-routes.ts` lists the core's own pages
+  (`corePages`, checked against the app's route files) and answers 404 — rewriting to
+  `NOT_FOUND_PATH`, which no route serves — for any other path no enabled module serves; the
+  proxy reads module states through `db/proxy-reads.ts` (as `anon`, its own one-connection client,
+  10 s cache) and `modules/enabled.ts` `effectiveEnabled` (shared with the registry).
+- `shell/early-shortcut.ts`: a Ctrl/Cmd+K pressed before the shell hydrates is kept by a tiny async
+  script (served at `/api/shell/early-shortcut`, loaded with the CSP nonce) and opens the palette
+  on hydration.
+- The timeline's tab and panel are "Historial" / "History", so a module's "Activities" tab never
+  reads like it.
+- `i18n/module-messages.ts` + `i18n/request.ts` `createRequestConfig(manifests)`: each module's
+  catalogs (`messages` of its manifest) under its id in next-intl; the app's request config is
+  `app/_server/i18n-request.ts`, and the shell hands the module namespaces to the browser.
+- `modules/`: manifest `messages`; `ctx.emit` for a module's own declared events.
+- `slots/`: `tab: { id, label }` for `record.<subject>.tabs` entries (`slot_tab_invalid`
+  otherwise); `views/record/record-view.tsx` lays out their links and renders the current one's
+  component (`RecordTabProps`); `views/related-list.tsx` lists the records of a model that point
+  at one record (strict filter, "View all", "New" with the relation preset).
+- `views/record/create-view.tsx` + `FormView` `createdBasePath` + `saveRecordFromForm` with an
+  empty `__id`: the generic page of a new record (`<recordPath>/new`, presets from the query for
+  relation and choice fields); after the save, the new record's page with `?created=<operation>`,
+  whose `CreatedNotice` shows "Created" with "Undo" (back to the list once undone). `ListView`
+  `createHref`: the "New" button and the empty state's action.
+- `fields/types.ts` relation `where` (checked against the target by `validateRelationTargets`),
+  `data/service.ts` `relationOptions(actor, subject)` (forms and list filters; up to 200 by title,
+  under RLS; people through `app.subject_people`, which also names them in `relationTitles`).
+- `models/types.ts` `constraintMessages` and `records/db-errors.ts`
+  `registerConstraintMessages`: a module's named database refusals (`<module>_…`, keys of its
+  catalog), under the field at fault; registered when an engine is built.
+- `shell/breadcrumbs.ts`: a model's list path is named by its plural label unless a menu item or
+  Settings section names it (a module's Settings section page).
+- `db/transaction.ts`: system job `modules-seed` (`scripts/db/seed-modules.mts`).
 
 Core translations live in `messages/` at the repository root.

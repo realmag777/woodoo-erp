@@ -46,6 +46,7 @@ export const systemJobs = [
   "company-logo-read",
   "users-create",
   "users-password-reset",
+  "modules-seed",
 ] as const;
 export type SystemJob = (typeof systemJobs)[number];
 

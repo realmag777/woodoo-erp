@@ -26,6 +26,11 @@ export interface PermissionSubject {
   readonly keyAllowed: boolean;
   /** A model with a record page: its records have a timeline (notes, mentions; stage 2.8). */
   readonly timeline: boolean;
+  /**
+   * A model with a relation to people (`core.user`, e.g. an owner): its readers may see the
+   * names of the people who read it (app.subject_people, stage 3a). No other subject answers.
+   */
+  readonly people: boolean;
 }
 
 export interface RolePermissionRow {
@@ -89,6 +94,7 @@ export function computePermissionDefaults(
         kind: "capability",
         keyAllowed: !isKeyForbidden(capability),
         timeline: false,
+        people: false,
       },
     ]),
   );
@@ -114,6 +120,9 @@ export function computePermissionDefaults(
         kind: "model",
         keyAllowed: (model.keyAccess ?? true) && !isKeyForbiddenSubject(model.subject),
         timeline: typeof model.recordPath === "string",
+        people: Object.values(model.fields).some(
+          (field) => field.type === "relation" && field.target === "core.user",
+        ),
       });
       for (const [role, level] of Object.entries(model.permissions ?? {})) {
         if (!isRole(role) || role === "admin") invalid(module, `unknown role "${role}"`);
@@ -139,6 +148,7 @@ export function computePermissionDefaults(
         kind: "capability",
         keyAllowed: keyAllowed.includes(capability),
         timeline: false,
+        people: false,
       });
       own.add(capability);
     }

@@ -6,6 +6,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import es from "../messages/es.json";
+import crmEs from "../modules/crm/i18n/es.json";
 
 import { closeHelpers, demoUser, signIn } from "./helpers/auth";
 import { lockSettings, unlockSettings } from "./helpers/settings";
@@ -84,8 +85,11 @@ test("the Settings sections raise no CSP violation and no console error", async 
   await page.getByRole("button", { name: s.invoiceSeries.add }).click();
   await expect(page.getByRole("switch").first()).toBeVisible();
 
+  // The module manager lists the installed modules (crm since stage 3), each with its switch.
   await page.goto("/settings/modules");
-  await expect(page.getByText(s.modules.emptyTitle)).toBeVisible();
+  await expect(
+    page.getByRole("switch", { name: s.modules.switch.replace("{name}", crmEs.module.name) }),
+  ).toBeVisible();
 
   expect(problems).toEqual([]);
 });

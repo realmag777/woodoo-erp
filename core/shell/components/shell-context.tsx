@@ -14,6 +14,7 @@ import type {
   OpenNotificationResult,
 } from "@/core/timeline/types";
 
+import { takeEarlyPaletteRequest } from "../early-shortcut";
 import { shortcutOf } from "../shortcuts";
 
 /** Server actions the app hands to the shell (core never imports app code). */
@@ -82,6 +83,11 @@ export function ShellProvider({
       }
     }
     window.addEventListener("keydown", onKeyDown);
+    // A Ctrl/Cmd+K pressed before this listener existed (early-shortcut.ts): open now.
+    if (takeEarlyPaletteRequest(window as unknown as Record<string, unknown>)) {
+      // After this commit, as the press itself would have done.
+      queueMicrotask(() => setPaletteOpen(true));
+    }
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 

@@ -17,6 +17,7 @@ import { PermissionError } from "@/core/permissions";
 import { RecordError } from "@/core/records";
 import { createAllTypesModel, type AllTypesModel } from "@/tests/fixtures/models/all-types";
 import {
+  asSystem,
   closeFixtureDb,
   createTestUser,
   deleteTestUsers,
@@ -231,12 +232,30 @@ describe.skipIf(skipDb)("model engine", () => {
         colors: ["red", "blue"],
         owner: admin.userId,
       });
-      // The manager may not read core.user: no title leaks.
-      expect(result.relationTitles.size).toBe(0);
+      // The manager may not read core.user, but names the people who work on this model
+      // (app.subject_people: active, role reads it) — the admin is one.
+      expect(result.relationTitles.get(admin.userId)).toBe("Prueba admin");
       const asAdmin = await engine.data.list(admin.actor, model.subject, {
         filters: [{ field: "owner", operator: "not_empty", values: [] }],
       });
       expect(asAdmin.relationTitles.get(admin.userId)).toBe("Prueba admin");
+    });
+
+    it("names no one outside the model's people: no title leaks", async () => {
+      // The readonly role may not read the fixture model: its name is not the manager's to see.
+      const [outsider] = await model.seed([{ name: "Fila ajena", owner: readonly.userId }]);
+      const result = await engine.data.list(manager.actor, model.subject, {
+        filters: [{ field: "owner", operator: "in", values: [readonly.userId] }],
+      });
+      expect(result.rows.map((row) => row.id)).toEqual([outsider]);
+      expect(result.relationTitles.size).toBe(0);
+      // The relation's options are the model's people, never the outsider.
+      const options = (await engine.data.relationOptions(manager.actor, model.subject)).get(
+        "owner",
+      );
+      expect(options?.map((option) => option.value)).toContain(admin.userId);
+      expect(options?.map((option) => option.value)).not.toContain(readonly.userId);
+      await asSystem((tx) => tx`delete from ${tx(model.table)} where id = ${outsider as string}`);
     });
 
     it("refuses a role without read", async () => {

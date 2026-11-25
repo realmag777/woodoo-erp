@@ -34,6 +34,26 @@ export interface SlotLink {
   readonly section?: "main" | "end";
 }
 
+/**
+ * A tab of a record page (`record.<subject>.tabs`, docs/design.md 11.3): the core lays out its
+ * link (`?tab=<id>`) after "Details", and renders the entry's component as the tab's content
+ * when it is the current one.
+ */
+export interface SlotTab {
+  /** ^[a-z][a-z0-9-]{0,39}$, unique on the page; "details" and "activity" are the core's. */
+  readonly id: string;
+  /** i18n key of the label (also listed in `i18nKeys`). */
+  readonly label: string;
+}
+
+const tabIdPattern = /^[a-z][a-z0-9-]{0,39}$/;
+const reservedTabIds: readonly string[] = ["details", "activity"];
+
+/** Whether `slot` is a record page's tab slot. */
+export function isTabSlot(slot: string): boolean {
+  return slot.startsWith("record.") && slot.endsWith(".tabs");
+}
+
 /** Columns a `dashboard.widgets` entry spans at ≥ 1024 px (docs/design.md 11.6). */
 export type WidgetSpan = 3 | 6 | 12;
 
@@ -53,6 +73,8 @@ export interface SlotOptions {
   readonly link?: SlotLink;
   /** `dashboard.widgets` only: grid columns at ≥ 1024 px, default 3 (a KPI). */
   readonly span?: WidgetSpan;
+  /** Required for `record.<subject>.tabs` entries (see SlotTab); ignored elsewhere. */
+  readonly tab?: SlotTab;
 }
 
 /** Slots whose entries must list their i18n keys. */
@@ -91,6 +113,7 @@ export interface SlotEntry {
   readonly i18nKeys?: readonly string[];
   readonly link?: SlotLink;
   readonly span?: WidgetSpan;
+  readonly tab?: SlotTab;
 }
 
 export interface SlotRegistrar {
@@ -126,7 +149,7 @@ export function createSlots<Ctx>(options: SlotsOptions<Ctx>): Slots<Ctx> {
     registerSlot(
       slot,
       component,
-      { priority = DEFAULT_PRIORITY, permission, i18nKeys, link, span } = {},
+      { priority = DEFAULT_PRIORITY, permission, i18nKeys, link, span, tab } = {},
     ) {
       if (!isSlotName(slot)) {
         throw new CoreError("slot_invalid_name", "errors.slots.invalidName", { slot });
@@ -137,6 +160,16 @@ export function createSlots<Ctx>(options: SlotsOptions<Ctx>): Slots<Ctx> {
       const linked = slotsWithLinks.includes(slot);
       if (linked && (!link || !isOnSitePath(link.href) || !(i18nKeys ?? []).includes(link.label))) {
         throw new CoreError("slot_link_invalid", "errors.slots.linkInvalid", { slot });
+      }
+      const tabbed = isTabSlot(slot);
+      if (
+        tabbed &&
+        (!tab ||
+          !tabIdPattern.test(tab.id) ||
+          reservedTabIds.includes(tab.id) ||
+          !(i18nKeys ?? []).includes(tab.label))
+      ) {
+        throw new CoreError("slot_tab_invalid", "errors.slots.tabInvalid", { slot });
       }
       lists.add(slot, owner, priority, {
         slot,
@@ -149,6 +182,7 @@ export function createSlots<Ctx>(options: SlotsOptions<Ctx>): Slots<Ctx> {
           ? { link: { href: link.href, label: link.label, section: link.section ?? "main" } }
           : {}),
         ...(slot === "dashboard.widgets" && span ? { span } : {}),
+        ...(tabbed && tab ? { tab: { id: tab.id, label: tab.label } } : {}),
       });
     },
   });

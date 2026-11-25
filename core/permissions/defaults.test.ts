@@ -201,7 +201,25 @@ describe("people-only models", () => {
       keyAllowed: false,
       // A record page (/settings/users): its records have a timeline.
       timeline: true,
+      // No relation to people of its own.
+      people: false,
     });
+  });
+
+  it("flags the models with a relation to people, and only those", async () => {
+    const { userModel } = await import("../models/user");
+    const people = computePermissionDefaults(
+      [],
+      [
+        {
+          ...userModel,
+          subject: "t_people.thing",
+          fields: { owner: { type: "relation", label: "a.b", target: "core.user" } },
+        },
+      ],
+    ).subjects;
+    expect(people.find((s) => s.subject === "t_people.thing")?.people).toBe(true);
+    expect(people.filter((s) => s.people).map((s) => s.subject)).toEqual(["t_people.thing"]);
   });
 
   it("gives a timeline only to models with a record page", () => {

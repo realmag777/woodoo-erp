@@ -1,0 +1,20 @@
+// Record page tabs of the crm module (slot `record.<subject>.tabs`, docs/design.md 11.3): a
+// contact's deals and activities, a deal's activities — the core's related list of each model,
+// filtered by the relation to the record. Other modules add their tabs ("Orders", "Invoices") to
+// the contact card through the same slot.
+import type { RecordTabProps } from "@/core/views/record/record-view";
+import { RelatedList } from "@/core/views/related-list";
+
+export function ContactDealsTab(props: RecordTabProps) {
+  return <RelatedList {...props} subject="crm.deal" field="contact" title="crm.tabs.deals" />;
+}
+
+export function ContactActivitiesTab(props: RecordTabProps) {
+  return (
+    <RelatedList {...props} subject="crm.activity" field="contact" title="crm.tabs.activities" />
+  );
+}
+
+export function DealActivitiesTab(props: RecordTabProps) {
+  return <RelatedList {...props} subject="crm.activity" field="deal" title="crm.tabs.activities" />;
+}

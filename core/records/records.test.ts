@@ -6,7 +6,7 @@ import { getMessages, locales } from "@/messages";
 
 import { createAdapterRegistry, requireAdapter, type ModelAdapter } from "./adapter";
 import { isWriteContext } from "./context";
-import { translateWriteError } from "./db-errors";
+import { constraintMessage, registerConstraintMessages, translateWriteError } from "./db-errors";
 import { RecordError, recordErrorMessageKeys } from "./errors";
 import { createPostgresOutbox } from "./outbox";
 import { canonicalJson, changedEntries, sameValue } from "./values";
@@ -77,6 +77,28 @@ describe("write errors", () => {
     expect(translated).toBeInstanceOf(type);
     expect(translated).toMatchObject({ code: expected, params: { subject: "t_one" } });
     expect((translated as Error).message).not.toContain("secret");
+  });
+
+  it("names a model's refusal by its constraint, under its field, never replacing the core's", () => {
+    registerConstraintMessages({
+      t_mod_rule: { messageKey: "t_mod.errors.rule", field: "reason" },
+      t_mod_record: { messageKey: "t_mod.errors.record" },
+      core_profiles_last_admin: { messageKey: "t_mod.errors.hijack" },
+    });
+    const named = (constraint: string) =>
+      Object.assign(dbError("23514"), { constraint_name: constraint });
+    expect(translateWriteError(named("t_mod_rule"), "t_mod.thing")).toMatchObject({
+      code: "invalid",
+      issues: [{ field: "reason", messageKey: "t_mod.errors.rule" }],
+    });
+    expect(translateWriteError(named("t_mod_record"), "t_mod.thing")).toMatchObject({
+      issues: [{ field: "values", messageKey: "t_mod.errors.record" }],
+    });
+    expect(constraintMessage(named("core_profiles_last_admin"))).toEqual({
+      messageKey: "users.errors.lastAdmin",
+    });
+    expect(constraintMessage(named("t_mod_unknown"))).toBeNull();
+    expect(constraintMessage(new Error("x"))).toBeNull();
   });
 
   it("passes anything else through", () => {

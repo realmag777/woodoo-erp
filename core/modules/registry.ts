@@ -9,6 +9,7 @@ import type { PermissionChecker } from "../permissions/types";
 import { createSlots, type Slots } from "../slots";
 
 import { moduleContext } from "./context";
+import { effectiveEnabled } from "./enabled";
 import { ModuleError } from "./errors";
 import { resolveOrder } from "./order";
 import type { ModuleStateChange, ModuleStateStore } from "./state";
@@ -68,16 +69,8 @@ export async function createModuleRegistry<Ctx>(
   let enabled = new Set<string>();
 
   const refresh = async () => {
-    const stored = await stateStore.getEnabled();
-    const next = new Set<string>();
     // In dependency order: a module counts as enabled only if all its dependencies are.
-    for (const manifest of ordered) {
-      const wanted = stored[manifest.id] ?? true;
-      if (wanted && (manifest.dependencies ?? []).every((dependency) => next.has(dependency))) {
-        next.add(manifest.id);
-      }
-    }
-    enabled = next;
+    enabled = effectiveEnabled(ordered, await stateStore.getEnabled());
   };
 
   const isEnabled = (id: string) => enabled.has(id);
@@ -135,6 +128,7 @@ export async function createModuleRegistry<Ctx>(
     const { ctx, close } = moduleContext(manifest, {
       hooks: hooks.forOwner(manifest.id),
       slots: slots.forOwner(manifest.id),
+      emit: (event, payload, context) => hooks.emit(event, payload, context),
       dependencyApi,
     });
     try {

@@ -10,15 +10,32 @@ Lint enforces it: from another module only `api.ts` may be imported, and `manife
 
 Files of a module:
 
-- `manifest.ts` — `defineModule({ id, name, version, dependencies, models, hooks, slots,
-mcpTools, restRoutes, webhookEvents, permissions, api, register })` from `@/core/modules`.
+- `manifest.ts` — `defineModule({ id, name, version, messages, dependencies, models, hooks,
+slots, mcpTools, restRoutes, webhookEvents, permissions, api, register })` from `@/core/modules`.
   `register(ctx)` receives registration tagged with the module id (`ctx.addAction`,
-  `ctx.addFilter`, `ctx.on`, `ctx.registerSlot`, `ctx.getModuleApi`); it may only use the hooks
-  and slots the manifest lists, and only the APIs of its dependencies. Registration calls work
-  only while `register` runs; `ctx.getModuleApi` stays usable in callbacks.
+  `ctx.addFilter`, `ctx.on`, `ctx.registerSlot`, `ctx.getModuleApi`, `ctx.emit`); it may only use
+  the hooks and slots the manifest lists, and only the APIs of its dependencies. Registration calls
+  work only while `register` runs; `ctx.getModuleApi` and `ctx.emit` stay usable in callbacks.
+  `ctx.emit` emits only the module's own events (`<module id>.…`) that `hooks` lists — e.g. from
+  the handler of `record.<subject>.saved`, passing on the write context it received, so the event
+  reaches the outbox in the write's transaction.
+  The manifest is also read by `proxy.ts` (record paths): load database code and React on first
+  use (`{ lazy: () => import("./ui/…") }` slot components, dynamic imports in handlers and in the
+  API's functions), never at the top of the manifest.
+- `messages` — the module's catalogs, `{ es, en }` imported from `i18n/es.json` and
+  `i18n/en.json`. The core loads them into next-intl under the module's id, on the server and in
+  the browser (`core/i18n/module-messages.ts`): the key `crm.menu.contacts` is `menu.contacts` in
+  modules/crm/i18n/*.json.
 - `hooks.ts` — the module's hook and event names, added to `@/core/hooks/registry` by module
   augmentation.
 - `api.ts` — the public API, its type added to `ModuleApiMap` in `@/core/modules/types`.
+  Every function takes the actor and runs as it (`withActor`, read permission first): another
+  module never gets more than its caller may see.
+- `seed.mts` (optional) — `export async function seed(tx, { users })`: the minimal data the
+  module's own tests and a first look need (DIRECTRICES 8.3), idempotent (fixed ids, `on conflict
+do nothing`). `npm run db:seed-modules` (part of `db:seed` and `db:reset`, after the demo users)
+  runs it in a system transaction; `users` maps the demo users' e-mails to their ids.
+- `tests/` — the module's own tests (Vitest), next to its code.
 
 Models (DIRECTRICES 1.6):
 
@@ -29,6 +46,16 @@ recordPath?, lockedReason?, undoStrategy?, dataColumns? })` from `@/core/models/
   `permissions.defaults` hold capabilities only). Field types and their behaviour come from the
   field type registry (`@/core/fields`). The core builds the list and record pages, filters, CSV
   export and the record-service adapter from it; the generated access-control suite covers it.
+- A relation field may narrow what forms and filters offer with `where` (equality on stored
+  choice or text fields of the target: a person's company `{ kind: "company" }`); the database keeps
+  the rule. A relation to people (`target: "core.user"`, an owner, an assignee) offers — and names
+  — the active people whose role reads the model (`app.subject_people`), since only the admin
+  reads `core.user`.
+- Rules the definition cannot express live in the module's migration as guards that raise with
+  `constraint = '<module>_…'` (a check violation); the definition maps each name to a key of the
+  module's catalog and, when one field is at fault, the field: `constraintMessages:
+{ crm_deals_lost_reason: { messageKey: "crm.errors.lostReason", field: "lost_reason" } }`. Forms,
+  MCP and REST then show the message under that field.
 - Subjects are `<module>.<model>` everywhere (permissions, audit, operations, events, slots
   `list.<subject>.columns`…). MCP tool names and REST paths drop the dot: `crm_contact_list`,
   `crm/contacts` (`toolName`, `restPath` in `@/core/models/subject`).
@@ -42,10 +69,20 @@ Tables and writes (DIRECTRICES 2.3, 3.3, 3.4, 3.6):
   `create index <table>_custom_gin on app.<table> using gin (custom jsonb_path_ops);`. Custom
   fields are added to the model in Settings, without code; the generated adapter writes their
   values as per-key patches of `custom` (core/README.md, stage 2.5).
-- The same migration registers it for audit:
+- The same migration registers it for audit and guards its soft delete:
   `select app.enable_audit('app.<table>', '<module>.<model>');`
-  — this installs `app.touch_row` (housekeeping columns) and `app.audit_row` (one append-only
-  entry per changed record in `app.core_audit_log`). The id column must be a `uuid`.
+  `select app.enable_soft_delete_guard('app.<table>', '<module>.<model>');`
+  — the first installs `app.touch_row` (housekeeping columns) and `app.audit_row` (one
+  append-only entry per changed record in `app.core_audit_log`); the id column must be a `uuid`.
+  The second refuses any change of `deleted_at` (a soft delete or a restore) without
+  `app.can('<module>.<model>', 'delete')` — RLS alone lets anyone with write set it — except an
+  undo by the same actor (same person and same access key, or both without one) cancelling a
+  record its own undone operation created: whoever created a record may take their own creation
+  back; undoing someone else's creation needs `delete` (the change-set engine refuses it at the
+  preview with that reason, `changes.undo.othersCreation`).
+  System jobs are exempt. `tests/security/module-tables.test.ts` checks every step of this recipe
+  for every model of the module list, and the generated access suite checks the soft delete per
+  role.
 - Writes go through the record service (`@/core/records`, single saves) or the change-set engine
   (`@/core/changes`, preview → token + exact count → apply → undo). The database refuses an
   audited write of a person, agent or integration outside an operation.
@@ -65,6 +102,13 @@ UI slots (DIRECTRICES 1.5):
   (`modules/<id>/i18n/*.json`). `tests/i18n/slot-keys.test.ts` checks every registered entry and
   fails when a key is missing in any language. Give the entry the `permission` of the page it
   opens; the page checks it again.
+- `record.<subject>.tabs` (a record page's tabs, after "Details"): the entry must pass
+  `tab: { id, label }` — an id (`^[a-z][a-z0-9-]{0,39}$`, not `details` or `activity`) and a label
+  key also listed in `i18nKeys`. The core lays out the link (`?tab=<id>`) and renders the entry's
+  component as the tab's content when it is the current one, with `RecordTabProps` (`engine`,
+  `actor`, `subject`, `recordId`, `context`); `RelatedList` (`@/core/views/related-list`)
+  lists another model's records that point at it (e.g. a contact's deals). Give the entry the
+  read permission of what it shows.
 - `app.menu` (the sidebar, the mobile drawer, the command palette, the breadcrumbs): the
   component is the entry's icon (e.g. a lucide icon), and the entry must pass
   `link: { href, label, section? }` — an on-site path and a label key of the module's catalog,
@@ -110,15 +154,26 @@ ctx.addFilter("palette.commands", (commands) => [
 ]);
 ```
 
-Every page path a module adds is closed to guests by default (proxy.ts sends them to sign in);
-module pages need no entry anywhere in the core for that.
+Pages — no file under `app/` per module: a model with `recordPath` (two segments or more,
+`/crm/contacts`, `/settings/crm-stages`) gets its list, record and new-record pages
+(`<recordPath>`, `<recordPath>/<uuid>`, `<recordPath>/new`), and a module's own pages (a kanban,
+"my activities") are manifest entries: `pages: [{ path: "/crm/pipeline", title:
+"crm.pipeline.title", permission?, component: () => import("./ui/pipeline-page") }]` — a static
+path of two segments or more, a title key of the module's catalog, a component receiving
+`ModulePageProps` (`@/core/views/module-page`: engine, actor, view context, query). The app's
+generic routes (`app/(app)/[module]/[...path]`, and `app/(app)/settings/[...path]` inside the
+Settings layout) render them (`app/_server/model-pages.tsx`), and proxy.ts answers before
+anything streams: a real 404 for a path no enabled module serves (`core/modules/routes.ts`) —
+every page of a disabled module included — and a 307 to sign in for a guest.
 
 Turning modules on and off (DIRECTRICES 1.7): Settings > Modules lists the installed modules from
 the registry, with their dependencies and dependents. A module is disabled only after the enabled
 modules that need it, enabled only after its dependencies; each change is one operation (audited,
 undoable). A disabled module keeps its data and registers nothing at dispatch.
 
-Adding a module: create the folder and add its manifest to the list in `modules/index.ts`.
-Nothing in the core changes. Examples: the fixture modules in `tests/fixtures/modules/`.
+Adding a module: create the folder and add its manifest to the list in `modules/index.ts`. Nothing
+in the core or the app changes. Examples:
+`crm/` (the first real module) and the fixture modules in `tests/fixtures/modules/`.
 
-Planned modules: contacts / CRM, products and inventory, sales, invoicing.
+Modules: `crm` (contacts, pipeline stages, deals, activities — stage 3). Planned: products and
+inventory, sales, invoicing.

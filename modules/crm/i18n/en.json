@@ -1,0 +1,153 @@
+{
+  "module": {
+    "name": "Contacts and CRM"
+  },
+  "menu": {
+    "contacts": "Contacts",
+    "deals": "Deals",
+    "activities": "Activities"
+  },
+  "palette": {
+    "newContact": "New contact",
+    "newDeal": "New deal",
+    "newActivity": "New activity"
+  },
+  "tabs": {
+    "deals": "Deals",
+    "activities": "Activities"
+  },
+  "settings": {
+    "stages": {
+      "title": "Pipeline stages",
+      "description": "The stages deals go through, in order."
+    }
+  },
+  "contact": {
+    "singular": "Contact",
+    "plural": "Contacts",
+    "fields": {
+      "kind": "Type",
+      "name": "Name",
+      "company": "Company",
+      "tax_id": "Tax ID (NIF/CIF/NIE)",
+      "emails": "E-mail addresses",
+      "phones": "Phone numbers",
+      "street": "Street",
+      "postal_code": "Postal code",
+      "city": "Town",
+      "province": "Province",
+      "country": "Country",
+      "tags": "Tags",
+      "notes": "Notes",
+      "owner": "Owner"
+    },
+    "help": {
+      "company": "People only: the company they work for.",
+      "emails": "Separate several addresses with commas.",
+      "phones": "Separate several numbers with commas."
+    },
+    "kinds": {
+      "company": "Company",
+      "person": "Person"
+    },
+    "sections": {
+      "identity": "Identification",
+      "contact": "Contact",
+      "address": "Address",
+      "more": "More information"
+    }
+  },
+  "stage": {
+    "singular": "Stage",
+    "plural": "Pipeline stages",
+    "fields": {
+      "name": "Name",
+      "position": "Order",
+      "kind": "Type",
+      "color": "Colour"
+    },
+    "help": {
+      "position": "Stages are shown from lowest to highest.",
+      "kind": "Deals in a \"Lost\" stage need a reason."
+    },
+    "kinds": {
+      "open": "Open",
+      "won": "Won",
+      "lost": "Lost"
+    },
+    "colors": {
+      "draft": "Grey",
+      "sent": "Blue",
+      "confirmed": "Indigo",
+      "partiallyDelivered": "Cyan",
+      "delivered": "Teal",
+      "issued": "Violet",
+      "paid": "Green",
+      "overdue": "Red",
+      "cancelled": "Light grey"
+    },
+    "sections": {
+      "stage": "Stage"
+    }
+  },
+  "deal": {
+    "singular": "Deal",
+    "plural": "Deals",
+    "fields": {
+      "title": "Title",
+      "contact": "Contact",
+      "stage": "Stage",
+      "expected_value": "Expected value",
+      "expected_close": "Expected close",
+      "owner": "Owner",
+      "probability": "Probability",
+      "lost_reason": "Lost reason"
+    },
+    "help": {
+      "lost_reason": "Required while the deal is in a lost stage."
+    },
+    "sections": {
+      "deal": "Deal",
+      "outcome": "Outcome"
+    }
+  },
+  "activity": {
+    "singular": "Activity",
+    "plural": "Activities",
+    "fields": {
+      "kind": "Type",
+      "title": "Title",
+      "due_at": "Due",
+      "assigned_to": "Assigned to",
+      "done": "Done",
+      "contact": "Contact",
+      "deal": "Deal",
+      "notes": "Notes"
+    },
+    "help": {
+      "deal": "An activity of a deal also shows on the deal's contact."
+    },
+    "kinds": {
+      "task": "Task",
+      "reminder": "Reminder",
+      "call": "Call",
+      "meeting": "Meeting"
+    },
+    "sections": {
+      "activity": "Activity",
+      "related": "Related to"
+    }
+  },
+  "errors": {
+    "companyKind": "Choose an active company.",
+    "companyOnlyPerson": "Only a person can belong to a company.",
+    "emailsInvalid": "Check the addresses: each must look like name@domain.com.",
+    "ownerInvalid": "Choose an active person who can see this record.",
+    "lostReason": "Give the lost reason: the chosen stage is for lost deals.",
+    "stageInactive": "Choose an active stage.",
+    "contactInactive": "Choose an active contact.",
+    "dealInactive": "Choose an active deal.",
+    "assigneeInvalid": "Choose an active person who can see activities.",
+    "stageInUse": "This stage holds deals. Move them to another stage before deleting it."
+  }
+}

@@ -36,6 +36,8 @@ import {
   observeDatabase,
   formChangesTitle,
   prepareModel,
+  prepareRelationSamples,
+  removeModuleRows,
   sampleValues,
   updatePatch,
   type Action,
@@ -98,12 +100,14 @@ describe.skipIf(skipDb)("generated access-control suite", () => {
     current.engine = engine;
     for (const role of roles) users[role] = await createTestUser(role);
     definitions = [...engine.models.all()];
+    await prepareRelationSamples(engine, definitions, users.admin.userId);
     for (const definition of definitions)
       fixtures.set(definition.subject, await prepareModel(engine, definition));
   }, 120_000);
 
   afterAll(async () => {
     for (const fixture of fixtures.values()) await fixture.restore?.();
+    if (engine) await removeModuleRows(engine, definitions);
     await fixtureModel?.drop();
     await deleteTestUsers([
       ...Object.values(users),
@@ -200,6 +204,14 @@ describe.skipIf(skipDb)("generated access-control suite", () => {
     results.push(record("database", "update", db.update, dbExpected.update));
     // Models soft-delete: a hard DELETE never removes a row, whoever tries.
     results.push(record("database", "delete", db.hardDelete, false));
+    // A soft delete in the database needs the delete level, not only write (module tables:
+    // app.enable_soft_delete_guard; carried over from 2.4).
+    if (db.softDelete !== null) {
+      results.push({
+        ...record("database", "delete", db.softDelete, dbExpected.softDelete),
+        detail: "soft delete (deleted_at)",
+      });
+    }
 
     // (c) HTTP: the CSV route handler and the form's server action.
     current.user = { actor: user.actor };
@@ -258,7 +270,7 @@ describe.skipIf(skipDb)("generated access-control suite", () => {
     return results;
   }
 
-  it("covers every registered model, the core's included", () => {
+  it("covers every registered model, the core's and the modules' included", () => {
     expect(definitions.map((d) => d.subject)).toEqual(
       expect.arrayContaining([
         "core.user",
@@ -266,6 +278,7 @@ describe.skipIf(skipDb)("generated access-control suite", () => {
         "core.module_state",
         "core.role_permission",
         fixtureModel.subject,
+        ...modules.flatMap((manifest) => (manifest.models ?? []).map((model) => model.subject)),
       ]),
     );
     expect(actions).toHaveLength(6);

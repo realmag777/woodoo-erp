@@ -3,8 +3,9 @@
 // - Every module ships es.json and en.json with the same keys and no empty text, and its
 //   manifest's name key exists in it.
 // - Every literal key the code passes to a translator (`t("…")`, a `messageKey`, an error key
-//   map) exists in both core catalogs — a translator bound to a namespace
-//   (`useTranslations("x")`) resolves its keys inside that namespace.
+//   map) exists in both catalogs the app loads — the core's, plus each module's under its id
+//   (`crm.menu.contacts` is `menu.contacts` in modules/crm/i18n) — and a translator bound to a
+//   namespace (`useTranslations("x")`) resolves its keys inside that namespace.
 import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
@@ -120,6 +121,17 @@ function usedKeys(): Array<{ file: string; key: string; namespaces: string[] }> 
   });
 }
 
+/** A core catalog with every real module's catalog under its id, as next-intl loads them. */
+function withModules(catalog: Catalog, locale: "es" | "en"): Catalog {
+  const merged: Catalog = { ...catalog };
+  const base = join(root, "modules");
+  for (const name of existsSync(base) ? readdirSync(base) : []) {
+    const file = join(base, name, "i18n", `${locale}.json`);
+    if (existsSync(file)) merged[name] = JSON.parse(readFileSync(file, "utf8")) as Catalog;
+  }
+  return merged;
+}
+
 describe("keys used in the code", () => {
   const used = usedKeys();
 
@@ -131,8 +143,8 @@ describe("keys used in the code", () => {
   });
 
   it.each([
-    ["es", es],
-    ["en", en],
+    ["es", withModules(es, "es")],
+    ["en", withModules(en, "en")],
   ])("exist in the %s catalog", (_, catalog) => {
     const missing = used.filter(
       ({ key, namespaces }) =>

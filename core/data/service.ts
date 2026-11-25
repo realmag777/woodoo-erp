@@ -59,6 +59,18 @@ export interface GetResult {
   readonly relationTitles: ReadonlyMap<string, string>;
 }
 
+/** A record a relation field may point at, for a form's select or a list filter. */
+export interface RelationOption {
+  readonly value: string;
+  readonly label: string;
+}
+
+/** Most options a relation field offers (larger sets are a search box's job, later). */
+export const RELATION_OPTIONS_MAX = 200;
+
+/** The core model of people: relations to it read names through app.subject_people. */
+const PEOPLE_SUBJECT = "core.user";
+
 /** A record found by title search (the command palette). */
 export interface TitleMatch {
   readonly id: string;
@@ -86,6 +98,14 @@ export interface DataService {
    * (the command palette). Read permission is required; RLS decides the rows.
    */
   searchTitles(actor: Actor, subject: string, text: string, limit: number): Promise<TitleMatch[]>;
+  /**
+   * What each relation field of the model may point at, by field key, for those the actor may
+   * read: active records of the target (filtered by the field's `where`), up to
+   * RELATION_OPTIONS_MAX, ordered by title, under RLS. A relation to people (`core.user`)
+   * offers the active people whose role reads this model (app.subject_people), since only the
+   * admin reads profiles.
+   */
+  relationOptions(actor: Actor, subject: string): Promise<Map<string, RelationOption[]>>;
   /** Streams the current filter and sort as CSV; returns the number of rows written. */
   exportCsv(
     actor: Actor,
@@ -205,8 +225,65 @@ export function createDataService({ models, resolver }: DataServiceDeps): DataSe
           where ${ident(TABLE_ALIAS, idColumnOf(target))} = any(array(select jsonb_array_elements_text(${JSON.stringify(ids)}::text::jsonb))::uuid[])`,
       );
       for (const row of found) if (row.title) titles.set(row.id, row.title);
+      const unnamed = ids.filter((id) => !titles.has(id));
+      if (target.subject === PEOPLE_SUBJECT && unnamed.length > 0) {
+        for (const person of await subjectPeople(tx, schema.subject, unnamed)) {
+          titles.set(person.value, person.label);
+        }
+      }
     }
     return titles;
+  }
+
+  /** Active people whose role reads `subject` (all of them, or those of `ids`). */
+  async function subjectPeople(
+    tx: Tx,
+    subject: string,
+    ids: readonly string[] | null,
+  ): Promise<RelationOption[]> {
+    const rows = await runQuery<{ id: string; title: string }>(
+      tx,
+      ids === null
+        ? sql`select user_id::text as id, display_name as title from app.subject_people(${subject}::text)`
+        : sql`select user_id::text as id, display_name as title
+            from app.subject_people(${subject}::text,
+              array(select jsonb_array_elements_text(${JSON.stringify(ids)}::text::jsonb))::uuid[])`,
+    );
+    return rows.map((row) => ({ value: row.id, label: row.title }));
+  }
+
+  /** The options of one relation field (see DataService.relationOptions). */
+  async function optionsOf(
+    tx: Tx,
+    schema: ModelSchema,
+    field: ResolvedField,
+    readable: ReadonlySet<string>,
+  ): Promise<RelationOption[]> {
+    if (field.type !== "relation") return [];
+    if (field.target === PEOPLE_SUBJECT) return subjectPeople(tx, schema.subject, null);
+    const target = models.get(field.target);
+    if (!target || !readable.has(target.subject)) return [];
+    const targetFields = models.builtinFields(target.subject);
+    const titleField = targetFields.find((f) => f.key === target.titleField);
+    if (!titleField) return [];
+    const conditions: Fragment[] = [];
+    if (target.softDelete) conditions.push(sql`${ident(TABLE_ALIAS, "deleted_at")} is null`);
+    for (const [key, value] of Object.entries(field.where ?? {})) {
+      const whereField = targetFields.find((f) => f.key === key);
+      if (whereField)
+        conditions.push(sql`(${selectExpression(whereField)})::text = ${value}::text`);
+    }
+    const title = selectExpression(titleField);
+    const id = ident(TABLE_ALIAS, idColumnOf(target));
+    const rows = await runQuery<{ id: string; title: string | null }>(
+      tx,
+      sql`select ${id}::text as id, ${title} as title
+        from ${ident(target.table)} as ${ident(TABLE_ALIAS)}
+        where ${join(conditions, " and ", sql`true`)}
+        order by ${title} asc nulls last, ${id} asc
+        limit ${RELATION_OPTIONS_MAX}::int`,
+    );
+    return rows.map((row) => ({ value: row.id, label: row.title ?? "" }));
   }
 
   return {
@@ -254,6 +331,33 @@ export function createDataService({ models, resolver }: DataServiceDeps): DataSe
         const record = toRow(schema, raw);
         return { schema, record, relationTitles: await relationTitles(tx, schema, [record]) };
       });
+    },
+
+    async relationOptions(actor, subject) {
+      const schema = await readableSchema(actor, subject);
+      const fields = schema.fields.filter(
+        (field) => field.type === "relation" && (field.writable || schema.filters.includes(field)),
+      );
+      const options = new Map<string, RelationOption[]>();
+      if (fields.length === 0) return options;
+      // Targets the actor may read (a model of a disabled module is not there at all).
+      const targets = [
+        ...new Set(fields.map((field) => (field.type === "relation" ? field.target : ""))),
+      ];
+      const readable = new Set<string>();
+      for (const target of targets) {
+        const access = await resolver.getModelSchema(target, actor).then(
+          (found) => found.access.read,
+          () => false,
+        );
+        if (access) readable.add(target);
+      }
+      await withActor(actor, async (tx) => {
+        for (const field of fields) {
+          options.set(field.key, await optionsOf(tx, schema, field, readable));
+        }
+      });
+      return options;
     },
 
     async searchTitles(actor, subject, text, limit) {

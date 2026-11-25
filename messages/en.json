@@ -16,7 +16,8 @@
     "slots": {
       "invalidName": "Unknown UI slot \"{slot}\".",
       "keysRequired": "Entries of \"{slot}\" must list their translation keys.",
-      "linkInvalid": "Entries of \"{slot}\" must give an on-site link with its translatable label."
+      "linkInvalid": "Entries of \"{slot}\" must give an on-site link with its translatable label.",
+      "tabInvalid": "Entries of \"{slot}\" must give a tab with its own id and its translatable label."
     },
     "modules": {
       "manifestInvalid": "The manifest of module \"{module}\" is invalid: {issues}.",
@@ -198,7 +199,8 @@
       "hardDelete": "A record of this operation was deleted permanently and cannot be restored.",
       "notSupported": "Changes of this kind of record cannot be undone.",
       "recordMissing": "A record of this operation no longer exists, so it cannot be undone completely.",
-      "nothingLeft": "Nothing left to undo: the values are already as they were before."
+      "nothingLeft": "Nothing left to undo: the values are already as they were before.",
+      "othersCreation": "Someone else created this record: undoing its creation would delete it, which needs the delete right."
     },
     "apply": {
       "batchFailed": "Not applied: the batch with this record failed."
@@ -372,7 +374,9 @@
       "range": "{first}–{last} of {total}",
       "previous": "Previous",
       "next": "Next",
-      "compact": "Compact rows"
+      "compact": "Compact rows",
+      "new": "New",
+      "createFirst": "Create the first one"
     },
     "filters": {
       "button": "Filters",
@@ -423,7 +427,8 @@
       "summary": {
         "title": "{count, plural, one {# field needs your attention} other {# fields need your attention}}",
         "item": "{field}: {message}"
-      }
+      },
+      "created": "Created"
     },
     "undo": {
       "title": "Undo changes",
@@ -460,6 +465,14 @@
       "time": "Time",
       "timePlaceholder": "hh:mm",
       "done": "Done"
+    },
+    "create": {
+      "title": "New record: {model}"
+    },
+    "related": {
+      "viewAll": "View all",
+      "emptyTitle": "Nothing here yet",
+      "emptyText": "Related records will show up here."
     }
   },
   "customFields": {
@@ -962,9 +975,9 @@
     }
   },
   "timeline": {
-    "title": "Activity",
-    "tab": "Activity",
-    "region": "Record activity",
+    "title": "History",
+    "tab": "History",
+    "region": "Record history",
     "filters": {
       "label": "Show",
       "all": "All",
@@ -1020,7 +1033,7 @@
       "changedTo": "changed to"
     },
     "loadMore": "Load more",
-    "loading": "Loading the activity…",
+    "loading": "Loading the history…",
     "empty": {
       "title": "No activity yet",
       "text": "Changes and notes of this record will show here."
@@ -1029,7 +1042,7 @@
       "notes": "This record has no notes.",
       "changes": "This record has no changes."
     },
-    "error": "The activity could not be loaded.",
+    "error": "The history could not be loaded.",
     "retry": "Try again",
     "errors": {
       "bodyLength": "Write a note of 1 to {max} characters.",

@@ -1,7 +1,14 @@
 // Module manifest types (DIRECTRICES 1.2) and the module-scoped registration API.
-import type { HookName, HookRegistrar, EventName, RestRouteDefinition } from "../hooks";
+import type {
+  EmitContext,
+  EventName,
+  EventPayload,
+  HookName,
+  HookRegistrar,
+  RestRouteDefinition,
+} from "../hooks";
 import type { ModelDefinition } from "../models/types";
-import type { PermissionLevel } from "../permissions/types";
+import type { Permission, PermissionLevel } from "../permissions/types";
 import type { SlotName, SlotRegistrar } from "../slots";
 
 /**
@@ -16,6 +23,29 @@ import type { SlotName, SlotRegistrar } from "../slots";
 export interface ModuleApiMap {}
 
 export type ModuleWithApi = keyof ModuleApiMap & string;
+
+/**
+ * A module's translations (DIRECTRICES 4.2): the contents of its `i18n/<locale>.json` per
+ * language. The core loads them into next-intl under the module's id, so the key
+ * `crm.menu.contacts` is `menu.contacts` in modules/crm/i18n/*.json.
+ */
+export type ModuleMessages = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+
+/**
+ * A page of its own a module adds besides its models' generic pages (e.g. a kanban), served by
+ * the app's generic routes (no file under app/ per module) and known to proxy.ts, which answers a
+ * real 404 while the module is disabled. Its component receives ModulePageProps
+ * (core/views/module-page.ts) and loads on first use.
+ */
+export interface ModulePage {
+  /** An on-site path of static segments: "/crm/pipeline", "/settings/crm-something". */
+  readonly path: string;
+  /** i18n key of the page title (the tab's title), in the module's catalog. */
+  readonly title: string;
+  /** Who may open it; anyone else gets the permission-denied state. */
+  readonly permission?: Permission;
+  readonly component: () => Promise<{ readonly default: unknown }>;
+}
 
 /** Default permissions a module brings (synced into the role permissions table in 2.2). */
 export interface ModulePermissions {
@@ -39,6 +69,16 @@ export interface ModulePermissions {
  */
 export interface ModuleContext extends HookRegistrar, SlotRegistrar {
   readonly moduleId: string;
+  /**
+   * Emits one of the module's own events (`<module id>.…`, declared in `hooks`): its handlers
+   * run, then the outbox records it — in the write's transaction when `context` is the write
+   * context a `record.<subject>.saved` handler received. Usable after `register`.
+   */
+  emit<N extends EventName>(
+    event: N,
+    payload: EventPayload<N>,
+    context?: EmitContext,
+  ): Promise<void>;
   /** The public API of a module this module depends on. */
   getModuleApi<Id extends ModuleWithApi>(id: Id): ModuleApiMap[Id];
 }
@@ -52,6 +92,8 @@ export interface ModuleManifest {
   readonly id: string;
   /** i18n key of the module's display name. */
   readonly name: string;
+  /** The module's catalogs by language (`import es from "./i18n/es.json"`). */
+  readonly messages?: ModuleMessages;
   /** Semantic version. */
   readonly version: string;
   /** Ids of the modules this one needs; they are registered and enabled first. */
@@ -61,6 +103,8 @@ export interface ModuleManifest {
    * default role levels come from each definition's `permissions`.
    */
   readonly models?: readonly ModelDefinition[];
+  /** Pages of its own (see ModulePage); its models' list, record and new pages need none. */
+  readonly pages?: readonly ModulePage[];
   /** Actions, filters and events the module hooks into. */
   readonly hooks?: readonly HookName[];
   /** UI slots the module fills. */

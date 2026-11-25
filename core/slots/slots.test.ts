@@ -113,6 +113,40 @@ describe("slots", () => {
     ]);
   });
 
+  it("lay out record tabs from their id and label, refusing a tab without them", async () => {
+    const slots = setup();
+    slots.registerSlot("record.crm_x.contact.tabs" as SlotName, component("never"), {
+      i18nKeys: ["x.tabs.deals"],
+      tab: { id: "deals", label: "x.tabs.deals" },
+    });
+    expect(await labels(slots, "record.crm_x.contact.tabs" as SlotName, new Set())).toEqual([
+      "never",
+    ]);
+    expect(
+      (await slots.getSlotEntries("record.crm_x.contact.tabs" as SlotName, new Set()))[0]?.tab,
+    ).toEqual({ id: "deals", label: "x.tabs.deals" });
+    const refused = [
+      undefined,
+      { id: "Deals", label: "x.tabs.deals" },
+      { id: "activity", label: "x.tabs.deals" },
+      { id: "details", label: "x.tabs.deals" },
+      { id: "deals", label: "x.tabs.other" },
+    ];
+    for (const tab of refused) {
+      expect(
+        () =>
+          slots.registerSlot("record.contact.tabs", component("x"), {
+            i18nKeys: ["x.tabs.deals"],
+            ...(tab ? { tab } : {}),
+          }),
+        JSON.stringify(tab),
+      ).toThrow(expect.objectContaining({ code: "slot_tab_invalid" }));
+    }
+    // Other slots ignore the option.
+    slots.registerSlot("app.topbar", component("t"), { tab: { id: "x", label: "y" } });
+    expect((await slots.getSlotEntries("app.topbar", new Set()))[0]?.tab).toBeUndefined();
+  });
+
   it("reject a slot name that only the type system would let through", () => {
     const slots = setup();
     // Model ids must be lowercase words; `${string}` alone would accept anything.

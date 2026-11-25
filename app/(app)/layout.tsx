@@ -8,12 +8,13 @@
 // HTTP status: proxy.ts answers a guest's request for these pages with a real 307 to /login and a
 // malformed record URL with a real 404 before anything streams (core/auth/proxy-routes.ts);
 // requireUser() here stays the authoritative check.
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import type * as React from "react";
 
 import { requireUser } from "@/core/auth/session";
+import { moduleNamespaces } from "@/core/i18n/module-messages";
 import { resolvePaletteCommands } from "@/core/palette/commands";
 import { can } from "@/core/permissions/can";
 import { SIDEBAR_COOKIE, parseSidebar } from "@/core/preferences/sidebar";
@@ -28,6 +29,8 @@ import { TopBar } from "@/core/shell/components/top-bar";
 import { menuItemsOf } from "@/core/shell/menu";
 import { TooltipProvider } from "@/core/ui/tooltip";
 import { componentOf } from "@/core/views/slot-outlet";
+import { cspNonce, EARLY_SHORTCUT_PATH } from "@/core/shell/early-shortcut";
+import { modules } from "@/modules";
 
 import { getEngine } from "@/app/_server/engine";
 import { searchPaletteAction, setLanguageAction } from "@/app/_server/shell-actions";
@@ -51,10 +54,11 @@ const shellActions = {
 };
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
-  const [{ user, actor }, engine, store, t, locale, messages] = await Promise.all([
+  const [{ user, actor }, engine, store, requestHeaders, t, locale, messages] = await Promise.all([
     requireUser(),
     getEngine(),
     cookies(),
+    headers(),
     getTranslations(),
     getLocale(),
     getMessages(),
@@ -101,7 +105,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   });
 
   // Client texts of the shell and of the pages inside it (forms, undo dialog, filters, Settings,
-  // the audit drawer).
+  // the audit drawer), and every module's catalog under its id.
   const clientMessages = {
     common: messages.common,
     validation: messages.validation,
@@ -112,11 +116,19 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     shell: messages.shell,
     audit: messages.audit,
     timeline: messages.timeline,
+    ...moduleNamespaces(messages, modules),
   };
   const appName = t("common.appName");
 
   return (
     <NextIntlClientProvider locale={locale} messages={clientMessages}>
+      {/* Keeps a Ctrl/Cmd+K pressed before the shell hydrates (core/shell/early-shortcut.ts): an
+          async script with the request's CSP nonce, hoisted into <head> by React. */}
+      <script
+        async
+        src={EARLY_SHORTCUT_PATH}
+        nonce={cspNonce(requestHeaders.get("content-security-policy")) ?? undefined}
+      />
       <ShellProvider theme={parseTheme(store.get(THEME_COOKIE)?.value)} actions={shellActions}>
         <TooltipProvider>
           <div className="flex min-h-dvh w-full">

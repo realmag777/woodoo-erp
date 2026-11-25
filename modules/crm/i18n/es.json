@@ -1,0 +1,153 @@
+{
+  "module": {
+    "name": "Contactos y CRM"
+  },
+  "menu": {
+    "contacts": "Contactos",
+    "deals": "Oportunidades",
+    "activities": "Actividades"
+  },
+  "palette": {
+    "newContact": "Nuevo contacto",
+    "newDeal": "Nueva oportunidad",
+    "newActivity": "Nueva actividad"
+  },
+  "tabs": {
+    "deals": "Oportunidades",
+    "activities": "Actividades"
+  },
+  "settings": {
+    "stages": {
+      "title": "Etapas del embudo",
+      "description": "Las etapas por las que pasan las oportunidades, en orden."
+    }
+  },
+  "contact": {
+    "singular": "Contacto",
+    "plural": "Contactos",
+    "fields": {
+      "kind": "Tipo",
+      "name": "Nombre",
+      "company": "Empresa",
+      "tax_id": "NIF/CIF/NIE",
+      "emails": "Correos electrónicos",
+      "phones": "Teléfonos",
+      "street": "Dirección",
+      "postal_code": "Código postal",
+      "city": "Población",
+      "province": "Provincia",
+      "country": "País",
+      "tags": "Etiquetas",
+      "notes": "Notas",
+      "owner": "Responsable"
+    },
+    "help": {
+      "company": "Solo para personas: la empresa en la que trabajan.",
+      "emails": "Separa varias direcciones con comas.",
+      "phones": "Separa varios teléfonos con comas."
+    },
+    "kinds": {
+      "company": "Empresa",
+      "person": "Persona"
+    },
+    "sections": {
+      "identity": "Identificación",
+      "contact": "Contacto",
+      "address": "Dirección",
+      "more": "Más información"
+    }
+  },
+  "stage": {
+    "singular": "Etapa",
+    "plural": "Etapas del embudo",
+    "fields": {
+      "name": "Nombre",
+      "position": "Orden",
+      "kind": "Tipo",
+      "color": "Color"
+    },
+    "help": {
+      "position": "Las etapas se muestran de menor a mayor.",
+      "kind": "Las oportunidades en una etapa «Perdida» necesitan un motivo."
+    },
+    "kinds": {
+      "open": "Abierta",
+      "won": "Ganada",
+      "lost": "Perdida"
+    },
+    "colors": {
+      "draft": "Gris",
+      "sent": "Azul",
+      "confirmed": "Índigo",
+      "partiallyDelivered": "Cian",
+      "delivered": "Turquesa",
+      "issued": "Violeta",
+      "paid": "Verde",
+      "overdue": "Rojo",
+      "cancelled": "Gris claro"
+    },
+    "sections": {
+      "stage": "Etapa"
+    }
+  },
+  "deal": {
+    "singular": "Oportunidad",
+    "plural": "Oportunidades",
+    "fields": {
+      "title": "Título",
+      "contact": "Contacto",
+      "stage": "Etapa",
+      "expected_value": "Importe previsto",
+      "expected_close": "Cierre previsto",
+      "owner": "Responsable",
+      "probability": "Probabilidad",
+      "lost_reason": "Motivo de pérdida"
+    },
+    "help": {
+      "lost_reason": "Obligatorio cuando la oportunidad está en una etapa perdida."
+    },
+    "sections": {
+      "deal": "Oportunidad",
+      "outcome": "Resultado"
+    }
+  },
+  "activity": {
+    "singular": "Actividad",
+    "plural": "Actividades",
+    "fields": {
+      "kind": "Tipo",
+      "title": "Título",
+      "due_at": "Vencimiento",
+      "assigned_to": "Asignada a",
+      "done": "Hecha",
+      "contact": "Contacto",
+      "deal": "Oportunidad",
+      "notes": "Notas"
+    },
+    "help": {
+      "deal": "Una actividad de una oportunidad también aparece en su contacto."
+    },
+    "kinds": {
+      "task": "Tarea",
+      "reminder": "Recordatorio",
+      "call": "Llamada",
+      "meeting": "Reunión"
+    },
+    "sections": {
+      "activity": "Actividad",
+      "related": "Relacionada con"
+    }
+  },
+  "errors": {
+    "companyKind": "Elige una empresa activa.",
+    "companyOnlyPerson": "Solo una persona puede pertenecer a una empresa.",
+    "emailsInvalid": "Revisa los correos: cada uno debe tener la forma nombre@dominio.es.",
+    "ownerInvalid": "Elige a una persona activa que pueda ver este registro.",
+    "lostReason": "Indica el motivo de pérdida: la etapa elegida es de oportunidades perdidas.",
+    "stageInactive": "Elige una etapa activa.",
+    "contactInactive": "Elige un contacto activo.",
+    "dealInactive": "Elige una oportunidad activa.",
+    "assigneeInvalid": "Elige a una persona activa que pueda ver las actividades.",
+    "stageInUse": "Esta etapa tiene oportunidades. Muévelas a otra etapa antes de eliminarla."
+  }
+}

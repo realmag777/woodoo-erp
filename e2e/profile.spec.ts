@@ -149,6 +149,6 @@ test("guests get a real redirect, a malformed record id a real 404", async ({
   expect(response?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: es.notFound.title })).toBeVisible();
   // Signed in, an unknown address is a real 404.
-  const unknown = await page.request.get("/crm/contacts", { maxRedirects: 0 });
+  const unknown = await page.request.get("/this-page-does-not-exist", { maxRedirects: 0 });
   expect(unknown.status()).toBe(404);
 });

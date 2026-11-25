@@ -2,16 +2,21 @@
 // their cleanup are removed, whatever their age (no spec runs yet, so none can be in use): users
 // and custom fields tagged with a run tag (helpers/users.ts runTag — e.g. the second admin of the
 // timeline spec, which would make the demo admin not the only one), and the notes left on user
-// records that no longer exist. Demo users carry no run tag and are never touched; role
-// permissions are left as they are. Inside specs the one-hour rule stays (helpers/cleanup.ts),
+// records that no longer exist. Demo users carry no run tag and are never touched. What the serial
+// spec e2e/crm-modules.spec.ts changes for everyone — a module turned off, the levels it lowers —
+// is put back (helpers/crm.ts restoreSharedState); other role permissions and admin overrides are
+// left as they are. Inside specs the one-hour rule stays (helpers/cleanup.ts),
 // since another run may be going. Local stack only, like every e2e helper.
 import postgres from "postgres";
 
 import { removeStaleRuns } from "./helpers/cleanup";
+import { closeCrmDb, restoreSharedState } from "./helpers/crm";
 import { requireEnv } from "./helpers/env";
 
 export default async function globalSetup(): Promise<void> {
   await removeStaleRuns("0 seconds");
+  await restoreSharedState();
+  await closeCrmDb();
   const sql = postgres(requireEnv("DATABASE_URL"), { prepare: false, max: 1, onnotice: () => {} });
   try {
     // Notes are audited: a system job (actor type `system`); their notifications go with them.

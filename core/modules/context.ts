@@ -1,7 +1,7 @@
 // The registration API one module receives in `register`: tagged with its id and checked
 // against its manifest, so the manifest stays a true list of what the module plugs into.
 // The registry closes it when `register` returns: registration happens once, at build time.
-import type { HookName, HookRegistrar } from "../hooks";
+import type { EmitContext, EventName, EventPayload, HookName, HookRegistrar } from "../hooks";
 import type { SlotName, SlotRegistrar } from "../slots";
 
 import { ModuleError } from "./errors";
@@ -10,6 +10,12 @@ import type { ModuleApiMap, ModuleContext, ModuleManifest, ModuleWithApi } from 
 export interface ContextParts {
   readonly hooks: HookRegistrar;
   readonly slots: SlotRegistrar;
+  /** Emits through the registry's dispatcher (handlers, then the outbox). */
+  readonly emit: <N extends EventName>(
+    event: N,
+    payload: EventPayload<N>,
+    context?: EmitContext,
+  ) => Promise<void>;
   /** A dependency's API, whatever its enabled state (see the registry). */
   readonly dependencyApi: <Id extends ModuleWithApi>(id: Id) => ModuleApiMap[Id];
 }
@@ -56,6 +62,17 @@ export function moduleContext(manifest: ModuleManifest, parts: ContextParts): Op
     registerSlot(slot, component, options) {
       declaredSlot(slot);
       parts.slots.registerSlot(slot, component, options);
+    },
+    // Stays usable after registration: handlers emit the module's own events at dispatch (e.g.
+    // `crm.deal.won` from the handler of `record.crm.deal.saved`, in the write's transaction).
+    // Only events of its own namespace that the manifest declares.
+    emit(event, payload, context) {
+      if (!event.startsWith(`${manifest.id}.`) || !(manifest.hooks ?? []).includes(event)) {
+        return Promise.reject(
+          new ModuleError("module_undeclared_hook", { module: manifest.id, hook: event }),
+        );
+      }
+      return parts.emit(event, payload, context);
     },
     // Stays usable after registration: callbacks call their dependencies' APIs at dispatch.
     // Only dependencies: they are guaranteed to exist and to be registered first (1.3, 1.7).

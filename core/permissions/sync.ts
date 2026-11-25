@@ -23,14 +23,15 @@ export async function syncRolePermissions(
   const rows = tx.json(defaults.rows.map((row) => ({ ...row })));
 
   const subjectsUpserted = await tx`
-    insert into app.core_permission_subjects as ps (subject, kind, key_allowed, timeline)
-    select s.subject, s.kind, s."keyAllowed", s.timeline
+    insert into app.core_permission_subjects as ps (subject, kind, key_allowed, timeline, people)
+    select s.subject, s.kind, s."keyAllowed", s.timeline, s.people
     from jsonb_to_recordset(${subjects})
-      as s(subject text, kind text, "keyAllowed" boolean, timeline boolean)
+      as s(subject text, kind text, "keyAllowed" boolean, timeline boolean, people boolean)
     on conflict (subject) do update
-      set kind = excluded.kind, key_allowed = excluded.key_allowed, timeline = excluded.timeline
-      where (ps.kind, ps.key_allowed, ps.timeline)
-        is distinct from (excluded.kind, excluded.key_allowed, excluded.timeline)
+      set kind = excluded.kind, key_allowed = excluded.key_allowed, timeline = excluded.timeline,
+        people = excluded.people
+      where (ps.kind, ps.key_allowed, ps.timeline, ps.people)
+        is distinct from (excluded.kind, excluded.key_allowed, excluded.timeline, excluded.people)
     returning ps.subject
   `;
   const upserted = await tx<{ inserted: boolean }[]>`

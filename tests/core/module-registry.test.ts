@@ -370,6 +370,58 @@ describe("registration checks", () => {
     expect(slotError.params).toEqual({ module: "sneaky_slot", slot: "app.menu" });
   });
 
+  it("lets a module emit only its own declared events, also after register", async () => {
+    let saved: ModuleContext | undefined;
+    const emitter = defineModule({
+      id: "fixture_alpha_emitter",
+      name: "fixture_alpha_emitter.module.name",
+      version: "1.0.0",
+      dependencies: ["fixture_alpha"],
+      hooks: ["fixture_alpha.created", "fixture_beta.done"],
+      register: (ctx) => {
+        saved = ctx;
+      },
+    });
+    // fixture_alpha itself (its own event), registering nothing but keeping its context.
+    const own: ModuleManifest = {
+      ...fixtureAlpha,
+      register: (ctx) => {
+        saved = ctx;
+      },
+    };
+    const { outbox } = await build([own]);
+    const ctx = saved as ModuleContext;
+    await ctx.emit("fixture_alpha.created", { id: "e1", seen: [] }, { note: "write" });
+    expect(outbox.records).toEqual([
+      {
+        event: "fixture_alpha.created",
+        payload: { id: "e1", seen: [] },
+        deliverable: true,
+        context: { note: "write" },
+      },
+    ]);
+
+    // Another module's event, even one it declares, is refused; so is an undeclared own one.
+    await build([fixtureAlpha, emitter]);
+    const foreign = await rejection(
+      (saved as ModuleContext).emit("fixture_beta.done", { id: "x" }),
+    );
+    expect(foreign.code).toBe("module_undeclared_hook");
+    const undeclared = defineModule({
+      id: "fixture_beta",
+      name: "fixture_beta.module.name",
+      version: "1.0.0",
+      register: (ctx) => {
+        saved = ctx;
+      },
+    });
+    await build([undeclared]);
+    const missing = await rejection(
+      (saved as ModuleContext).emit("fixture_beta.done", { id: "y" }),
+    );
+    expect(missing.params).toEqual({ module: "fixture_beta", hook: "fixture_beta.done" });
+  });
+
   it("closes the registration API when register returns", async () => {
     let saved: ModuleContext | undefined;
     const keeper = defineModule({

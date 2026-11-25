@@ -8,6 +8,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import en from "../messages/en.json";
 import es from "../messages/es.json";
+import crmEs from "../modules/crm/i18n/es.json";
 import { pngBytes, svgBytes } from "../tests/fixtures/images";
 
 import { closeHelpers, demoUser, field, signIn } from "./helpers/auth";
@@ -121,9 +122,11 @@ test("builds the Settings navigation from the slot, on desktop and on a phone", 
     await expect(page.getByRole("main").getByRole("link", { name: s.nav.back })).toBeHidden();
   }
 
-  // The module manager: no module installed yet, its empty state.
+  // The module manager lists the installed modules (crm since stage 3), each with its switch.
   await page.goto("/settings/modules");
-  await expect(page.getByText(s.modules.emptyTitle)).toBeVisible();
+  await expect(
+    page.getByRole("switch", { name: s.modules.switch.replace("{name}", crmEs.module.name) }),
+  ).toBeVisible();
 });
 
 test("edits company data: a wrong NIF is refused with a localized message, then saved and undone", async ({

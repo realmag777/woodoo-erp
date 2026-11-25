@@ -4,8 +4,8 @@ import createNextIntlPlugin from "next-intl/plugin";
 import { runtimeMode, staticSecurityHeaders } from "./core/security/headers";
 
 // next-intl without locale routing: the language comes from the profile or a cookie
-// (core/i18n/request.ts), not from the URL.
-const withNextIntl = createNextIntlPlugin("./core/i18n/request.ts");
+// (core/i18n/request.ts, with the module catalogs: app/_server/i18n-request.ts), not from the URL.
+const withNextIntl = createNextIntlPlugin("./app/_server/i18n-request.ts");
 
 const nextConfig: NextConfig = {
   cacheComponents: true,

@@ -39,7 +39,13 @@ export interface FormSectionView {
 
 export interface FormViewProps {
   readonly subject: string;
+  /** The record's id; "" for a new record (the create page). */
   readonly recordId: string;
+  /**
+   * A new record's form: after the save, the browser goes to `<createdBasePath>/<new id>`, whose
+   * page offers the "Undo" of the creation (CreatedNotice).
+   */
+  readonly createdBasePath?: string;
   readonly sections: readonly FormSectionView[];
   readonly fields: Readonly<Record<string, ClientField>>;
   readonly values: Readonly<Record<string, unknown>>;
@@ -105,7 +111,11 @@ export function FormView(props: FormViewProps) {
   React.useEffect(() => {
     if (!state.savedAt || announced.current === state.savedAt) return;
     announced.current = state.savedAt;
-    if (state.status === "saved" && state.operationId) {
+    if (state.status === "saved" && state.recordId && props.createdBasePath) {
+      const created = new URLSearchParams();
+      if (state.operationId) created.set("created", state.operationId);
+      router.replace(`${props.createdBasePath}/${state.recordId}?${created.toString()}`);
+    } else if (state.status === "saved" && state.operationId) {
       const operationId = state.operationId;
       const toastId: string = toast.add({
         title: t("saved"),
@@ -124,7 +134,7 @@ export function FormView(props: FormViewProps) {
     } else if (state.status === "unchanged") {
       toast.add({ title: t("unchanged"), type: "info" });
     }
-  }, [state, router, t]);
+  }, [state, router, t, props.createdBasePath]);
 
   // New values from the server (after a save, an undo, any refresh) remount only the inputs whose
   // value changed: edits in other fields stay, and the form itself never remounts (its buttons

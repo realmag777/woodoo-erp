@@ -1,7 +1,8 @@
 // Breadcrumbs from the route (docs/design.md 11.1): the dashboard first, then every known path
 // above the current one. Known paths are the menu items and Settings sections the person sees,
-// and the record pages of models they may read (`<recordPath>/<id>`, named by the model's
-// singular label). Pure logic: permissions and translations come in as ports.
+// and the pages of models they may read: the list at `<recordPath>` (named by the model's plural
+// label, unless a menu item or section names it) and the records at `<recordPath>/<id>` (singular
+// label). Pure logic: permissions and translations come in as ports.
 import type { Permission } from "../permissions/types";
 
 export interface Crumb {
@@ -48,7 +49,7 @@ export interface CrumbSources {
   readonly models: readonly {
     readonly subject: string;
     readonly recordPath?: string;
-    readonly label: { readonly singular: string };
+    readonly label: { readonly singular: string; readonly plural?: string };
   }[];
   readonly can: (permission: Permission) => boolean | Promise<boolean>;
   readonly translate: (key: string) => string;
@@ -72,17 +73,20 @@ export async function visibleCrumbLabels(sources: CrumbSources): Promise<CrumbLa
         : null,
     ),
   );
+  const readable = models.filter((model) => model !== null);
   return {
     paths: Object.fromEntries([
+      // Model lists first: a menu item or a section of the same path names it instead.
+      ...readable
+        .filter((model) => model.label.plural !== undefined)
+        .map((model) => [model.recordPath, sources.translate(model.label.plural as string)]),
       ...sections
         .filter((section) => section !== null)
         .map((section) => [section.href, sources.translate(section.label)]),
       ...sources.menu.map((item) => [item.href, item.label]),
     ]),
     records: Object.fromEntries(
-      models
-        .filter((model) => model !== null)
-        .map((model) => [model.recordPath, sources.translate(model.label.singular)]),
+      readable.map((model) => [model.recordPath, sources.translate(model.label.singular)]),
     ),
   };
 }

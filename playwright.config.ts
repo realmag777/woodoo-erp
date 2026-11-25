@@ -25,6 +25,9 @@ const tablet = {
 // record), while other specs expect the demo admin to be the only one: it runs in its own
 // projects, after every other project and one screen size at a time.
 const timelineSpec = "timeline.spec.ts";
+// Turning the crm module off and on, and lowering a role's level, change what every other spec
+// sees: this spec runs last, alone, on the desktop.
+const crmModulesSpec = "crm-modules.spec.ts";
 
 const devServer = {
   command: "npm run dev",
@@ -64,8 +67,16 @@ export default defineConfig({
     storageState: guestSpanish,
   },
   projects: [
-    { name: "desktop", testIgnore: ["helpers/**", "global-setup.ts", timelineSpec], use: desktop },
-    { name: "mobile", testIgnore: ["helpers/**", "global-setup.ts", timelineSpec], use: mobile },
+    {
+      name: "desktop",
+      testIgnore: ["helpers/**", "global-setup.ts", timelineSpec, crmModulesSpec],
+      use: desktop,
+    },
+    {
+      name: "mobile",
+      testIgnore: ["helpers/**", "global-setup.ts", timelineSpec, crmModulesSpec],
+      use: mobile,
+    },
     {
       // Drawer mode of the shell (below 1024 px) on a tablet-sized screen (docs/design.md 8.1),
       // and the audit page and forms in it.
@@ -83,6 +94,7 @@ export default defineConfig({
         "shell-csp.spec.ts",
         "audit-csp.spec.ts",
         "timeline-csp.spec.ts",
+        "crm-csp.spec.ts",
         // Forms against a build too: saving, the refresh after it and where the focus ends up
         // depend on timing that differs from next dev.
         "forms.spec.ts",
@@ -107,6 +119,12 @@ export default defineConfig({
       testMatch: [timelineSpec],
       dependencies: ["timeline-mobile"],
       use: tablet,
+    },
+    {
+      name: "crm-modules",
+      testMatch: [crmModulesSpec],
+      dependencies: ["timeline-tablet"],
+      use: desktop,
     },
   ],
   // Both servers start for every run, whatever projects are selected (a Playwright limit).

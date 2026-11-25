@@ -7,6 +7,8 @@ export interface SaveFormState {
   readonly formError?: string;
   /** Localized messages by field key. */
   readonly fieldErrors?: Readonly<Record<string, readonly string[]>>;
+  /** The new record's id, when the save created one. */
+  readonly recordId?: string;
   /** Changes on every completed save, so the form reacts to each one. */
   readonly savedAt?: number;
 }

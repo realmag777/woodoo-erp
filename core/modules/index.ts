@@ -17,6 +17,7 @@ export type {
   ModuleContext,
   ModuleDefinition,
   ModuleManifest,
+  ModulePage,
   ModulePermissions,
   ModuleWithApi,
 } from "./types";

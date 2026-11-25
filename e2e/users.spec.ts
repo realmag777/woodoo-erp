@@ -251,7 +251,7 @@ test.describe("as the admin", () => {
     await page.goto(`/settings/users?q=${encodeURIComponent(target.displayName)}`);
     // Tab to the record link and open it.
     let reached = false;
-    for (let i = 0; i < 40 && !reached; i++) {
+    for (let i = 0; i < 60 && !reached; i++) {
       await page.keyboard.press("Tab");
       // The record link: the name cell on desktop, the whole card below 768 px.
       reached = await page.evaluate(
@@ -270,8 +270,8 @@ test.describe("as the admin", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { level: 1, name: target.displayName })).toBeVisible();
 
-    // Tab to the name field, type, Tab to Save, Enter.
-    for (let i = 0; i < 30; i++) {
+    // Tab to the name field, type, Tab to Save, Enter (past the menu's module entries too).
+    for (let i = 0; i < 60; i++) {
       await page.keyboard.press("Tab");
       if (
         await page.evaluate(

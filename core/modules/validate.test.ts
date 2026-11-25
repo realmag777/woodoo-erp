@@ -92,6 +92,31 @@ describe("manifest validation", () => {
     ]);
   });
 
+  it("accepts pages of the module's own with static paths, and rejects anything else", () => {
+    const page = { path: "/contacts/board", title: "contacts.board", component: async () => ({}) };
+    expect(() => validateManifest({ ...base, pages: [page] }, 0)).not.toThrow();
+    expect(
+      issuesOf({ ...base, pages: [{ ...page, path: "/contacts/[id]" }] }).length,
+    ).toBeGreaterThan(0);
+    expect(issuesOf({ ...base, pages: [{ ...page, path: "/" }] }).length).toBeGreaterThan(0);
+    expect(issuesOf({ ...base, pages: [{ ...page, title: "other.board" }] })).toEqual([
+      "pages.0: title_not_owned",
+    ]);
+    expect(issuesOf({ ...base, pages: [page, page] })).toEqual(["pages: duplicate"]);
+    expect(issuesOf({ ...base, pages: [{ ...page, component: "x" }] })).toEqual([
+      "pages.0.component: not_function",
+    ]);
+  });
+
+  it("accepts catalogs by language and rejects anything else", () => {
+    expect(() =>
+      validateManifest({ ...base, messages: { es: { menu: { a: "A" } }, en: {} } }, 0),
+    ).not.toThrow();
+    expect(issuesOf({ ...base, messages: { español: {} } })).toHaveLength(1);
+    expect(issuesOf({ ...base, messages: { es: "texto" } })).toEqual(["messages.es: not_object"]);
+    expect(issuesOf({ ...base, messages: { es: [] } })).toEqual(["messages.es: not_object"]);
+  });
+
   it("rejects unknown keys, so a typo in a field name is not silently ignored", () => {
     expect(issuesOf({ ...base, dependancies: ["sales"] })).toEqual([
       "(manifest): unrecognized_keys",

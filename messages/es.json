@@ -16,7 +16,8 @@
     "slots": {
       "invalidName": "Hueco de interfaz desconocido \"{slot}\".",
       "keysRequired": "Las entradas de \"{slot}\" deben indicar sus claves de traducción.",
-      "linkInvalid": "Las entradas de \"{slot}\" deben indicar un enlace interno con su etiqueta traducible."
+      "linkInvalid": "Las entradas de \"{slot}\" deben indicar un enlace interno con su etiqueta traducible.",
+      "tabInvalid": "Las entradas de \"{slot}\" deben indicar una pestaña con identificador propio y su etiqueta traducible."
     },
     "modules": {
       "manifestInvalid": "El manifiesto del módulo \"{module}\" no es válido: {issues}.",
@@ -198,7 +199,8 @@
       "hardDelete": "Un registro de esta operación se eliminó definitivamente y no se puede restaurar.",
       "notSupported": "Los cambios de este tipo de registro no se pueden deshacer.",
       "recordMissing": "Un registro de esta operación ya no existe, así que no se puede deshacer por completo.",
-      "nothingLeft": "No queda nada que deshacer: los valores ya están como antes."
+      "nothingLeft": "No queda nada que deshacer: los valores ya están como antes.",
+      "othersCreation": "Este registro lo creó otra persona: deshacer su creación lo eliminaría, y para eso necesitas permiso de eliminación."
     },
     "apply": {
       "batchFailed": "No aplicado: falló el lote con este registro."
@@ -372,7 +374,9 @@
       "range": "{first}–{last} de {total}",
       "previous": "Anterior",
       "next": "Siguiente",
-      "compact": "Filas compactas"
+      "compact": "Filas compactas",
+      "new": "Nuevo",
+      "createFirst": "Crear el primero"
     },
     "filters": {
       "button": "Filtros",
@@ -423,7 +427,8 @@
       "summary": {
         "title": "{count, plural, one {Hay # campo que revisar} other {Hay # campos que revisar}}",
         "item": "{field}: {message}"
-      }
+      },
+      "created": "Creado"
     },
     "undo": {
       "title": "Deshacer cambios",
@@ -460,6 +465,14 @@
       "time": "Hora",
       "timePlaceholder": "hh:mm",
       "done": "Listo"
+    },
+    "create": {
+      "title": "Nuevo registro: {model}"
+    },
+    "related": {
+      "viewAll": "Ver todos",
+      "emptyTitle": "Nada por aquí todavía",
+      "emptyText": "Cuando haya registros relacionados, aparecerán aquí."
     }
   },
   "customFields": {
@@ -962,9 +975,9 @@
     }
   },
   "timeline": {
-    "title": "Actividad",
-    "tab": "Actividad",
-    "region": "Actividad del registro",
+    "title": "Historial",
+    "tab": "Historial",
+    "region": "Historial del registro",
     "filters": {
       "label": "Mostrar",
       "all": "Todo",
@@ -1020,7 +1033,7 @@
       "changedTo": "cambia a"
     },
     "loadMore": "Cargar más",
-    "loading": "Cargando la actividad…",
+    "loading": "Cargando el historial…",
     "empty": {
       "title": "Sin actividad todavía",
       "text": "Los cambios y las notas de este registro aparecerán aquí."
@@ -1029,7 +1042,7 @@
       "notes": "Este registro no tiene notas.",
       "changes": "Este registro no tiene cambios."
     },
-    "error": "No se ha podido cargar la actividad.",
+    "error": "No se ha podido cargar el historial.",
     "retry": "Reintentar",
     "errors": {
       "bodyLength": "Escribe una nota de entre 1 y {max} caracteres.",

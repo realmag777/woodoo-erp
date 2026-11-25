@@ -11,6 +11,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import en from "../messages/en.json";
 import es from "../messages/es.json";
+import crmEs from "../modules/crm/i18n/es.json";
 
 import {
   closeHelpers,
@@ -140,6 +141,7 @@ test("opens the palette with Ctrl+K and Meta+K, finds a user, switches to dark a
 
   // An action: the dark theme, at once and kept.
   await page.keyboard.press("Control+k");
+  await expect(paletteInput(page)).toBeFocused();
   await page.keyboard.type(sh.palette.commands.themeDark);
   await expect(
     palette(page).getByRole("option", { name: sh.palette.commands.themeDark }),
@@ -154,6 +156,7 @@ test("opens the palette with Ctrl+K and Meta+K, finds a user, switches to dark a
 
   // Navigation: Settings from the menu entries.
   await page.keyboard.press("Control+k");
+  await expect(paletteInput(page)).toBeFocused();
   await page.keyboard.type(sh.menu.settings);
   await expect(palette(page).getByRole("option", { name: sh.menu.settings }).first()).toBeVisible();
   await page.keyboard.press("Enter");
@@ -162,11 +165,47 @@ test("opens the palette with Ctrl+K and Meta+K, finds a user, switches to dark a
 
   // Too short for records, a search with no match: both said in the live status.
   await page.keyboard.press("Control+k");
+  await expect(paletteInput(page)).toBeFocused();
   await page.keyboard.type("z");
   await expect(palette(page).getByText(sh.palette.minChars.replace("{min}", "2"))).toBeVisible();
   await page.keyboard.type("qxw");
   await expect(palette(page).getByText(sh.palette.empty)).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(palette(page)).toBeHidden();
+});
+
+test("a Ctrl+K pressed before the page is interactive opens the palette", async ({ page }) => {
+  test.setTimeout(90_000);
+  await signIn(page, demoUser("admin"));
+  // Hold the page's JavaScript back until the key is pressed: only the HTML (and the shell's
+  // small inline script, core/shell/early-shortcut.ts) is there when it happens.
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  // Scripts only: held stylesheets would block the inline scripts, and so the parser.
+  const isScript = (url: URL) =>
+    url.pathname.startsWith("/_next/static/chunks/") && url.pathname.endsWith(".js");
+  await page.route(isScript, async (route) => {
+    await held;
+    await route.continue();
+  });
+  // The HTML is all there (DOMContentLoaded does not wait for the held async scripts).
+  await page.goto("/settings", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("button", { name: sh.notifications.label })).toBeAttached();
+  // The shell's tiny early script listens (it loads on its own, it is not held).
+  await page.waitForFunction(
+    () => (window as unknown as Record<string, unknown>).__woodooEarlyListening === true,
+  );
+  await page.keyboard.press("Control+k");
+  // Nothing can open it yet: the shell is not interactive.
+  await expect(palette(page)).toBeHidden();
+  release();
+  await expect(palette(page)).toBeVisible();
+  await expect(paletteInput(page)).toBeFocused();
+  await page.unroute(isScript);
+  // Interactive now: the shell's own listener answers (and closes it).
+  await page.keyboard.press("Control+k");
   await expect(palette(page)).toBeHidden();
 });
 
@@ -206,7 +245,14 @@ test("shows a sales user only what they may open, and no users in the palette", 
 }) => {
   await signIn(page, demoUser("sales"));
   const nav = await openMenu(page);
-  await expect(nav.getByRole("link")).toHaveText([sh.menu.dashboard, sh.menu.settings]);
+  // The CRM's entries (sales reads contacts, deals and activities), nothing of the admin's.
+  await expect(nav.getByRole("link")).toHaveText([
+    sh.menu.dashboard,
+    crmEs.menu.contacts,
+    crmEs.menu.deals,
+    crmEs.menu.activities,
+    sh.menu.settings,
+  ]);
   if (drawerMode(page)) await page.keyboard.press("Escape");
 
   await page.goto("/settings");
@@ -284,7 +330,15 @@ test("works with the keyboard alone: skip link, tab order, visible focus, Escape
   // Every stop of the shell, in visual order, shows its focus ring.
   const expected = drawerMode(page)
     ? [sh.nav.open, sh.search.open, sh.notifications.label]
-    : [es.common.appName, sh.menu.dashboard, sh.menu.settings, sh.nav.collapse];
+    : [
+        es.common.appName,
+        sh.menu.dashboard,
+        crmEs.menu.contacts,
+        crmEs.menu.deals,
+        crmEs.menu.activities,
+        sh.menu.settings,
+        sh.nav.collapse,
+      ];
   for (const name of expected) {
     await page.keyboard.press("Tab");
     const focused = page.locator(":focus");

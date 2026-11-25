@@ -3,7 +3,7 @@
 // empty / no-results / permission-denied states, and a card layout below 768 px. Everything
 // comes from the effective schema (schema resolver); the URL holds the state, so lists are
 // shareable and the back button works. Extra columns come from the slot `list.<subject>.columns`.
-import { ArrowDown, ArrowUp, ArrowUpDown, Download, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, Plus, X } from "lucide-react";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import type * as React from "react";
@@ -20,7 +20,7 @@ import {
   searchParamsOf,
   type ListQuery,
 } from "@/core/data/query";
-import type { ListResult, RecordRow } from "@/core/data/service";
+import type { ListResult, RecordRow, RelationOption } from "@/core/data/service";
 import type { ModelSchema } from "@/core/models/resolver";
 import { DENSITY_COOKIE, parseDensity } from "@/core/preferences/density";
 import { buttonVariants } from "@/core/ui/button";
@@ -70,6 +70,7 @@ function filterDescriptors(
   schema: ModelSchema,
   query: ListQuery,
   context: ViewContext,
+  relationOptions: ReadonlyMap<string, readonly RelationOption[]>,
 ): FilterDescriptor[] {
   return schema.filters.map((field) => {
     const current: Record<string, string[]> = {};
@@ -82,7 +83,9 @@ function filterDescriptors(
       kind: filterKind(field),
       ...(field.type === "choice" || field.type === "multichoice"
         ? { options: field.options.map((o) => ({ value: o.value, label: context.label(o.label) })) }
-        : {}),
+        : field.type === "relation"
+          ? { options: [...(relationOptions.get(field.key) ?? [])] }
+          : {}),
       current,
     };
   });
@@ -174,6 +177,8 @@ export interface ListViewProps {
   readonly actions?: React.ReactNode;
   /** A notice under the header, e.g. what a right means. */
   readonly notice?: React.ReactNode;
+  /** The model's create page (`<basePath>/new`): a "New" button for those who may create. */
+  readonly createHref?: string;
 }
 
 export async function ListView({
@@ -186,6 +191,7 @@ export async function ListView({
   context,
   actions,
   notice,
+  createHref,
 }: ListViewProps) {
   const { t } = context;
   const schema = await engine.resolver.getModelSchema(subject, actor);
@@ -203,6 +209,9 @@ export async function ListView({
 
   const params = toSearchParams(searchParams);
   const density = parseDensity((await cookies()).get(DENSITY_COOKIE)?.value);
+  const relationOptions = schema.filters.some((field) => field.type === "relation")
+    ? await engine.data.relationOptions(actor, subject)
+    : new Map<string, RelationOption[]>();
   const result: ListResult = await engine.data.list(
     actor,
     subject,
@@ -264,6 +273,12 @@ export async function ListView({
             </a>
           ) : null}
           {actions}
+          {createHref && schema.access.create ? (
+            <Link href={createHref} className={buttonVariants({ variant: "default" })}>
+              <Plus aria-hidden="true" />
+              {t("views.list.new")}
+            </Link>
+          ) : null}
         </div>
       </div>
       {notice}
@@ -277,7 +292,7 @@ export async function ListView({
         <FilterPanel
           // A new filter set remounts the panel: its uncontrolled inputs start from the URL.
           key={searchParamsOf({ filters: query.filters }).toString()}
-          filters={filterDescriptors(schema, query, context)}
+          filters={filterDescriptors(schema, query, context, relationOptions)}
           activeCount={query.filters.length}
           sort={{
             options: sortOptions,
@@ -329,6 +344,9 @@ export async function ListView({
           <EmptyState
             title={t("views.list.emptyTitle", { model: title })}
             text={t("views.list.emptyText")}
+            {...(createHref && schema.access.create
+              ? { action: { href: createHref, label: t("views.list.createFirst") } }
+              : {})}
           />
         )
       ) : (

@@ -145,6 +145,39 @@ caller is an active admin acting in person, for the notes policy). None of them 
 data: the triggers run only on writes to `app.core_notes`, and `app.mentionable_user` is not
 granted to anyone.
 
+Module tables (stage 3a, `supabase/migrations/20261201120000_core_module_tables.sql` and the
+modules' own migrations) add these `SECURITY DEFINER` functions, each answering only what its
+caller may know:
+
+- `app.subject_people(subject, ids)` reads `app.core_profiles`, `app.core_role_permissions`
+  and `app.core_permission_subjects`: the active people whose role reads `subject` (ids and display
+  names, at most 500), or those of `ids`. Callers: the generic data service (`core/data/service.ts`:
+  the options and the titles of a relation to `core.user`, e.g. a deal's owner). Guard: `subject`
+  is a model flagged `people` (it has a relation to people; the permission sync sets the flag —
+  company settings, which every role reads, answer nothing) and `app.can(subject, 'read')` (keys:
+  key ∩ role). At most it reveals which colleagues can read such a model the caller reads — the
+  same as the mention list.
+- `app.undo_cancels_created(subject, record)` reads `app.core_operations` and
+  `app.core_audit_log`: whether the transaction's own operation is an undo, still applying, run by
+  the caller (`auth.uid()` and the same key, or both without one), of an operation of that same
+  actor — same user AND same key; another key of the same person, or no key against a key, is
+  another actor — that created `record`. Caller: the soft-delete guard (`app.soft_delete_guard`,
+  a trigger on every module table): whoever created a record may cancel their own creation by undo
+  without the delete level (DIRECTRICES 3.6); cancelling someone else's needs `delete`. A boolean
+  about the caller's own running operation.
+- `app.crm_person_allowed(subject, user)` reads `app.core_profiles` and
+  `app.core_role_permissions`: whether `user` is an active person whose role reads `subject`.
+  Callers: only the crm guards (`app.crm_contacts_guard`, `app.crm_deals_guard`,
+  `app.crm_activities_guard`, SECURITY DEFINER) on an owner or assignee change; not granted to
+  anyone else (`authenticated` gets permission denied). A boolean.
+
+proxy.ts reads the module states before a page renders (`core/db/proxy-reads.ts`: its own
+one-connection client, `set local role anon`, `app.module_states()` — the function the registry
+already calls as `anon`). Not a system job and not privileged: no RLS is bypassed.
+- The crm guards themselves (triggers) read the stage of a deal, the company of a contact and the
+  deal of an activity past RLS, to keep their rules whatever the writer may read; they never
+  return data, only refuse a write by constraint name.
+
 Not counted as uses: `core/db/` itself (the definition) and test code (`tests/`, `*.test.ts`), which
 creates fixture users through its own connection (`tests/helpers/db.ts`) and is never shipped.
 
@@ -153,6 +186,7 @@ creates fixture users through its own connection (`tests/helpers/db.ts`) and is 
 | `scripts/db/sync-permissions.mts` / `main` | `permissions-sync` | Writes the default role permissions from the core and the module manifests at reset, seed and deploy time; since 2.6b also gives every installed module its state row (enabled, existing rows untouched) and runs as actor type `system` on these audited tables | `app.core_permission_subjects`, `app.core_role_permissions`, `app.core_module_state` | 2.2a |
 | `core/auth/session-store.ts` / `lookupSession` | `session-lookup` | Runs inside `requireUser()` to decide whether a request has an acting user at all: after the access token's signature is verified, it checks that the token's session still exists (a signed-out session is refused at once, DIRECTRICES 14.3) and that the profile is active. `auth.sessions` is Supabase Auth's table and is not readable as `authenticated`. Reads one session, by the session id and user id of the verified token; writes nothing | reads `auth.sessions`, `auth.users`, `app.core_profiles` | 2.2b |
 | `scripts/seed-users.mts` / `main` | `demo-users-seed` | Creates or updates the demo users at seed and reset time (sign-up is disabled, so no user exists to act as). Also uses the **secret (service-role) key** for the Supabase Auth admin API (`auth.admin.createUser` / `updateUserById` / `listUsers`). Refuses a non-local `SUPABASE_URL` unless `ALLOW_DEMO_SEED=1` | `auth.users` (admin API), `app.core_profiles` | 2.2b |
+| `scripts/db/seed-modules.mts` / `main` | `modules-seed` | Runs each installed module's minimal seed (`modules/<id>/seed.mts`, DIRECTRICES 8.3) at seed and reset time, after the demo users (records are assigned to them); no acting user exists yet. One transaction per module, actor type `system`, so the module's audited tables record the writes as `system` and its guards skip the checks meant for people (owners, assignees). Reads the demo users' ids by e-mail (`auth.users` joined to `app.core_profiles`). Refuses a non-local database unless `ALLOW_DEMO_SEED=1` | the module's own tables (stage 3: `app.crm_contacts`, `app.crm_deals`, `app.crm_activities`); reads `auth.users`, `app.core_profiles` | 3a |
 | `core/storage/store.ts` / `storeObject`, `removeObject` | `company-logo-store` | Supabase Storage has no acting user of ours: the bucket `company` is private with no policy for `anon` or `authenticated` (DIRECTRICES 14.5). Called only by `core/settings/logo.ts` `uploadLogo` **after** the app checks the `settings` capability and write on `core.settings` and the file's content (PNG / JPEG / WebP, 512 KB, no markup); the object gets a random name. Uses the **secret (service-role) key** for the Storage API. The settings row itself is then written as the person, through the record service (audited, undoable); `removeObject` only removes an object just stored when that write failed | Storage objects of bucket `company` (`logos/…`) | 2.6a |
 | `core/storage/store.ts` / `readObject` | `company-logo-read` | Serves the logo through `/api/settings/logo`, which first requires a signed-in person (`getCurrentUser`) and reads the logo's object name from the settings row **as that person**; the transaction checks that the object exists in `storage.objects`, then downloads it with the **secret key**. Reads one object; writes nothing | reads `storage.objects`; Storage object of bucket `company` | 2.6a |
 | `core/users/auth-admin.ts` / `createAccount`, `removeAccount` | `users-create` | Supabase Auth has no acting user of ours: accounts are created only with the **secret (service-role) key** through the Auth admin API (`auth.admin.createUser` with a password, or `auth.admin.inviteUserByEmail`, which sends the password-setup e-mail), sign-up being off. Called only by `core/users/service.ts` `createUser` **after** the app checks, as the signed-in administrator, the `users` capability and write on `core.user`, and validates the input (Zod). The profile is then written as the administrator through the record service (one audited operation); `removeAccount` (`auth.admin.deleteUser`) only removes an account just created when that write failed. Before creating, the transaction reads whether an account with that e-mail exists (an invitation to an existing account would re-send its e-mail and hand it back) | reads one row of `auth.users` by e-mail; `auth.users` (admin API) | 2.6b |

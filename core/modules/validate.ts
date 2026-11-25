@@ -34,6 +34,15 @@ const isFunction = (value: unknown) => typeof value === "function";
 const manifestSchema = z.strictObject({
   id: id.refine((value) => value !== CORE_OWNER, { error: "reserved" }),
   name: z.string().regex(i18nKeyPattern),
+  messages: z
+    .record(
+      z.string().regex(/^[a-z]{2}$/),
+      z.custom<Readonly<Record<string, unknown>>>(
+        (value) => typeof value === "object" && value !== null && !Array.isArray(value),
+        { error: "not_object" },
+      ),
+    )
+    .optional(),
   version: z.string().regex(semverPattern),
   dependencies: uniqueList(id).optional(),
   models: uniqueList(
@@ -45,6 +54,19 @@ const manifestSchema = z.strictObject({
       { error: "not_a_model" },
     ),
     (model) => model.subject,
+  ).optional(),
+  pages: uniqueList(
+    z.strictObject({
+      // Two static lowercase segments or more ("/crm/pipeline"): the app's generic module route
+      // starts at two (app/(app)/[module]/[...path]).
+      path: z.string().regex(/^(?:\/[a-z0-9][a-z0-9-]*){2,}$/),
+      title: z.string().regex(i18nKeyPattern),
+      permission: z
+        .strictObject({ subject: z.string().max(64), level: z.enum(["read", "write", "delete"]) })
+        .optional(),
+      component: z.custom<() => Promise<unknown>>(isFunction, { error: "not_function" }),
+    }),
+    (page) => page.path,
   ).optional(),
   hooks: uniqueList(z.string().regex(hookNamePattern)).optional(),
   slots: uniqueList(z.string().refine(isSlotName, { error: "unknown_slot" })).optional(),
@@ -81,6 +103,18 @@ const ownedModels = manifestSchema.superRefine((manifest, ctx) => {
   manifest.models?.forEach((model, index) => {
     if (!model.subject.startsWith(`${manifest.id}.`)) {
       ctx.addIssue({ code: "custom", path: ["models", index], message: "subject_not_owned" });
+    }
+  });
+  // A model's record page sits where the generic module routes reach: two segments or more.
+  manifest.models?.forEach((model, index) => {
+    if (model.recordPath !== undefined && model.recordPath.split("/").length < 3) {
+      ctx.addIssue({ code: "custom", path: ["models", index], message: "record_path_too_short" });
+    }
+  });
+  // A page's title is a key of the module's own catalog.
+  manifest.pages?.forEach((page, index) => {
+    if (!page.title.startsWith(`${manifest.id}.`)) {
+      ctx.addIssue({ code: "custom", path: ["pages", index], message: "title_not_owned" });
     }
   });
 });

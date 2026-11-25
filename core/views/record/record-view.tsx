@@ -1,7 +1,8 @@
 // The generic record page (DIRECTRICES 1.6, docs/design.md 11.3): back link to the list (with
 // its filters), title, status badge, actions from the slot `record.<subject>.actions`, tabs —
-// "Details" first, then the slot `record.<subject>.tabs` — and the form. A user who may not
-// read the model gets the permission-denied state before any lookup, so an id in the URL tells
+// "Details" first, then the slot `record.<subject>.tabs` (each entry's tab id and label; its
+// component is the tab's content, `?tab=<id>`, e.g. a contact's deals) — and the form. A user
+// who may not read the model gets the permission-denied state before any lookup, so an id in the URL tells
 // them nothing (IDOR, 14.1). With timeline actions, the record's timeline (DIRECTRICES 12) is a
 // 360 px side panel from 1280 px and the last tab ("Activity", `?tab=activity`) below.
 import { ChevronLeft } from "lucide-react";
@@ -20,9 +21,10 @@ import { firstTimelinePage } from "@/core/timeline/view";
 import { StatusBadge } from "@/core/ui/status-badge";
 
 import type { ViewContext } from "../format";
-import { SlotOutlet } from "../slot-outlet";
+import { componentOf, SlotOutlet } from "../slot-outlet";
 import { PermissionDenied } from "../states";
 
+import { CreatedNotice } from "./created-notice";
 import { buildFormData } from "./form-data";
 import { FormView, type SaveAction } from "./form-view";
 import type { ApplyUndoAction, PreviewUndoAction } from "./undo-dialog";
@@ -46,9 +48,25 @@ export interface RecordViewProps {
   readonly notice?: React.ReactNode;
   /** The timeline's server actions; without them the page has no timeline. */
   readonly timeline?: TimelineActions;
-  /** The `tab` query parameter: "activity" shows the timeline below 1280 px. */
+  /**
+   * The `tab` query parameter: "activity" shows the timeline below 1280 px; the id of a
+   * `record.<subject>.tabs` entry shows that tab's content.
+   */
   readonly tab?: string;
+  /** The `created` query parameter: the operation that created the record (CreatedNotice). */
+  readonly created?: string;
 }
+
+/** What a `record.<subject>.tabs` component receives to render its tab's content. */
+export interface RecordTabProps {
+  readonly engine: Engine;
+  readonly actor: Actor;
+  readonly subject: string;
+  readonly recordId: string;
+  readonly context: ViewContext;
+}
+
+const operationIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const tabClass =
   "-mb-px border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
@@ -86,10 +104,23 @@ export async function RecordView(props: RecordViewProps) {
   const status = schema.statusField ? schema.field(schema.statusField) : undefined;
   const statusValue = status ? record.values[status.key] : null;
 
-  const { fields, displays, sections } = buildFormData(schema, record, context, { relationTitles });
+  const relationOptions = schema.access.update
+    ? await engine.data.relationOptions(actor, subject)
+    : undefined;
+  const { fields, displays, sections } = buildFormData(schema, record, context, {
+    relationTitles,
+    ...(relationOptions ? { relationOptions } : {}),
+  });
 
   const withTimeline = props.timeline !== undefined;
   const activity = withTimeline && props.tab === "activity";
+  // Module tabs (docs/design.md 11.3): their links after "Details", the current one's content.
+  const tabEntries = (
+    await engine.modules.slots.getSlotEntries(`record.${subject}.tabs`, actor)
+  ).filter((entry) => entry.tab);
+  const current = activity ? undefined : tabEntries.find((entry) => entry.tab?.id === props.tab);
+  const TabContent = current ? await componentOf(current) : null;
+  const onDetails = !activity && !current;
   const [initial, canWrite] = withTimeline
     ? await Promise.all([
         firstTimelinePage(engine, actor, subject, id, context),
@@ -133,27 +164,45 @@ export async function RecordView(props: RecordViewProps) {
         aria-label={t("views.record.tabs")}
         className="flex gap-1 overflow-x-auto border-b border-border"
       >
-        {activity ? (
+        {onDetails ? (
+          <span aria-current="page" className={cn(tabClass, "border-primary")}>
+            {t("views.record.details")}
+          </span>
+        ) : (
           <Link
             href={query()}
             className={cn(
               tabClass,
-              "rounded-t-sm border-transparent text-muted-foreground hover:text-foreground xl:border-primary xl:text-foreground",
+              "rounded-t-sm border-transparent text-muted-foreground hover:text-foreground",
+              // From 1280 px the timeline is a side panel: "Details" is the page next to it.
+              activity && "xl:border-primary xl:text-foreground",
             )}
           >
             {t("views.record.details")}
           </Link>
-        ) : (
-          <span aria-current="page" className={cn(tabClass, "border-primary")}>
-            {t("views.record.details")}
-          </span>
         )}
-        <SlotOutlet
-          engine={engine}
-          actor={actor}
-          slot={`record.${subject}.tabs`}
-          props={{ subject, recordId: id }}
-        />
+        {tabEntries.map((entry) =>
+          entry === current ? (
+            <span
+              key={entry.tab?.id}
+              aria-current="page"
+              className={cn(tabClass, "border-primary")}
+            >
+              {t(entry.tab?.label ?? "")}
+            </span>
+          ) : (
+            <Link
+              key={entry.tab?.id}
+              href={query(entry.tab?.id)}
+              className={cn(
+                tabClass,
+                "rounded-t-sm border-transparent text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {t(entry.tab?.label ?? "")}
+            </Link>
+          ),
+        )}
         {withTimeline ? (
           activity ? (
             <span aria-current="page" className={cn(tabClass, "border-primary xl:hidden")}>
@@ -172,7 +221,30 @@ export async function RecordView(props: RecordViewProps) {
           )
         ) : null}
       </nav>
-      <div className={cn("flex min-w-0 flex-col gap-4", activity && "hidden xl:flex")}>
+      {TabContent ? (
+        <div className="flex min-w-0 flex-col gap-4">
+          <TabContent
+            engine={engine}
+            actor={actor}
+            subject={subject}
+            recordId={id}
+            context={context}
+          />
+        </div>
+      ) : null}
+      <CreatedNotice
+        operationId={props.created && operationIdPattern.test(props.created) ? props.created : null}
+        listPath={basePath}
+        previewUndo={props.previewUndo}
+        applyUndo={props.applyUndo}
+      />
+      <div
+        className={cn(
+          "flex min-w-0 flex-col gap-4",
+          activity && "hidden xl:flex",
+          current && "hidden",
+        )}
+      >
         {props.notice}
         <FormView
           subject={subject}

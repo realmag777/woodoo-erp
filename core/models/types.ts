@@ -107,6 +107,15 @@ export interface ModelDefinition {
    * (core.user only: the database allows that kind on no other subject).
    */
   readonly selfEdit?: { readonly fields: readonly string[] };
+  /**
+   * Refusals the database names by constraint (a check or a guard trigger raising with
+   * `constraint = '<module>_…'`), with the message people, MCP and REST get — under `field` when
+   * one field is at fault (e.g. `crm_deals_lost_reason` → the lost reason). Keys of the module's
+   * own catalog.
+   */
+  readonly constraintMessages?: Readonly<
+    Record<string, { readonly messageKey: string; readonly field?: string }>
+  >;
   /** An i18n key when a record may no longer change (issued invoice, 9.2). */
   readonly lockedReason?: (record: AdapterRecord) => string | null;
   readonly undoStrategy?: (

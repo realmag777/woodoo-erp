@@ -179,6 +179,45 @@ function isSelfUndo(
   );
 }
 
+/** Did this actor run the operation — the same person and the same key (or both without)? */
+function isOwnOperation(actor: Actor, operation: Pick<OperationRow, "userId" | "keyId">): boolean {
+  return (
+    operation.userId === actor.userId &&
+    operation.keyId === (actor.kind === "human" ? null : actor.keyId)
+  );
+}
+
+/**
+ * Undo of a create soft-deletes the record (DIRECTRICES 3.6). Without the delete level, only the
+ * creator may take a creation back: cancelling someone else's needs `delete` on the model — the
+ * rule the database's soft-delete guard keeps (app.undo_cancels_created) — refused here, at the
+ * preview, with its reason instead of a failed apply. Models that cancel another way (a
+ * `cancelled` status) and internal adapters keep their own rules.
+ */
+async function checkCancelRights(
+  tx: Tx,
+  adapters: AdapterSource,
+  actor: Actor,
+  operation: Pick<OperationRow, "userId" | "keyId">,
+  requests: readonly PlanRequest[],
+): Promise<void> {
+  if (isOwnOperation(actor, operation)) return;
+  const softDeleting = new Set(
+    requests
+      .filter((request) => request.op === "cancel_create")
+      .map((request) => request.subject)
+      .filter((subject) => {
+        const adapter = adapters.get(subject);
+        return adapter?.cancelSoftDeletes === true && !adapter.internalOnly;
+      }),
+  );
+  for (const subject of softDeleting) {
+    if (!(await canInTransaction(tx, subject, "delete"))) {
+      throw new ChangeError("undo_refused", { reason: undoRefusalKeys.othersCreation, subject });
+    }
+  }
+}
+
 function checkSelfItems(
   actor: Actor,
   subject: string,
@@ -528,6 +567,7 @@ export function createChangeEngine({
         await checkUndoRights(tx, operation, entries);
         const undo = await buildUndoPlan(tx, adapters, entries, operation);
         if (self) checkSelfItems(actor, operation.subject, undo.requests);
+        await checkCancelRights(tx, adapters, actor, operation, undo.requests);
         for (const [subject] of requiredLevels("undo", undo.requests)) {
           if (!self && !(await canInTransaction(tx, subject, "write"))) {
             throw new PermissionError("forbidden", { subject, level: "write" });

@@ -275,6 +275,12 @@ export function createModelAdapter(
     );
   }
 
+  // Undo of a create sets the status to "cancelled" when the status field offers it, else it
+  // soft-deletes the record (3.6).
+  const statusDef = definition.statusField ? definition.fields[definition.statusField] : undefined;
+  const cancelsByStatus =
+    statusDef?.type === "choice" && statusDef.options.some((o) => o.value === "cancelled");
+
   const loadCustomFields = options.customFields;
   const adapter: ModelAdapter = {
     subject: definition.subject,
@@ -353,26 +359,20 @@ export function createModelAdapter(
       );
     },
     async cancelCreate(tx, id) {
-      const status = definition.statusField ? definition.fields[definition.statusField] : undefined;
-      if (status?.type === "choice" && status.options.some((o) => o.value === "cancelled")) {
-        const column = status.column ?? definition.statusField;
+      if (cancelsByStatus) {
+        const column = statusDef?.column ?? definition.statusField;
         return one(
           tx,
           sql`update ${table} as ${alias} set ${ident(column as string)} = ${"cancelled"}
             where ${byId(id)} returning ${returning}`,
         );
       }
-      // Undo of a create: soft delete even where people may not delete (3.6).
+      // Undo of a create: soft delete — the creator's own undo needs no delete level; another's
+      // does (the soft-delete guard; changes/engine.ts checkCancelRights).
       return markDeleted(tx, id);
     },
-    cancelsCreate:
-      definition.softDelete ||
-      (() => {
-        const status = definition.statusField
-          ? definition.fields[definition.statusField]
-          : undefined;
-        return status?.type === "choice" && status.options.some((o) => o.value === "cancelled");
-      })(),
+    cancelsCreate: definition.softDelete || cancelsByStatus,
+    cancelSoftDeletes: definition.softDelete && !cancelsByStatus,
     ...(definition.lockedReason ? { lockedReason: definition.lockedReason } : {}),
     ...(definition.undoStrategy ? { undoStrategy: definition.undoStrategy } : {}),
   };

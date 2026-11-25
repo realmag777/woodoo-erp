@@ -598,7 +598,8 @@ Desktop ≥ 1280 px: timeline as a side panel
 └──────────────────────────────────────────────────────────────┴───────────────────┘
                                                                    360 px, own scroll
 
-< 1280 px: "Actividad" becomes the last tab; header stacks:
+< 1280 px: "Historial" (the timeline; "Actividad" until stage 3a, renamed so a module's
+"Actividades" tab never reads like it) becomes the last tab; header stacks:
 ┌────────────────────────────────────┐
 │ ‹ Pedidos                     [⋯]  │
 │ SO2026-0042                        │

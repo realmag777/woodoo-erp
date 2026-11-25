@@ -110,6 +110,11 @@ export interface ModelAdapter {
    * restores `deleted_at` to NULL this way. Must refuse columns the model does not own.
    */
   restore(tx: Tx, id: string, columns: FieldValues): Promise<AdapterRecord | null>;
+  /**
+   * Undo of a create soft-deletes the record (no `cancelled` status): cancelling someone else's
+   * creation then needs the delete level (changes/engine.ts, the database's soft-delete guard).
+   */
+  readonly cancelSoftDeletes?: boolean;
   /** Undo of a create: status `cancelled` where the model has one; default soft delete. */
   cancelCreate?(tx: Tx, id: string): Promise<AdapterRecord | null>;
   /**

@@ -126,6 +126,12 @@ export interface RelationFieldDef extends BaseFieldDef {
   readonly type: "relation";
   /** Subject of the target model, e.g. `crm.contact`. */
   readonly target: string;
+  /**
+   * Only target records whose fields hold these values are offered (e.g. `{ kind: "company" }`
+   * for a person's company): choice or text fields of the target, written in code. The database
+   * keeps the rule for every write path; this narrows what forms and filters offer.
+   */
+  readonly where?: Readonly<Record<string, string>>;
 }
 
 export interface TagsFieldDef extends BaseFieldDef {

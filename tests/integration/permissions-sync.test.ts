@@ -68,7 +68,7 @@ describe.skipIf(skipDb)("role permission sync", () => {
       // Other test files' fixture subjects (t_…, zz_…) may come and go meanwhile.
       const subjects = await tx<{ subject: string; kind: string; key_allowed: boolean }[]>`
         select subject, kind, key_allowed from app.core_permission_subjects
-        where subject !~ '^(t|zz)_' order by subject
+        where subject !~ '^(t|zz)_' order by subject collate "C"
       `;
       expect(subjects).toEqual(
         defaults.subjects.map((subject) => ({

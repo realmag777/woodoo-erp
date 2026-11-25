@@ -1,18 +1,45 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { proxyAnswer } from "@/core/auth/proxy-routes";
+import {
+  isPublicPath,
+  normalisedPath,
+  NOT_FOUND_PATH,
+  proxyAnswer,
+} from "@/core/auth/proxy-routes";
 import { REQUEST_PATH_HEADER, refreshSession } from "@/core/auth/proxy-session";
+import { readModuleStates } from "@/core/db/proxy-reads";
 import { coreModels } from "@/core/models/core";
+import { effectiveEnabled } from "@/core/modules/enabled";
+import { resolveModuleRoute } from "@/core/modules/routes";
 import { contentSecurityPolicy, createNonce, runtimeMode } from "@/core/security/headers";
 import { modules } from "@/modules";
 
-// Base paths of the record pages (`<recordPath>/<id>`), for the 404 of a malformed id.
-const recordPaths = [...coreModels, ...modules.flatMap((manifest) => manifest.models ?? [])]
+// Base paths of the core models' record pages (`<recordPath>/<uuid>`).
+const recordPaths = coreModels
   .map((model) => model.recordPath)
   .filter((path): path is string => typeof path === "string");
 
-// A path no route serves: rewriting to it renders app/not-found.tsx with status 404.
-const NOT_FOUND_PATH = "/_woodoo/not-found";
+// Module states, read as `anon` with the same short cache as the app's registry (10 s), so a
+// module turned off answers 404 here within seconds in every process. A failed read lets the
+// request through (the proxy bundle has no server logger): the page itself checks again —
+// getEngine refreshes the registry — and answers with its not-found state.
+const STATES_CACHE_MS = 10_000;
+let states: { readonly at: number; readonly enabled: ReadonlySet<string> } | undefined;
+
+async function enabledModules(): Promise<ReadonlySet<string> | null> {
+  if (states && Date.now() - states.at < STATES_CACHE_MS) return states.enabled;
+  try {
+    states = { at: Date.now(), enabled: effectiveEnabled(modules, await readModuleStates()) };
+    return states.enabled;
+  } catch {
+    return null;
+  }
+}
+
+/** The module serving a GET path, as the route table needs it. */
+function moduleOf(pathname: string): string | null {
+  return resolveModuleRoute(modules, pathname)?.module ?? null;
+}
 
 // Runs before every page and server action:
 // - a fresh CSP nonce per request (DIRECTRICES 14.7): Next.js reads it from the request's CSP
@@ -21,7 +48,8 @@ const NOT_FOUND_PATH = "/_woodoo/not-found";
 //   cannot write cookies. Authentication itself is checked by requireUser() in each page and
 //   action, never here alone;
 // - early answers with a real status (core/auth/proxy-routes.ts): a guest on a protected page
-//   gets a 307 to /login, a record URL with a malformed id a 404.
+//   gets a 307 to /login; an unknown address, a malformed record URL and every page of a
+//   disabled module a 404.
 export async function proxy(request: NextRequest) {
   const csp = contentSecurityPolicy(createNonce(), runtimeMode(process.env.NODE_ENV));
   const session = await refreshSession(request);
@@ -31,13 +59,21 @@ export async function proxy(request: NextRequest) {
   requestHeaders.set("Content-Security-Policy", csp);
   requestHeaders.set(REQUEST_PATH_HEADER, `${request.nextUrl.pathname}${request.nextUrl.search}`);
 
+  const { pathname, search } = request.nextUrl;
+  let enabled: ReadonlySet<string> | null = null;
+  if (request.method === "GET" && session.signedIn && !isPublicPath(pathname)) {
+    const path = normalisedPath(pathname);
+    if (path !== null && moduleOf(path.replace(/\/+$/, "") || "/") !== null) {
+      enabled = await enabledModules();
+    }
+  }
   const answer =
     request.method === "GET"
-      ? proxyAnswer(
-          { pathname: request.nextUrl.pathname, search: request.nextUrl.search },
-          session.signedIn,
+      ? proxyAnswer({ pathname, search }, session.signedIn, {
           recordPaths,
-        )
+          moduleOf,
+          isEnabled: (module) => enabled?.has(module) ?? true,
+        })
       : { kind: "next" as const };
   const response =
     answer.kind === "login"

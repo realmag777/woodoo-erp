@@ -31,9 +31,10 @@ import type { ApplyUndoState, SaveFormState, UndoChangeView, UndoPreviewView } f
 
 const log = logger.child({ area: "views" });
 
+// An empty id: a new record (the create page's form).
 const targetSchema = z.strictObject({
   subject: z.string().max(64),
-  id: z.uuid(),
+  id: z.union([z.uuid(), z.literal("")]),
 });
 
 /**
@@ -135,8 +136,9 @@ export function formFields(schema: ModelSchema): ResolvedField[] {
 }
 
 /**
- * Saves one record from a form: reads only the model's writable form fields, typed by their
- * field types, and calls the record service (validation, permission, write, audit, one operation).
+ * Saves one record from a form — a new one when the form has no id: reads only the model's
+ * writable form fields, typed by their field types, and calls the record service (validation,
+ * permission, write, audit, one operation).
  */
 export async function saveRecordFromForm(
   engine: Engine,
@@ -153,9 +155,12 @@ export async function saveRecordFromForm(
 
   const subset = submittedKeys(formData);
 
+  const creating = id === "";
   try {
     const schema = await engine.resolver.getModelSchema(subject, actor);
-    if (!schema.access.update) throw new PermissionError("forbidden", { subject, level: "write" });
+    if (!(creating ? schema.access.create : schema.access.update)) {
+      throw new PermissionError("forbidden", { subject, level: "write" });
+    }
 
     const fields = formFields(schema).filter((field) => !subset || subset.has(field.key));
     const { values, fieldErrors } = readFormValues(fields, formData, context);
@@ -163,9 +168,18 @@ export async function saveRecordFromForm(
       return { status: "error", fieldErrors, formError: context.t("errors.records.invalid") };
     }
 
-    const result = await engine.records.save(actor, subject, { id, values });
+    const result = await engine.records.save(
+      actor,
+      subject,
+      creating ? { values } : { id, values },
+    );
     if (!result.changed) return { status: "unchanged", operationId: null, savedAt: Date.now() };
-    return { status: "saved", operationId: result.operationId, savedAt: Date.now() };
+    return {
+      status: "saved",
+      operationId: result.operationId,
+      savedAt: Date.now(),
+      ...(result.created ? { recordId: result.record.id } : {}),
+    };
   } catch (error) {
     return saveErrorState(error, context);
   }

@@ -150,6 +150,51 @@ describe("model registry", () => {
       problem('fields.owner: relation to unknown model "core.user"'),
     );
   });
+
+  it("checks a relation's `where` against the target's stored choice and text fields", () => {
+    const withWhere = (where: Record<string, string>): ModelDefinition => ({
+      ...fixture,
+      subject: "t_models.linked",
+      table: "app_test.t_linked",
+      fields: {
+        ...fixture.fields,
+        parent: { type: "relation", label: "a.b", target: fixture.subject, where },
+      },
+    });
+    expect(() =>
+      createModelRegistry([...coreModels, fixture, withWhere({ stage: "draft", name: "x" })]),
+    ).not.toThrow();
+    expect(() => createModelRegistry([...coreModels, fixture, withWhere({ qty: "1" })])).toThrow(
+      expect.objectContaining({
+        params: expect.objectContaining({
+          issues: ['fields.parent.where: "qty" is not a choice or text field of the target'],
+        }),
+      }),
+    );
+    expect(issuesOf(withWhere({}))[0]).toMatch(/^fields.parent.where/);
+  });
+
+  it("checks named database refusals: the module's prefix, its catalog, a known field", () => {
+    const named = (constraintMessages: ModelDefinition["constraintMessages"]) => ({
+      ...fixture,
+      subject: "t_mod.thing",
+      constraintMessages,
+    });
+    expect(() =>
+      validateModelDefinition(
+        named({ t_mod_rule: { messageKey: "t_mod.errors.rule", field: "name" } }),
+      ),
+    ).not.toThrow();
+    expect(issuesOf(named({ other_rule: { messageKey: "t_mod.errors.rule" } }))).toEqual([
+      "constraintMessages.other_rule: not t_mod_*",
+    ]);
+    expect(issuesOf(named({ t_mod_rule: { messageKey: "views.errors.generic" } }))).toEqual([
+      "constraintMessages.t_mod_rule: key outside the t_mod catalog",
+    ]);
+    expect(
+      issuesOf(named({ t_mod_rule: { messageKey: "t_mod.errors.rule", field: "nope" } })),
+    ).toEqual(['constraintMessages.t_mod_rule: unknown field "nope"']);
+  });
 });
 
 describe("schema resolver", () => {

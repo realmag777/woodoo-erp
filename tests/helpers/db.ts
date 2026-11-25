@@ -138,21 +138,22 @@ export function uniqueSubject(prefix = "t"): string {
 /**
  * Declares a fixture subject and writes role levels for it; remove it with deleteSubjects. Models
  * are usable by keys unless `keyAllowed: false` (as the sync declares them by default); a model
- * with `timeline: true` has a timeline, as a model with a record page (stage 2.8).
+ * with `timeline: true` has a timeline, as a model with a record page (stage 2.8); one with
+ * `people: true` names its people (app.subject_people), as a model with a relation to people.
  */
 export async function grantSubject(
   subject: string,
   kind: "model" | "capability",
   levels: Partial<Record<Role, string>>,
-  options: { keyAllowed?: boolean; timeline?: boolean } = {},
+  options: { keyAllowed?: boolean; timeline?: boolean; people?: boolean } = {},
 ): Promise<void> {
   const rows = Object.entries(levels).map(([role, level]) => ({ role, subject, kind, level }));
   // Role permissions are audited (2.6b): fixture writes run as a system job.
   await asSystem(async (tx) => {
     await tx`
-      insert into app.core_permission_subjects (subject, kind, key_allowed, timeline)
+      insert into app.core_permission_subjects (subject, kind, key_allowed, timeline, people)
       values (${subject}, ${kind}, ${options.keyAllowed ?? kind === "model"},
-        ${options.timeline ?? false})
+        ${options.timeline ?? false}, ${options.people ?? false})
       on conflict (subject) do nothing
     `;
     if (rows.length === 0) return;

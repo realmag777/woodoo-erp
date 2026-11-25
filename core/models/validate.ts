@@ -102,6 +102,10 @@ const fieldSchema = z.discriminatedUnion("type", [
     ...base,
     type: z.literal("relation"),
     target: z.string().regex(modelSubjectPattern),
+    where: z
+      .record(fieldKey, z.string().regex(/^[A-Za-z0-9_-]{1,40}$/))
+      .refine((value) => Object.keys(value).length > 0, "empty")
+      .optional(),
   }),
   z.strictObject({
     ...base,
@@ -175,6 +179,12 @@ const definitionSchema = z.strictObject({
     )
     .optional(),
   selfEdit: z.strictObject({ fields: z.array(fieldKey).min(1) }).optional(),
+  constraintMessages: z
+    .record(
+      z.string().regex(/^[a-z][a-z0-9_]{0,62}$/),
+      z.strictObject({ messageKey: i18nKey, field: fieldKey.optional() }),
+    )
+    .optional(),
 });
 
 function references(definition: ModelDefinition): string[] {
@@ -233,6 +243,15 @@ function references(definition: ModelDefinition): string[] {
   if (definition.paletteSearch && (!definition.recordPath || definition.search.length === 0)) {
     problems.push("paletteSearch: needs recordPath and search fields");
   }
+  // A module's database refusals carry its own prefix and keys of its own catalog.
+  const owner = definition.subject.split(".")[0] as string;
+  for (const [name, message] of Object.entries(definition.constraintMessages ?? {})) {
+    if (!name.startsWith(`${owner}_`)) problems.push(`constraintMessages.${name}: not ${owner}_*`);
+    if (owner !== "core" && !message.messageKey.startsWith(`${owner}.`)) {
+      problems.push(`constraintMessages.${name}: key outside the ${owner} catalog`);
+    }
+    if (message.field !== undefined) check(`constraintMessages.${name}`, message.field);
+  }
   return problems;
 }
 
@@ -242,14 +261,26 @@ function references(definition: ModelDefinition): string[] {
  * with a problem, listing all of its problems.
  */
 export function validateRelationTargets(definitions: readonly ModelDefinition[]): void {
-  const subjects = new Set(definitions.map((definition) => definition.subject));
+  const bySubject = new Map(definitions.map((definition) => [definition.subject, definition]));
   for (const definition of definitions) {
-    const problems = Object.entries(definition.fields)
-      .filter(([, field]) => field.type === "relation" && !subjects.has(field.target))
-      .map(([key, field]) => {
-        const target = field.type === "relation" ? field.target : "";
-        return `fields.${key}: relation to unknown model "${target}"`;
-      });
+    const problems: string[] = [];
+    for (const [key, field] of Object.entries(definition.fields)) {
+      if (field.type !== "relation") continue;
+      const target = bySubject.get(field.target);
+      if (!target) {
+        problems.push(`fields.${key}: relation to unknown model "${field.target}"`);
+        continue;
+      }
+      // `where` names stored choice or text fields of the target.
+      for (const name of Object.keys(field.where ?? {})) {
+        const other = target.fields[name];
+        if (!other || !["choice", "text"].includes(other.type) || other.expression) {
+          problems.push(
+            `fields.${key}.where: "${name}" is not a choice or text field of the target`,
+          );
+        }
+      }
+    }
     if (problems.length > 0) throw new ModelDefinitionError(definition.subject, problems);
   }
 }

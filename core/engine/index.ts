@@ -57,6 +57,7 @@ import {
   type AdapterSource,
   type RecordService,
 } from "../records";
+import { registerConstraintMessages } from "../records/db-errors";
 
 export interface Engine {
   readonly modules: ModuleRegistry<Actor>;
@@ -127,6 +128,10 @@ export async function createEngine(
     ...manifests.flatMap((manifest) => manifest.models ?? []),
     ...(options.extraModels ?? []),
   ]);
+  // The models' named database refusals (a module's guards), so every write path explains them.
+  for (const definition of models.all()) {
+    registerConstraintMessages(definition.constraintMessages ?? {});
+  }
 
   // A model of a disabled module is not there at all (1.7): no schema, no reads, no writes.
   const moduleIds = new Set(manifests.map((manifest) => manifest.id));
