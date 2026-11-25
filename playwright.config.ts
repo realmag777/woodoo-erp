@@ -56,9 +56,10 @@ export default defineConfig({
       },
     },
     {
-      // Drawer mode of the shell (below 1024 px) on a tablet-sized screen (docs/design.md 8.1).
+      // Drawer mode of the shell (below 1024 px) on a tablet-sized screen (docs/design.md 8.1),
+      // and the audit page and forms in it.
       name: "tablet",
-      testMatch: ["shell.spec.ts"],
+      testMatch: ["shell.spec.ts", "audit.spec.ts", "forms.spec.ts"],
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 800, height: 1024 },
@@ -73,6 +74,7 @@ export default defineConfig({
         "users-csp.spec.ts",
         "settings-csp.spec.ts",
         "shell-csp.spec.ts",
+        "audit-csp.spec.ts",
       ],
       use: { ...desktop, baseURL: prodURL },
     },

@@ -112,3 +112,14 @@ export async function deleteUsersByTag(tag: string): Promise<void> {
     await tx`delete from auth.users where email like ${`${tag}-%`}`;
   });
 }
+
+/** The newest audit entry of a record (its id), as the database has it. */
+export async function lastAuditEntryOf(subject: string, recordId: string): Promise<string> {
+  const [row] = await db()<{ id: string }[]>`
+    select id::text from app.core_audit_log
+    where subject = ${subject} and record_id = ${recordId}
+    order by id desc limit 1
+  `;
+  if (!row) throw new Error(`no audit entry for ${subject} ${recordId}`);
+  return row.id;
+}

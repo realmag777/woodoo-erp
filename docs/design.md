@@ -93,6 +93,8 @@ Stage 2.4 (model engine, generic list and form) added no package: Select, Switch
 
 Stage 2.7a (app shell, command palette) added no package either: the shell uses the Base UI parts Menu, Tooltip, Autocomplete (the palette, with Dialog — no cmdk), Drawer and Popover of `@base-ui/react` 1.9.0, already a dependency. Measured on 2026-11-25 against the production build (each JS response gzipped on its own, so slightly more than a whole-bundle gzip): `/login` loads 17 chunks, 241.7 kB gzip; the dashboard inside the shell loads 19 chunks, 291.1 kB gzip — the shell's Base UI parts and its own components add about 49 kB gzip to every signed-in page. No full `zod` reaches the client (the palette's command checks run on the server).
 
+Stage 2.7b (date picker, audit page) adds **react-day-picker 10.0.2** (MIT) with its dependencies **date-fns 4.4.0** and **@date-fns/tz 1.5.0** (MIT; both were already installed as dependencies of `@base-ui/react`), only the `es` and `en-GB` locales imported. Measured on 2026-11-25 from the production build: Turbopack puts the calendar, date-fns and our picker glue (`core/ui/calendar.tsx`, `core/ui/date-picker.tsx`, the label hook) into one client chunk of **81.5 kB minified, 24.1 kB gzip** (`gzip -9` of the file), loaded by every page with a form or a list filter. The library's stylesheet is not imported; the calendar is styled with Tailwind classes in `core/ui/calendar.tsx`. The audit page, the density toggle and the error summary add no package.
+
 Zod's chainable API would add about 90 kB gzip to every page with a form, hence Zod Mini for anything a client component imports (server-only code may use `zod`). `cn/config` is the largest UI helper; if bundles grow, its build-time tables (`cn build`) or `tailwind-merge` are the alternatives.
 
 ## 3. Data grid
@@ -241,7 +243,7 @@ Our policy (`core/security/headers.ts`): scripts only with the per-request nonce
 | tw-animate-css 1.4 | Static CSS imported at build time | OK |
 | zod 4 (in the browser) | Probes `new Function` on first object parse (JIT); the blocked probe is reported as a CSP violation | OK with `jitless` in the browser (`core/lib/zod.ts`); found by the prod CSP test in 2.2b |
 | @supabase/ssr, supabase-js | Server only; never in a client bundle | OK (`e2e/client-bundle.spec.ts`) |
-| react-day-picker 10 | None (MIT, peer `react >= 16.8`; no runtime style or script) if we style with Tailwind (do not import its CSS at runtime) | OK |
+| react-day-picker 10 (+ date-fns 4, @date-fns/tz) | None (MIT, peer `react >= 16.8`; no runtime style, script, `eval` or `new Function` — checked in 2.7b); `style` attributes only (a visually hidden live region; month animation, which we do not enable, sets `element.style`). We style it with Tailwind and never import its CSS | OK — prod CSP test with the calendar open (`e2e/audit-csp.spec.ts`, 2.7b) |
 | @dnd-kit/core 6 | `style` attributes on drag; hidden live region with `style` attributes | OK — confirm in stage 3 with the CSP test |
 | Sonner | Toaster injects its stylesheet at runtime without a nonce (sonner issue #394; the fix only ships a static CSS copy) | **Rejected** → Base UI Toast |
 | cmdk `Command.Dialog` / Radix Dialog | `react-remove-scroll` injects `<style>` with a nonce read from a client global | **Not used** → Base UI Dialog + Autocomplete |
@@ -435,6 +437,8 @@ Letter spacing `-0.01em` from `text-xl` up. Sentence case everywhere (no upperca
 ### 8.3 Density
 
 Two densities: **comfortable** (default for lists: rows 40 px, `text-sm`, cell padding 12 px) and **compact** (default for the bulk grid: rows 32 px, `text-cell`, cell padding 8 px). Toggle in the list/grid toolbar (`Rows3` / `Rows4` icons), stored per user in cookie `woodoo_density` (flags in 6.6). Mobile ignores compact.
+
+Implementation (2.7b): the root layout renders the cookie as `data-density` on `<html>` (like `data-theme`, so the first paint is right and nothing flashes); a Tailwind variant `compact:` (`app/globals.css`) is used only after `md:` (`md:compact:h-8`), so cards below 768 px never change. The toggle (`core/views/list/density-toggle.tsx`, a button with `aria-pressed`, label "Filas compactas", `Rows3` → `Rows4`) sets the attribute at once and stores the cookie through a server action; it is hidden below 768 px. Every generic list and the audit log use it.
 
 ### 8.4 Radius
 
@@ -749,6 +753,7 @@ Single saves (a form, a kanban stage move, a settings section) apply directly wi
 - Same Zod schema client and server; client validates on blur and on submit, server always validates again (2.5). Server field errors map to fields by Zod issue path.
 - Error under the field: `text-xs` `--danger` with `AlertCircle` 12 px, input border `--danger`, `aria-invalid="true"`, error id in `aria-describedby`. Messages say what to do ("Enter a price of 0 or more"), from i18n, with the field's own constraints interpolated.
 - On submit with errors: focus moves to the first invalid field; forms with more than 6 fields also show a summary callout at the top with links to each field.
+  - Decision (2.7b): the focus still goes to the first invalid field, not to the summary — one rule for short and long forms, and the person lands where they have to type. The summary is a `role="alert"` callout (announced as it appears) titled with the number of fields to check; each link ("Field: message") moves the focus to its field's control. It lists the browser's errors of a blocked submit and the server's field errors alike (`core/views/record/error-summary.ts`).
 - Non-field errors (permission, conflict, network): `--danger-soft` callout at the top of the form, focus moved to it.
 - Never clear what the user typed after an error.
 

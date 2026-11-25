@@ -7,17 +7,12 @@ import type * as React from "react";
 
 import { cn } from "@/core/lib/utils";
 
+/** The input's look, for a plain <input> that must stay outside a Field (e.g. inside a popover). */
+const inputClassName =
+  "h-10 w-full min-w-0 rounded-md border border-input bg-card px-3 text-base text-foreground shadow-xs transition-colors duration-120 ease-standard placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger data-invalid:border-danger md:h-9 md:text-sm";
+
 function Input({ className, ...props }: React.ComponentProps<typeof InputPrimitive>) {
-  return (
-    <InputPrimitive
-      data-slot="input"
-      className={cn(
-        "h-10 w-full min-w-0 rounded-md border border-input bg-card px-3 text-base text-foreground shadow-xs transition-colors duration-120 ease-standard placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger data-invalid:border-danger md:h-9 md:text-sm",
-        className,
-      )}
-      {...props}
-    />
-  );
+  return <InputPrimitive data-slot="input" className={cn(inputClassName, className)} {...props} />;
 }
 
-export { Input };
+export { Input, inputClassName };

@@ -205,6 +205,7 @@ export function sameFieldValue(field: ResolvedField, a: unknown, b: unknown): bo
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FILTER_TEXT_MAX = 200;
+const instantPattern = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2}))?$/;
 const FILTER_LIST_MAX = 50;
 
 function options(field: ResolvedField): readonly ChoiceOption[] {
@@ -254,7 +255,9 @@ export function parseFilterValue(
     case "date":
       return isCalendarDate(value) ? { ok: true, value } : { ok: false };
     case "datetime":
-      return !Number.isNaN(Date.parse(value)) && value.length <= 40
+      // A day (midnight UTC) or an instant with its zone: a wall-clock time without one would
+      // be read in the server's own time zone.
+      return instantPattern.test(value) && !Number.isNaN(Date.parse(value))
         ? { ok: true, value: new Date(value).toISOString() }
         : { ok: false };
     case "boolean":

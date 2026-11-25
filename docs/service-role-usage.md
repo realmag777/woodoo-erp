@@ -41,6 +41,34 @@ nothing. A caller can put any id in that setting, so at most it tells whether a 
 (a random uuid) is a profile change of a given person; writing still needs the operation to be open
 for that caller (app.audit_row).
 
+Three more `SECURITY DEFINER` functions, granted to `authenticated` for the audit page and undo
+(stage 2.7b, `supabase/migrations/20261129120000_core_audit_page.sql`), read the audit log past its
+policy (another person's entries need the `audit` capability since 2.7b). None of them writes
+anything; each returns nothing when its guard fails:
+
+- `app.operation_undo_entries(op)` reads `app.core_audit_log` (the entries of operation `op`) and
+  `app.core_operations` (that operation). Callers: the change engine's undo preview and apply
+  (`core/changes/undo.ts` `readAuditEntries`), as the person, agent or integration undoing. Guard:
+  the operation is visible to the caller (`app.operation_visible`), the caller holds `undo`, and
+  holds write on **every** subject the operation touched — what applying the undo needs anyway.
+  At most it reveals the before/after values of one operation the caller could already undo, i.e.
+  of records the caller may write.
+- `app.operation_later_changes(op)` reads `app.core_audit_log` (entries after operation `op` on
+  the records it wrote, by any actor) and `app.core_operations` (that operation). Callers: the undo
+  preview's overwrite warning (`core/changes/undo.ts` `findOverwrites`). Guard: the operation is
+  visible to the caller (`app.operation_visible`), and only entries of subjects the caller may read
+  (`app.can(subject, 'read')`) are returned. At most it reveals which columns (and which custom
+  field keys) of those records changed later and the ids of the operations that changed them —
+  names, never values, never who.
+- `app.audit_people()` reads `app.core_profiles` (user id and display name of every profile,
+  active or not). Callers: the audit page's actor column, person filter and search
+  (`core/audit/service.ts` `people`, `core/audit/query.ts` search). Guard: the caller holds the
+  `audit` capability (`app.can('audit', 'write')`: people only, never a key or a non-human actor).
+  At most it reveals the names of the company's people to an auditor — no e-mail, role or state.
+
+`app.readable_audit_subjects()`, used by the audit log policy, is not `SECURITY DEFINER`: it runs
+`app.can` as the caller over the subjects listed in `app.core_audited_tables`.
+
 Not counted as uses: `core/db/` itself (the definition) and test code (`tests/`, `*.test.ts`), which
 creates fixture users through its own connection (`tests/helpers/db.ts`) and is never shipped.
 

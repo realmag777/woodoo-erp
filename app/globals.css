@@ -16,6 +16,10 @@
   }
 }
 
+/* Compact list rows (docs/design.md 8.3) from the server-rendered data-density on <html>. Used
+   only after md: — below 768 px lists are cards and ignore compact. */
+@custom-variant compact (&:where([data-density="compact"] *));
+
 /* Light tokens (default and data-theme="light"). */
 :root {
   color-scheme: light;

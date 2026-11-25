@@ -290,6 +290,41 @@ The shared foundation of WooDoo. It knows nothing about specific modules (DIRECT
   `shell/breadcrumbs.ts` (`visibleCrumbLabels`: only sections and record pages the person may
   open).
 
-Planned next: the audit log page, date picker, list density and form error summary (2.7b).
+## Audit log page, date picker, density, error summary (stage 2.7b)
+
+- Database (`supabase/migrations/20261129120000_*`): reading another person's audit entries needs the
+  `audit` capability (people only) and read on the subject; without it an actor reads only its
+  own entries (same user and key) on subjects it may read, plus the existing self-read of one's
+  own profile. The policy checks subjects with `app.readable_audit_subjects()` once per statement
+  (an InitPlan), not `app.can` per row. Undo keeps working for a colleague's operation through
+  `app.operation_undo_entries` (`undo` and write on every subject the operation touched), and the
+  overwrite warning through `app.operation_later_changes` (field names, never values).
+  `app.audit_people()` names people for the page (only with `audit`). Indexes for newest-first and
+  per-person listing.
+- `audit/` — `query.ts` (the page's query in the list URL form: whitelisted filters `user`,
+  `subject`, `actor`, `kind`, `operation`, `time` — days in the company time zone, 2000–2099,
+  start ≤ end —; sort by time only; page sizes 25/50/100; strict or lenient; parameterised SQL),
+  `service.ts` (`engine.audit`: `list`, `get`, `each` for CSV, `people`, `choices`,
+  `excludedColumns`; each requires `audit` and runs as the actor), `describe.ts` (before → after
+  per field: schema labels, custom fields, locale formatting; bookkeeping, excluded, secret-named
+  and hidden fields never shown; unknown or removed fields by key, marked), `view.ts` (rows, chips,
+  choices, the entry with "Undo operation" when `undoAvailable`), `csv.ts` (the export, escaped),
+  `components/` (the list and the entry drawer). Page `/settings/audit` (Settings section and
+  palette command with permission `audit`), entry in the URL (`?entry=`), CSV at `/api/audit/export`.
+- Dates: `fields/dates.ts` — the locale's numeric layout from Intl ("25/11/2026" in es-ES and
+  en-GB), parsing typed dates and 24-hour times, date-times read in the company time zone and stored
+  as UTC instants, day starts for ranges. Form inputs of `date`/`datetime` fields take and show the
+  locale's text (`fields/input.ts`); list filters send YYYY-MM-DD for dates and UTC instants for
+  date-times (a date-time filter without a zone is refused). `ui/calendar.tsx` (react-day-picker,
+  our labels and tokens) and `ui/date-picker.tsx` (text input + calendar popover; a hidden
+  canonical input outside a `<Field>`).
+- Density: `preferences/density.ts` (cookie `woodoo_density`), `setDensityAction`, `data-density` on
+  `<html>`, the `compact:` variant used after `md:`, `views/list/density-toggle.tsx`.
+- Forms: `fields/check-input.ts` (one field's client check, and `formIssues` of a whole form);
+  `views/record/error-summary.ts` + `error-summary-view.tsx` — forms with more than 6 writable
+  fields show the summary on a submit with errors; focus stays on the first invalid field
+  (docs/design.md 13.5). Field containers carry `data-field-key` for the summary's links.
+- Shared: `views/csv-stream.ts` (streamed CSV responses), `views/list/pagination.tsx`,
+  `ui/drawer.tsx` `SheetDrawer` (from the right).
 
 Core translations live in `messages/` at the repository root.

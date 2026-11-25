@@ -145,6 +145,17 @@ describe("filters (parameterised SQL)", () => {
       ok: true,
       value: "2026-11-24T00:00:00.000Z",
     });
+    // The picker sends instants in UTC; a time without its zone is refused.
+    expect(parseFilterValue(f("seen_at"), "lte", ["2026-11-24T22:59:00.000Z"])).toEqual({
+      ok: true,
+      value: "2026-11-24T22:59:00.000Z",
+    });
+    expect(parseFilterValue(f("seen_at"), "lte", ["2026-11-24T10:00+01:00"])).toEqual({
+      ok: true,
+      value: "2026-11-24T09:00:00.000Z",
+    });
+    expect(parseFilterValue(f("seen_at"), "lte", ["2026-11-24T10:00"]).ok).toBe(false);
+    expect(parseFilterValue(f("seen_at"), "lte", ["2026-13-45T10:00Z"]).ok).toBe(false);
   });
 
   it("refuses operators a type does not offer", () => {

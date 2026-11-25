@@ -10,6 +10,7 @@ import {
   Building2,
   ChevronRight,
   Hash,
+  History,
   Languages,
   Percent,
   SlidersHorizontal,
@@ -32,6 +33,7 @@ const icons: Record<SettingsIcon, typeof User> = {
   users: Users,
   sliders: SlidersHorizontal,
   blocks: Blocks,
+  history: History,
 };
 
 const focusRing =

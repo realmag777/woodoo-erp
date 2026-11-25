@@ -54,7 +54,7 @@ export function SearchBox({
   return (
     <form
       role="search"
-      className="relative min-w-0 flex-1 md:max-w-sm"
+      className="relative min-w-40 flex-1 md:max-w-sm"
       onSubmit={(event) => {
         event.preventDefault();
         clearTimeout(timer.current);

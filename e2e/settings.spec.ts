@@ -138,7 +138,10 @@ test("edits company data: a wrong NIF is refused with a localized message, then 
   await field(page, f.tax_id).fill("B46000007");
   await field(page, f.city).fill(`Valencia ${tag}`);
   await page.getByRole("button", { name: v.form.save }).click();
-  await expect(page.getByText(es.validation.invalidTaxId)).toBeVisible();
+  // Under the field (the long form's error summary at the top repeats it as a link, 2.7b).
+  await expect(
+    page.locator("[data-slot=field-error]").getByText(es.validation.invalidTaxId),
+  ).toBeVisible();
   await expect(field(page, f.tax_id)).toHaveAttribute("aria-invalid", "true");
   expect((await readSettingsRow()).city).toBe(original.city);
   await noHorizontalScroll(page);

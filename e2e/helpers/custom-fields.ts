@@ -48,3 +48,19 @@ export async function removeDefinitions(keys: readonly string[]): Promise<void> 
     `;
   });
 }
+
+/** A custom field of core.user written as a system job (tests remove it with removeDefinitions). */
+export async function createUserField(
+  key: string,
+  type: "date" | "text",
+  labels: { es: string; en: string },
+): Promise<void> {
+  await db().begin(async (tx) => {
+    await tx`select set_config('app.actor_type', 'system', true)`;
+    await tx`
+      insert into app.core_custom_fields (subject, key, type, labels, position)
+      values ('core.user', ${key}, ${type}, ${tx.json(labels)},
+        (select coalesce(max(position) + 1, 0) from app.core_custom_fields where subject = 'core.user'))
+    `;
+  });
+}

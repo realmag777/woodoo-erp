@@ -281,9 +281,12 @@ describe.skipIf(skipDb)("row level security of operations, audit, previews and o
   describe("core_audit_log", () => {
     const byRecord = "select id from app.core_audit_log where record_id = $1";
 
-    it("shows entries only to who may read the subject (IDOR by record id)", async () => {
+    it("shows another person's entries only with `audit` and read on the subject (IDOR by record id)", async () => {
+      // Alice wrote it; Bob (manager) holds `audit`; the reader (warehouse) reads the model but
+      // has no `audit`; the stranger has neither (2.7b).
       expect(await count(alice.actor, byRecord, recordId)).toBe(1);
-      expect(await count(reader.actor, byRecord, recordId)).toBe(1);
+      expect(await count(bob.actor, byRecord, recordId)).toBe(1);
+      expect(await count(reader.actor, byRecord, recordId)).toBe(0);
       expect(await count(stranger.actor, byRecord, recordId)).toBe(0);
     });
 
@@ -291,6 +294,49 @@ describe.skipIf(skipDb)("row level security of operations, audit, previews and o
       const keyId = await insertKey(alice, "mcp", { models: {} });
       const agent: Actor = { kind: "agent", userId: alice.userId, keyId, keyName: "vacía" };
       expect(await count(agent, byRecord, recordId)).toBe(0);
+    });
+
+    it("never lets a key read its owner's entries made in person: keys never hold `audit`", async () => {
+      const keyId = await insertKey(alice, "mcp", { models: { [model.subject]: "write" } });
+      const agent: Actor = { kind: "agent", userId: alice.userId, keyId, keyName: "lee" };
+      expect(await count(agent, byRecord, recordId)).toBe(0);
+    });
+
+    it("gives an operation's entries to a colleague only with `undo` and write on its subjects", async () => {
+      const entries = "select id from app.operation_undo_entries($1)";
+      expect(await count(bob.actor, entries, operationId)).toBe(1);
+      // Read and `undo`, but no write on the model.
+      expect(await count(reader.actor, entries, operationId)).toBe(0);
+      expect(await count(stranger.actor, entries, operationId)).toBe(0);
+    });
+
+    it("lists later changes of an operation's records by field name only, never values", async () => {
+      await createRecordService({
+        adapters: createAdapterRegistry([fixtureAdapter(model.subject)]),
+        hooks: createHooks({ outbox: createPostgresOutbox() }),
+      }).save(bob.actor, model.subject, { id: recordId, values: { qty: 7 } });
+      const rows = await withActor(
+        alice.actor,
+        (tx) => tx`select * from app.operation_later_changes(${operationId})`,
+      );
+      expect(rows).toEqual([
+        expect.objectContaining({ subject: model.subject, changed_fields: ["qty"] }),
+      ]);
+      expect(Object.keys(rows[0] ?? {}).sort()).toEqual(
+        ["changed_fields", "custom_keys", "operation_id", "record_id", "subject"].sort(),
+      );
+      expect(
+        await count(stranger.actor, "select * from app.operation_later_changes($1)", operationId),
+      ).toBe(0);
+    });
+
+    it("names people for the audit page only to who holds `audit`", async () => {
+      const people = "select user_id from app.audit_people() where user_id = $1";
+      expect(await count(alice.actor, people, reader.userId)).toBe(1);
+      expect(await count(reader.actor, people, alice.userId)).toBe(0);
+      const keyId = await insertKey(alice, "mcp", { models: { [model.subject]: "read" } });
+      const agent: Actor = { kind: "agent", userId: alice.userId, keyId, keyName: "lee" };
+      expect(await count(agent, people, reader.userId)).toBe(0);
     });
   });
 

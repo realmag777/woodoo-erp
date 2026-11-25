@@ -366,7 +366,8 @@
       "rowsPerPage": "Filas por página",
       "range": "{first}–{last} de {total}",
       "previous": "Anterior",
-      "next": "Siguiente"
+      "next": "Siguiente",
+      "compact": "Filas compactas"
     },
     "filters": {
       "button": "Filtros",
@@ -413,7 +414,11 @@
       "undo": "Deshacer",
       "none": "Ninguno",
       "requiredNote": "Los campos marcados con * son obligatorios.",
-      "customSection": "Campos personalizados"
+      "customSection": "Campos personalizados",
+      "summary": {
+        "title": "{count, plural, one {Hay # campo que revisar} other {Hay # campos que revisar}}",
+        "item": "{field}: {message}"
+      }
     },
     "undo": {
       "title": "Deshacer cambios",
@@ -436,6 +441,20 @@
     },
     "errors": {
       "generic": "No se pudo completar la acción. Inténtalo de nuevo."
+    },
+    "datePicker": {
+      "open": "Elegir fecha: {field}",
+      "title": "Calendario: {field}",
+      "placeholder": "dd/mm/aaaa",
+      "placeholderDateTime": "dd/mm/aaaa hh:mm",
+      "previous": "Mes anterior",
+      "next": "Mes siguiente",
+      "nav": "Cambiar de mes",
+      "today": "hoy",
+      "selected": "seleccionado",
+      "time": "Hora",
+      "timePlaceholder": "hh:mm",
+      "done": "Listo"
     }
   },
   "customFields": {
@@ -609,6 +628,10 @@
       "modules": {
         "title": "Módulos",
         "description": "Activa o desactiva módulos."
+      },
+      "audit": {
+        "title": "Registro de auditoría",
+        "description": "Quién cambió qué y cuándo; deshacer operaciones."
       }
     },
     "profile": {
@@ -714,6 +737,9 @@
       "labelTooManyLanguages": "Escribe el nombre en {max} idiomas como máximo.",
       "countersFixed": "La numeración de una serie solo la avanza la facturación; no se cambia desde aquí.",
       "seriesReloaded": "Se han numerado facturas mientras editabas: las series se han vuelto a cargar. Revísalas y guarda de nuevo."
+    },
+    "audit": {
+      "description": "Cada cambio queda registrado con su autor: personas, agentes (MCP) e integraciones (API)."
     }
   },
   "users": {
@@ -839,6 +865,85 @@
     },
     "notFound": {
       "home": "Ir al panel"
+    }
+  },
+  "audit": {
+    "searchPlaceholder": "Buscar por persona, clave o registro…",
+    "openEntry": "Ver el detalle del cambio de {time}",
+    "emptyTitle": "Todavía no hay cambios registrados",
+    "emptyText": "Cuando alguien cree o modifique registros, aparecerá aquí.",
+    "unknownPerson": "Persona desconocida",
+    "keyOf": "{key} (de {person})",
+    "deletedAt": "Eliminado el",
+    "columns": {
+      "time": "Fecha",
+      "actor": "Autor",
+      "actorType": "Tipo de autor",
+      "operation": "Operación",
+      "subject": "Modelo",
+      "record": "Registro",
+      "action": "Acción"
+    },
+    "filters": {
+      "user": "Persona",
+      "subject": "Modelo",
+      "actor": "Tipo de autor",
+      "kind": "Operación",
+      "operation": "Operación n.º",
+      "time": "Fecha"
+    },
+    "actorTypes": {
+      "human": "Persona",
+      "agent": "Agente (MCP)",
+      "integration": "Integración (API)",
+      "system": "Sistema"
+    },
+    "actions": {
+      "insert": "Creado",
+      "update": "Modificado",
+      "delete": "Eliminado"
+    },
+    "kinds": {
+      "save": "Guardado",
+      "bulk": "Edición en bloque",
+      "undo": "Deshacer",
+      "custom_field": "Campo personalizado",
+      "profile_self": "Perfil propio"
+    },
+    "statuses": {
+      "applying": "en curso",
+      "applied": "aplicada",
+      "partial": "aplicada en parte",
+      "failed": "fallida",
+      "undone": "deshecha"
+    },
+    "drawer": {
+      "title": "Detalle del cambio",
+      "status": "Estado: {status}",
+      "openRecord": "Abrir el registro",
+      "changes": "Cambios",
+      "field": "Campo",
+      "before": "Antes",
+      "after": "Después",
+      "empty": "—",
+      "removedField": "Campo que ya no existe",
+      "noChanges": "No hay cambios en campos que puedas ver.",
+      "undo": "Deshacer operación",
+      "undoHint": "Deshacer restaura los valores anteriores de toda la operación; antes verás qué cambiará.",
+      "notFoundTitle": "Entrada no disponible",
+      "notFoundText": "No existe o no tienes acceso a ella."
+    },
+    "csv": {
+      "time": "Fecha (UTC)",
+      "actorType": "Tipo de autor",
+      "actor": "Autor",
+      "key": "Clave",
+      "operation": "Operación",
+      "subject": "Modelo",
+      "record": "Registro",
+      "recordId": "ID del registro",
+      "action": "Acción",
+      "fields": "Campos"
     }
   }
 }

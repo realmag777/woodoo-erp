@@ -15,6 +15,7 @@ export const settingsIcons = [
   "users",
   "sliders",
   "blocks",
+  "history",
 ] as const;
 export type SettingsIcon = (typeof settingsIcons)[number];
 
@@ -102,6 +103,16 @@ export const coreSettingsSections: readonly SettingsSection[] = [
     icon: "blocks",
     priority: 70,
     permission: { subject: "modules", level: "write" },
+  },
+  {
+    id: "audit",
+    href: "/settings/audit",
+    label: "settings.sections.audit.title",
+    description: "settings.sections.audit.description",
+    icon: "history",
+    priority: 80,
+    // People only: app.can never gives `audit` to an access key (DIRECTRICES 2.6).
+    permission: { subject: "audit", level: "write" },
   },
 ];
 

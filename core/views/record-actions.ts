@@ -15,6 +15,7 @@ import { DataError } from "../data/errors";
 import type { Engine } from "../engine";
 import { CoreError } from "../errors";
 import { formatValue } from "../fields/registry";
+import { unreadableRuleOf } from "../fields/check-input";
 import { parseInput, UNREADABLE } from "../fields/input";
 import type { ResolvedField } from "../fields/types";
 import { logger } from "../logger";
@@ -61,8 +62,7 @@ function readFormValues(
       context,
     );
     if (parsed === UNREADABLE) {
-      const rule = field.type === "datetime" ? "invalidDate" : "invalidNumber";
-      fieldErrors[field.key] = [context.t(`validation.${rule}`)];
+      fieldErrors[field.key] = [context.t(`validation.${unreadableRuleOf(field.type)}`)];
       continue;
     }
     values[field.key] = parsed;

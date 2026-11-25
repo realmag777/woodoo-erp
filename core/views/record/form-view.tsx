@@ -4,13 +4,15 @@
 // from the model definition, inputs from the field type registry, client validation on blur with
 // the same rules the server applies, a server action that saves through the record service (one
 // operation), localized field errors, and a success toast with "Undo" that opens the undo
-// preview. Read-only fields show their formatted value.
+// preview. Read-only fields show their formatted value. Forms with more than 6 fields also show
+// an error summary at the top (13.5, error-summary.ts).
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { FormAlert } from "@/core/auth/components/form-alert";
+import { formIssues } from "@/core/fields/check-input";
 import type { ClientField } from "@/core/fields/client";
 import { FieldInput } from "@/core/fields/components/inputs";
 import type { InputContext } from "@/core/fields/input";
@@ -21,6 +23,9 @@ import { toast } from "@/core/ui/toast";
 
 import { initialSaveState, type SaveFormState } from "../save-state";
 import { useFocusFirstInvalid } from "../use-focus-first-invalid";
+
+import { needsErrorSummary, summaryItems } from "./error-summary";
+import { ErrorSummary } from "./error-summary-view";
 
 import { UndoDialog, type ApplyUndoAction, type PreviewUndoAction } from "./undo-dialog";
 
@@ -70,6 +75,7 @@ const TOAST_WITH_ACTION_MS = 10_000;
 export function FormView(props: FormViewProps) {
   const { subject, recordId, sections, fields, values, displays, context, canEdit } = props;
   const t = useTranslations("views.form");
+  const tv = useTranslations("validation");
   const router = useRouter();
   const [state, action, pending] = React.useActionState(props.save, initialSaveState);
   const [undoOf, setUndoOf] = React.useState<string | null>(null);
@@ -79,6 +85,14 @@ export function FormView(props: FormViewProps) {
   const formRef = React.useRef<HTMLFormElement>(null);
   const fieldErrorCount =
     state.status === "error" ? Object.keys(state.fieldErrors ?? {}).length : 0;
+  // Errors the browser found on the last blocked submit (the summary's source until the server
+  // answers; a new server state replaces them).
+  const [clientErrors, setClientErrors] = React.useState<Record<string, string[]> | null>(null);
+  const [answered, setAnswered] = React.useState(state);
+  if (answered !== state) {
+    setAnswered(state);
+    setClientErrors(null);
+  }
 
   // On submit with errors, focus moves to the first invalid field (design.md 13.5): after the
   // client validation of a blocked submit, and after server field errors are shown — each time
@@ -140,6 +154,33 @@ export function FormView(props: FormViewProps) {
 
   const anyRequired = Object.values(fields).some((field) => field.required && field.writable);
 
+  const order = sections.flatMap((section) => section.rows.flat());
+  const writable = order
+    .map((key) => fields[key])
+    .filter((field): field is ClientField => !!field && field.writable);
+  const withSummary = canEdit && needsErrorSummary(writable.length);
+  const summary = withSummary
+    ? summaryItems(
+        order,
+        Object.fromEntries(writable.map((field) => [field.key, field.label])),
+        clientErrors ?? fieldErrors,
+      )
+    : [];
+
+  /** The browser's check of the whole form, for the summary of a blocked submit. */
+  function checkForSummary() {
+    if (!withSummary || !formRef.current) return;
+    const issues = formIssues(writable, new FormData(formRef.current), context);
+    setClientErrors(
+      issues.length === 0
+        ? null
+        : Object.fromEntries(
+            // Dynamic keys from the type's rules; every key exists in messages (tested).
+            issues.map((issue) => [issue.key, [tv(issue.rule as never, issue.params as never)]]),
+          ),
+    );
+  }
+
   return (
     <>
       <Form
@@ -159,6 +200,7 @@ export function FormView(props: FormViewProps) {
             </FormAlert>
           </div>
         ) : null}
+        {summary.length > 0 ? <ErrorSummary items={summary} formRef={formRef} /> : null}
         {canEdit && anyRequired ? (
           <p className="text-xs text-muted-foreground">{t("requiredNote")}</p>
         ) : null}
@@ -193,8 +235,13 @@ export function FormView(props: FormViewProps) {
               type="button"
               variant="ghost"
               disabled={pending}
+              // Like Save: a field validated on blur must not move the button before mouseup.
+              keepFocusOnPress
               className="md:order-first"
-              onClick={() => setResetCount((count) => count + 1)}
+              onClick={() => {
+                setClientErrors(null);
+                setResetCount((count) => count + 1);
+              }}
             >
               {t("cancel")}
             </Button>
@@ -207,6 +254,7 @@ export function FormView(props: FormViewProps) {
               // already on screen block the submit: back to the first of them. Errors this click
               // finds, Base UI focuses itself; a valid form keeps the focus where it is.
               onClick={() => {
+                checkForSummary();
                 if (formRef.current?.querySelector("[aria-invalid='true']")) focusFirstInvalid();
               }}
               className="flex-1 md:flex-none"

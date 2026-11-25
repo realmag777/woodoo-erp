@@ -7,6 +7,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
 
 import { cn } from "@/core/lib/utils";
+import { DENSITY_COOKIE, parseDensity } from "@/core/preferences/density";
 import { THEME_COOKIE, parseTheme } from "@/core/preferences/theme";
 import { Toaster } from "@/core/ui/toast";
 
@@ -50,6 +51,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     getTranslations("common"),
   ]);
   const theme = parseTheme(store.get(THEME_COOKIE)?.value);
+  // List density (docs/design.md 8.3): server-rendered like the theme, so no flash.
+  const density = parseDensity(store.get(DENSITY_COOKIE)?.value);
   // Client components only get the namespaces they use.
   const clientMessages = {
     common: messages.common,
@@ -61,6 +64,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang={locale}
       data-theme={theme}
+      data-density={density}
       className={cn(inter.variable, interExt.variable, "h-full antialiased")}
     >
       <body className="flex min-h-full flex-col">

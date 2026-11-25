@@ -110,7 +110,7 @@ export function UndoDialog({
               {view.overwrites && view.overwrites.length > 0 ? (
                 <>
                   <p className="pt-1">{t("changedSince", { count: view.overwrites.length })}</p>
-                  <ul className="list-disc ps-5 pt-1">
+                  <ul className="list-disc ps-5 pt-1 wrap-anywhere">
                     {view.overwrites.map((item, index) => (
                       <li key={index}>
                         {item.title}: {item.fields.join(", ")}
@@ -132,10 +132,17 @@ export function UndoDialog({
             <div className="flex flex-col gap-3">
               {(view.items ?? []).map((item, index) => (
                 <section key={index} className="rounded-md border border-border">
-                  <h3 className="border-b border-border px-3 py-2 text-sm font-medium">
+                  <h3 className="border-b border-border px-3 py-2 text-sm font-medium wrap-anywhere">
                     {item.title}
                   </h3>
-                  <table className="w-full text-sm">
+                  {/* Fixed columns: a long value wraps inside its own column (only an unbroken
+                      token breaks mid-word), never squeezing the field's label. */}
+                  <table className="w-full table-fixed text-sm">
+                    <colgroup>
+                      <col className="w-[34%]" />
+                      <col />
+                      <col />
+                    </colgroup>
                     <thead className="sr-only">
                       <tr>
                         <th scope="col">{t("field")}</th>
@@ -148,15 +155,15 @@ export function UndoDialog({
                         <tr key={row} className="border-b border-border last:border-b-0">
                           <th
                             scope="row"
-                            className="px-3 py-2 text-start font-normal text-muted-foreground"
+                            className="px-2 py-2 text-start align-top font-normal text-muted-foreground wrap-break-word md:px-3"
                           >
                             {change.field}
                           </th>
-                          <td className="px-3 py-2 text-muted-foreground">
+                          <td className="px-2 py-2 align-top text-muted-foreground wrap-break-word md:px-3">
                             <span className="sr-only">{t("current")}: </span>
                             {change.current}
                           </td>
-                          <td className="px-3 py-2 font-medium">
+                          <td className="px-2 py-2 align-top font-medium wrap-break-word md:px-3">
                             <span aria-hidden="true" className="pe-2 text-muted-foreground">
                               →
                             </span>

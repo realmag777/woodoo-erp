@@ -3,15 +3,8 @@
 // empty / no-results / permission-denied states, and a card layout below 768 px. Everything
 // comes from the effective schema (schema resolver); the URL holds the state, so lists are
 // shareable and the back button works. Extra columns come from the slot `list.<subject>.columns`.
-import {
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  X,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, X } from "lucide-react";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import type * as React from "react";
 
@@ -29,6 +22,7 @@ import {
 } from "@/core/data/query";
 import type { ListResult, RecordRow } from "@/core/data/service";
 import type { ModelSchema } from "@/core/models/resolver";
+import { DENSITY_COOKIE, parseDensity } from "@/core/preferences/density";
 import { buttonVariants } from "@/core/ui/button";
 
 import type { ViewContext } from "../format";
@@ -36,7 +30,8 @@ import { SlotOutlet } from "../slot-outlet";
 import { EmptyState, NoResultsState, PermissionDenied } from "../states";
 
 import { FilterPanel, type FilterDescriptor, type FilterKind } from "./filter-panel";
-import { PageSizeSelect } from "./page-size";
+import { DensityToggle } from "./density-toggle";
+import { ListPagination } from "./pagination";
 import { SearchBox } from "./search-box";
 import { PageCheckbox, RowCheckbox, SelectionBar, SelectionProvider } from "./selection";
 
@@ -65,7 +60,8 @@ function filterKind(field: ResolvedField): FilterKind {
   if (family === "choice" || family === "relation") return "options";
   if (family === "list") return field.type === "multichoice" ? "list" : "text";
   if (family === "boolean") return "boolean";
-  if (family === "date" || family === "datetime") return "date";
+  if (family === "date") return "date";
+  if (family === "datetime") return "datetime";
   if (family === "numeric" || family === "money") return "range";
   return "text";
 }
@@ -206,6 +202,7 @@ export async function ListView({
   }
 
   const params = toSearchParams(searchParams);
+  const density = parseDensity((await cookies()).get(DENSITY_COOKIE)?.value);
   const result: ListResult = await engine.data.list(
     actor,
     subject,
@@ -235,6 +232,9 @@ export async function ListView({
       ];
     });
 
+  // Comfortable rows: 40 px, text-sm, 12 px padding; compact (from 768 px): 32 px, text-cell,
+  // 8 px (docs/design.md 8.3).
+  const cellClass = "max-w-64 px-3 py-2 md:compact:px-2 md:compact:py-1 md:compact:text-cell";
   const cell = (field: ResolvedField, row: RecordRow) => (
     <FieldCell
       field={field}
@@ -283,6 +283,7 @@ export async function ListView({
             options: sortOptions,
             current: query.sort ? `${query.sort.field}:${query.sort.direction}` : "",
           }}
+          dates={{ locale: context.locale, timeZone: context.timeZone }}
         />
         {query.filters.map((filter) => (
           <Link
@@ -311,6 +312,9 @@ export async function ListView({
             {t("views.filters.clear")}
           </Link>
         ) : null}
+        <div className="ms-auto hidden md:block">
+          <DensityToggle initial={density} label={t("views.list.compact")} />
+        </div>
       </div>
 
       {rows.length === 0 ? (
@@ -362,16 +366,16 @@ export async function ListView({
                 {rows.map((row) => (
                   <tr
                     key={row.id}
-                    className="h-10 border-b border-border last:border-b-0 hover:bg-muted/50"
+                    className="h-10 border-b border-border last:border-b-0 hover:bg-muted/50 md:compact:h-8"
                   >
-                    <td className="w-10 px-3">
+                    <td className="w-10 px-3 md:compact:px-2">
                       <RowCheckbox
                         id={row.id}
                         label={t("views.list.selectRow", { title: row.title })}
                       />
                     </td>
                     {columns.map((field) => (
-                      <td key={field.key} className="max-w-64 px-3 py-2">
+                      <td key={field.key} className={cellClass}>
                         {field.key === schema.titleField ? (
                           <Link
                             href={recordHref(row)}
@@ -432,72 +436,23 @@ export async function ListView({
       )}
 
       {rows.length > 0 ? (
-        <nav
-          aria-label={t("views.list.pagination")}
-          className="flex flex-wrap items-center justify-between gap-3"
-        >
-          <div className="hidden md:block">
-            <PageSizeSelect
-              label={t("views.list.rowsPerPage")}
-              sizes={schema.list.pageSizes}
-              current={query.pageSize}
-            />
-          </div>
-          <p className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
-            {t("views.list.range", { first, last, total })}
-          </p>
-          <div className="flex gap-2">
-            <PageLink
-              href={query.page > 1 ? hrefWith(basePath, { ...query, page: query.page - 1 }) : null}
-              label={t("views.list.previous")}
-              icon={<ChevronLeft aria-hidden="true" />}
-            />
-            <PageLink
-              href={
-                query.page < pages ? hrefWith(basePath, { ...query, page: query.page + 1 }) : null
-              }
-              label={t("views.list.next")}
-              icon={<ChevronRight aria-hidden="true" />}
-              iconAfter
-            />
-          </div>
-        </nav>
+        <ListPagination
+          label={t("views.list.pagination")}
+          rowsPerPage={t("views.list.rowsPerPage")}
+          sizes={schema.list.pageSizes}
+          pageSize={query.pageSize}
+          range={t("views.list.range", { first, last, total })}
+          previous={{
+            label: t("views.list.previous"),
+            href: query.page > 1 ? hrefWith(basePath, { ...query, page: query.page - 1 }) : null,
+          }}
+          next={{
+            label: t("views.list.next"),
+            href:
+              query.page < pages ? hrefWith(basePath, { ...query, page: query.page + 1 }) : null,
+          }}
+        />
       ) : null}
     </section>
-  );
-}
-
-function PageLink({
-  href,
-  label,
-  icon,
-  iconAfter = false,
-}: {
-  href: string | null;
-  label: string;
-  icon: React.ReactNode;
-  iconAfter?: boolean;
-}) {
-  const content = (
-    <>
-      {iconAfter ? null : icon}
-      <span>{label}</span>
-      {iconAfter ? icon : null}
-    </>
-  );
-  if (!href) {
-    return (
-      <span
-        aria-disabled="true"
-        className={cn(buttonVariants({ variant: "outline" }), "pointer-events-none opacity-50")}
-      >
-        {content}
-      </span>
-    );
-  }
-  return (
-    <Link href={href} scroll={false} className={buttonVariants({ variant: "outline" })}>
-      {content}
-    </Link>
   );
 }

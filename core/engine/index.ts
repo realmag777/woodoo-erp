@@ -8,6 +8,7 @@
 // tests create their own.
 import "server-only";
 
+import { createAuditService, type AuditService } from "../audit/service";
 import type { Actor } from "../db";
 import { createChangeEngine, type ChangeEngine } from "../changes";
 import { createDataService, type DataService } from "../data/service";
@@ -18,6 +19,7 @@ import {
   CUSTOM_FIELD_SUBJECT,
   type CustomFieldService,
 } from "../custom-fields";
+import { defaultTimeZone } from "../i18n/config";
 import { createModelAdapter } from "../models/adapter";
 import { coreModels } from "../models/core";
 import { createModelRegistry, type ModelRegistry } from "../models/registry";
@@ -61,6 +63,8 @@ export interface Engine {
   readonly records: RecordService;
   readonly changes: ChangeEngine;
   readonly customFields: CustomFieldService;
+  /** The audit log page: list, entry, CSV (the `audit` capability). */
+  readonly audit: AuditService;
   /** False for a model of a disabled module (1.7). */
   isAvailable(subject: string): boolean;
 }
@@ -178,6 +182,7 @@ export async function createEngine(
     records,
     changes,
     customFields: createCustomFieldService({ models, adapters, changes }),
+    audit: createAuditService({ models, timeZone: defaultTimeZone }),
     isAvailable,
   };
 }

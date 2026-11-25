@@ -1,6 +1,8 @@
 // Turning what a form or a URL sends (text) into typed field values, the same way in the
 // browser and on the server. Locale-aware for numbers ("12,50" in Spanish, DIRECTRICES 4.4) and
-// for local date-times (read in the company time zone, stored as UTC instants, 3.2).
+// for dates ("25/11/2026") and date-times, read in the company time zone and stored as UTC
+// instants (3.2; core/fields/dates.ts).
+import { formatDateText, formatDateTimeText, parseDateText, parseDateTimeText } from "./dates";
 import type { FieldDef } from "./types";
 
 /** A value that could not be read (wrong number format, impossible date…). */
@@ -33,51 +35,6 @@ export function parseLocaleNumber(text: string, locale: string): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
-/** The UTC offset of `timeZone` at `instant`, in minutes (e.g. 60 for Madrid in winter). */
-export function zoneOffsetMinutes(timeZone: string, instant: Date): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).formatToParts(instant);
-  const get = (type: string) => Number(parts.find((part) => part.type === type)?.value);
-  const asUtc = Date.UTC(
-    get("year"),
-    get("month") - 1,
-    get("day"),
-    get("hour"),
-    get("minute"),
-    get("second"),
-  );
-  return Math.round((asUtc - instant.getTime()) / 60_000);
-}
-
-/** "2026-11-24T10:30" read as wall-clock time in `timeZone` → ISO instant in UTC. */
-export function localDateTimeToIso(text: string, timeZone: string): string | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(text);
-  if (!match) return null;
-  const [y, mo, d, h, mi] = match.slice(1).map(Number) as [number, number, number, number, number];
-  const guess = Date.UTC(y, mo - 1, d, h, mi);
-  // Two passes: the offset at the guessed instant, then at the corrected one (DST edges).
-  const first = guess - zoneOffsetMinutes(timeZone, new Date(guess)) * 60_000;
-  const second = guess - zoneOffsetMinutes(timeZone, new Date(first)) * 60_000;
-  const date = new Date(second);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
-}
-
-/** ISO instant → "YYYY-MM-DDTHH:mm" wall-clock time in `timeZone` (datetime-local inputs). */
-export function isoToLocalDateTime(iso: string, timeZone: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  const local = new Date(date.getTime() + zoneOffsetMinutes(timeZone, date) * 60_000);
-  return local.toISOString().slice(0, 16);
-}
-
 export interface InputContext {
   readonly locale: string;
   readonly timeZone: string;
@@ -94,10 +51,14 @@ export function parseInput(field: FieldDef, raw: RawInput, context: InputContext
     case "email":
     case "phone":
     case "choice":
-    case "relation":
-    case "date": {
+    case "relation": {
       const text = firstText(raw);
       return text === "" ? null : text;
+    }
+    case "date": {
+      const text = firstText(raw);
+      if (text === "") return null;
+      return parseDateText(text, context.locale) ?? UNREADABLE;
     }
     case "number":
     case "percent":
@@ -111,7 +72,7 @@ export function parseInput(field: FieldDef, raw: RawInput, context: InputContext
     case "datetime": {
       const text = firstText(raw);
       if (text === "") return null;
-      return localDateTimeToIso(text, context.timeZone) ?? UNREADABLE;
+      return parseDateTimeText(text, context.locale, context.timeZone) ?? UNREADABLE;
     }
     case "boolean": {
       const text = firstText(raw).toLowerCase();
@@ -147,8 +108,12 @@ export function formatInput(field: FieldDef, value: unknown, context: InputConte
         maximumFractionDigits: fraction ?? 6,
       }).format(amount);
     }
+    case "date":
+      return typeof value === "string" ? formatDateText(value, context.locale) : "";
     case "datetime":
-      return typeof value === "string" ? isoToLocalDateTime(value, context.timeZone) : "";
+      return typeof value === "string"
+        ? formatDateTimeText(value, context.locale, context.timeZone)
+        : "";
     case "tags":
       return Array.isArray(value) ? value.join(", ") : "";
     case "boolean":

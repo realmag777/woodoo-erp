@@ -87,7 +87,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     translate,
   });
 
-  // Client texts of the shell and of the pages inside it (forms, undo dialog, filters, Settings).
+  // Client texts of the shell and of the pages inside it (forms, undo dialog, filters, Settings,
+  // the audit drawer).
   const clientMessages = {
     common: messages.common,
     validation: messages.validation,
@@ -96,6 +97,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     settings: messages.settings,
     users: messages.users,
     shell: messages.shell,
+    audit: messages.audit,
   };
   const appName = t("common.appName");
 

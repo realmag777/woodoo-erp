@@ -1,13 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  formatInput,
-  isoToLocalDateTime,
-  localDateTimeToIso,
-  parseInput,
-  parseLocaleNumber,
-  UNREADABLE,
-} from "./input";
+import { isoToLocalDateTime, localDateTimeToIso } from "./dates";
+
+import { formatInput, parseInput, parseLocaleNumber, UNREADABLE } from "./input";
 import type { FieldDef } from "./types";
 import { checkValue, issueParams, isEmptyValue, type ValueField } from "./validate";
 
@@ -169,8 +164,9 @@ describe("form input parsing", () => {
     expect(formatInput({ type: "tags", label: "a" }, ["a", "b"], es)).toBe("a, b");
     expect(formatInput({ type: "boolean", label: "a" }, true, es)).toBe("true");
     expect(formatInput({ type: "datetime", label: "a" }, "2026-01-15T09:30:00Z", es)).toBe(
-      "2026-01-15T10:30",
+      "15/01/2026 10:30",
     );
+    expect(formatInput({ type: "date", label: "a" }, "2026-01-15", en)).toBe("15/01/2026");
     expect(formatInput({ type: "text", label: "a" }, null, es)).toBe("");
     expect(formatInput({ type: "text", label: "a" }, 3, es)).toBe("");
   });

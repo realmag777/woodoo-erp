@@ -8,17 +8,21 @@ import { AlertCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
+import { defaultLocale, isLocale } from "@/core/i18n/config";
 import { Checkbox } from "@/core/ui/checkbox";
+import { DatePicker } from "@/core/ui/date-picker";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/core/ui/field";
 import { Input } from "@/core/ui/input";
 import { SelectField } from "@/core/ui/select";
 import { Switch } from "@/core/ui/switch";
 import { Textarea } from "@/core/ui/textarea";
 
+import { inputIssue } from "../check-input";
 import type { ClientField } from "../client";
-import { formatInput, parseInput, UNREADABLE, type InputContext } from "../input";
+import { formatInput, type InputContext } from "../input";
 import type { FieldTypeName } from "../types";
-import { checkValue, issueParams, type ValidationKey } from "../validate";
+
+import { useDatePickerLabels } from "./date-picker-labels";
 
 export interface FieldInputProps {
   readonly field: ClientField;
@@ -33,36 +37,13 @@ export interface FieldInputProps {
   readonly errors?: readonly string[];
 }
 
-const unreadableKey: Partial<Record<FieldTypeName, ValidationKey>> = {
-  number: "invalidNumber",
-  money: "invalidNumber",
-  percent: "invalidNumber",
-  datetime: "invalidDate",
-};
-
 /** Client-side check of one field's input; null when valid (the server checks again). */
 function useFieldValidator(field: ClientField, context: InputContext) {
   const t = useTranslations("validation");
   return (raw: unknown): string | null => {
-    const text = Array.isArray(raw)
-      ? raw.map(String)
-      : raw === null || raw === undefined
-        ? null
-        : String(raw);
-    const parsed = parseInput(
-      field,
-      field.type === "boolean" ? String(raw === true) : text,
-      context,
-    );
-    if (parsed === UNREADABLE) {
-      const rule = unreadableKey[field.type] ?? "invalid";
-      return t(rule as never);
-    }
-    const result = checkValue(field, parsed);
-    if (result.ok) return null;
-    const rule = result.key ?? "invalid";
+    const issue = inputIssue(field, raw, context);
     // Dynamic key from the type's rules; every key exists in messages (tested).
-    return t(rule as never, issueParams(field, rule) as never);
+    return issue ? t(issue.rule as never, issue.params as never) : null;
   };
 }
 
@@ -76,7 +57,7 @@ function FieldShell({
   children: React.ReactNode;
 }) {
   return (
-    <Field name={field.key} validate={validate} className="min-w-0">
+    <Field name={field.key} validate={validate} data-field-key={field.key} className="min-w-0">
       {children}
       {field.help ? <FieldDescription>{field.help}</FieldDescription> : null}
       <FieldError />
@@ -94,14 +75,12 @@ function TextualInput({ field, value, context, disabled }: FieldInputProps) {
         : field.type === "number" || field.type === "money" || field.type === "percent"
           ? "decimal"
           : undefined;
-  const htmlType =
-    field.type === "date" ? "date" : field.type === "datetime" ? "datetime-local" : "text";
   const numeric = inputMode === "decimal";
   return (
     <FieldShell field={field} validate={validate}>
       <FieldLabel required={field.required}>{field.label}</FieldLabel>
       <Input
-        type={htmlType}
+        type="text"
         inputMode={inputMode}
         autoComplete={field.type === "email" ? "email" : "off"}
         spellCheck={field.type === "text" || field.type === "longtext"}
@@ -109,6 +88,28 @@ function TextualInput({ field, value, context, disabled }: FieldInputProps) {
         defaultValue={formatInput(field, value, context)}
         disabled={disabled}
         className={numeric ? "text-end tabular-nums" : undefined}
+      />
+    </FieldShell>
+  );
+}
+
+/** Dates and date-times: the locale's text plus the calendar (docs/design.md 1, 11.4). */
+function DateInput({ field, value, context, disabled }: FieldInputProps) {
+  const validate = useFieldValidator(field, context);
+  const mode = field.type === "datetime" ? "datetime" : "date";
+  const labels = useDatePickerLabels(field.label, mode);
+  const locale = isLocale(context.locale) ? context.locale : defaultLocale;
+  return (
+    <FieldShell field={field} validate={validate}>
+      <FieldLabel required={field.required}>{field.label}</FieldLabel>
+      <DatePicker
+        mode={mode}
+        defaultText={formatInput(field, value, context)}
+        locale={locale}
+        timeZone={context.timeZone}
+        labels={labels}
+        aria-required={field.required || undefined}
+        disabled={disabled}
       />
     </FieldShell>
   );
@@ -130,7 +131,7 @@ function LongTextInput({ field, value, context, disabled }: FieldInputProps) {
 
 function BooleanInput({ field, value, disabled }: FieldInputProps) {
   return (
-    <Field name={field.key} className="min-w-0">
+    <Field name={field.key} data-field-key={field.key} className="min-w-0">
       <FieldLabel className="flex items-center gap-3">
         <Switch defaultChecked={value === true} disabled={disabled} />
         {field.label}
@@ -181,6 +182,7 @@ function MultiChoiceInput({ field, value, disabled, errors }: FieldInputProps) {
   const invalid = (errors?.length ?? 0) > 0;
   return (
     <fieldset
+      data-field-key={field.key}
       className="flex min-w-0 flex-col gap-1.5"
       aria-invalid={invalid || undefined}
       aria-describedby={invalid ? errorId : undefined}
@@ -226,8 +228,8 @@ export const fieldInputs: Readonly<Record<FieldTypeName, React.ComponentType<Fie
   number: TextualInput,
   money: TextualInput,
   percent: TextualInput,
-  date: TextualInput,
-  datetime: TextualInput,
+  date: DateInput,
+  datetime: DateInput,
   boolean: BooleanInput,
   choice: ChoiceInput,
   multichoice: MultiChoiceInput,

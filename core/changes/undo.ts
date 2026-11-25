@@ -34,6 +34,11 @@ export function checkUndoable(operation: OperationRow): void {
   }
 }
 
+/**
+ * The audit entries of an operation: through the table's policy (own entries; with `audit`, any)
+ * or, for a colleague's operation, through app.operation_undo_entries (`undo` and write on every
+ * subject it touched).
+ */
 export async function readAuditEntries(tx: Tx, operationId: string): Promise<AuditEntry[]> {
   const rows = await tx<
     {
@@ -49,6 +54,9 @@ export async function readAuditEntries(tx: Tx, operationId: string): Promise<Aud
     select id, subject, record_id, action, before, after, changed_fields
     from app.core_audit_log
     where operation_id = ${operationId}
+    union
+    select id, subject, record_id, action, before, after, changed_fields
+    from app.operation_undo_entries(${operationId})
     order by id
   `;
   return rows.map((row) => ({
@@ -225,7 +233,11 @@ export async function buildUndoPlan(
   return { requests, touched, titles };
 }
 
-/** Records the operation touched that changed afterwards in the same fields (3.6). */
+/**
+ * Records the operation touched that changed afterwards in the same fields (3.6). Later changes
+ * may be other people's, whose audit entries the actor may not read (only with `audit`): the
+ * database function app.operation_later_changes gives their field names, never their values.
+ */
 export async function findOverwrites(
   tx: Tx,
   operationId: string,
@@ -233,38 +245,26 @@ export async function findOverwrites(
   plan: UndoPlan,
 ): Promise<OverwriteWarning[]> {
   if (entries.length === 0) return [];
-  const lastId = Math.max(...entries.map((entry) => entry.id));
-  const pairs = [...plan.touched.keys()].map((key) => {
-    const [subject, recordId] = key.split(":");
-    return { subject, record_id: recordId };
-  });
   const later = await tx<
     {
       subject: string;
       record_id: string;
       changed_fields: string[];
       operation_id: string | null;
-      before_custom: unknown;
-      after_custom: unknown;
+      custom_keys: string[];
     }[]
   >`
-    select a.subject, a.record_id, a.changed_fields, a.operation_id,
-      a.before -> 'custom' as before_custom, a.after -> 'custom' as after_custom
-    from app.core_audit_log a
-    join jsonb_to_recordset(${tx.json(pairs)}) as p(subject text, record_id uuid)
-      on p.subject = a.subject and p.record_id = a.record_id
-    where a.id > ${lastId} and a.operation_id is distinct from ${operationId}
-    order by a.id
+    select subject, record_id, changed_fields, operation_id, custom_keys
+    from app.operation_later_changes(${operationId})
   `;
   const warnings = new Map<string, { fields: Set<string>; operations: Set<string> }>();
   for (const row of later) {
     const key = `${row.subject}:${row.record_id}`;
+    if (!plan.touched.has(key)) continue;
     const restored = plan.touched.get(key) ?? new Set<string>();
     // A later change of `custom` counts per custom field it changed.
     const changed = row.changed_fields.flatMap((field) =>
-      field === CUSTOM_COLUMN
-        ? Object.keys(customDiff(row.before_custom, row.after_custom)).map(customFieldName)
-        : [field],
+      field === CUSTOM_COLUMN ? row.custom_keys.map(customFieldName) : [field],
     );
     const fields = restored.has("*") ? changed : changed.filter((field) => restored.has(field));
     if (fields.length === 0) continue;

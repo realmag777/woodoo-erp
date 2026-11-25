@@ -8,7 +8,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ set: mocks.set }),
 }));
 
-import { setLocaleAction, setSidebarAction, setThemeAction } from "./actions";
+import { setDensityAction, setLocaleAction, setSidebarAction, setThemeAction } from "./actions";
 
 const sameOrigin = () => new Headers({ host: "127.0.0.1:3300", origin: "http://127.0.0.1:3300" });
 const crossSite = () => new Headers({ host: "127.0.0.1:3300", origin: "https://evil.test" });
@@ -59,6 +59,15 @@ describe("preference actions", () => {
     );
   });
 
+  it.each(["compact", "comfortable"])("stores the list density %s", async (density) => {
+    await setDensityAction(form("density", density));
+    expect(mocks.set).toHaveBeenCalledWith(
+      "woodoo_density",
+      density,
+      expect.objectContaining({ httpOnly: true, sameSite: "lax", path: "/", maxAge: ONE_YEAR }),
+    );
+  });
+
   it.each(["en", "es"])("stores the guest language %s", async (locale) => {
     await setLocaleAction(form("locale", locale));
     expect(mocks.set).toHaveBeenCalledWith(
@@ -76,6 +85,8 @@ describe("preference actions", () => {
     ["no language", () => setLocaleAction(new FormData())],
     ["an unknown sidebar state", () => setSidebarAction(form("sidebar", "wide"))],
     ["no sidebar state", () => setSidebarAction(new FormData())],
+    ["an unknown density", () => setDensityAction(form("density", "dense"))],
+    ["no density", () => setDensityAction(new FormData())],
   ])("ignores %s", async (_case, run) => {
     await run();
     expect(mocks.set).not.toHaveBeenCalled();
@@ -85,6 +96,7 @@ describe("preference actions", () => {
     ["theme", () => setThemeAction(form("theme", "dark"))],
     ["language", () => setLocaleAction(form("locale", "en"))],
     ["sidebar", () => setSidebarAction(form("sidebar", "collapsed"))],
+    ["density", () => setDensityAction(form("density", "compact"))],
   ])("ignores a %s change sent from another site", async (_case, run) => {
     mocks.headers = crossSite();
     await run();

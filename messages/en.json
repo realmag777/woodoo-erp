@@ -366,7 +366,8 @@
       "rowsPerPage": "Rows per page",
       "range": "{first}–{last} of {total}",
       "previous": "Previous",
-      "next": "Next"
+      "next": "Next",
+      "compact": "Compact rows"
     },
     "filters": {
       "button": "Filters",
@@ -413,7 +414,11 @@
       "undo": "Undo",
       "none": "None",
       "requiredNote": "Fields marked * are required.",
-      "customSection": "Custom fields"
+      "customSection": "Custom fields",
+      "summary": {
+        "title": "{count, plural, one {# field needs your attention} other {# fields need your attention}}",
+        "item": "{field}: {message}"
+      }
     },
     "undo": {
       "title": "Undo changes",
@@ -436,6 +441,20 @@
     },
     "errors": {
       "generic": "The action could not be completed. Try again."
+    },
+    "datePicker": {
+      "open": "Choose date: {field}",
+      "title": "Calendar: {field}",
+      "placeholder": "dd/mm/yyyy",
+      "placeholderDateTime": "dd/mm/yyyy hh:mm",
+      "previous": "Previous month",
+      "next": "Next month",
+      "nav": "Change month",
+      "today": "today",
+      "selected": "selected",
+      "time": "Time",
+      "timePlaceholder": "hh:mm",
+      "done": "Done"
     }
   },
   "customFields": {
@@ -609,6 +628,10 @@
       "modules": {
         "title": "Modules",
         "description": "Turn modules on or off."
+      },
+      "audit": {
+        "title": "Audit log",
+        "description": "Who changed what and when; undo operations."
       }
     },
     "profile": {
@@ -714,6 +737,9 @@
       "labelTooManyLanguages": "Write the name in at most {max} languages.",
       "countersFixed": "Only invoicing moves the numbering of a series; it cannot be changed here.",
       "seriesReloaded": "Invoices were numbered while you were editing: the series were reloaded. Check them and save again."
+    },
+    "audit": {
+      "description": "Every change is recorded with its author: people, agents (MCP) and integrations (API)."
     }
   },
   "users": {
@@ -839,6 +865,85 @@
     },
     "notFound": {
       "home": "Go to the dashboard"
+    }
+  },
+  "audit": {
+    "searchPlaceholder": "Search by person, key or record…",
+    "openEntry": "Show the details of the change at {time}",
+    "emptyTitle": "No changes recorded yet",
+    "emptyText": "When someone creates or changes records, they appear here.",
+    "unknownPerson": "Unknown person",
+    "keyOf": "{key} (of {person})",
+    "deletedAt": "Deleted on",
+    "columns": {
+      "time": "Date",
+      "actor": "Author",
+      "actorType": "Author type",
+      "operation": "Operation",
+      "subject": "Model",
+      "record": "Record",
+      "action": "Action"
+    },
+    "filters": {
+      "user": "Person",
+      "subject": "Model",
+      "actor": "Author type",
+      "kind": "Operation",
+      "operation": "Operation no.",
+      "time": "Date"
+    },
+    "actorTypes": {
+      "human": "Person",
+      "agent": "Agent (MCP)",
+      "integration": "Integration (API)",
+      "system": "System"
+    },
+    "actions": {
+      "insert": "Created",
+      "update": "Changed",
+      "delete": "Deleted"
+    },
+    "kinds": {
+      "save": "Save",
+      "bulk": "Bulk edit",
+      "undo": "Undo",
+      "custom_field": "Custom field",
+      "profile_self": "Own profile"
+    },
+    "statuses": {
+      "applying": "in progress",
+      "applied": "applied",
+      "partial": "partly applied",
+      "failed": "failed",
+      "undone": "undone"
+    },
+    "drawer": {
+      "title": "Change details",
+      "status": "Status: {status}",
+      "openRecord": "Open the record",
+      "changes": "Changes",
+      "field": "Field",
+      "before": "Before",
+      "after": "After",
+      "empty": "—",
+      "removedField": "Field that no longer exists",
+      "noChanges": "No changes in fields you can see.",
+      "undo": "Undo operation",
+      "undoHint": "Undo restores the previous values of the whole operation; you will see what changes first.",
+      "notFoundTitle": "Entry not available",
+      "notFoundText": "It does not exist or you do not have access to it."
+    },
+    "csv": {
+      "time": "Date (UTC)",
+      "actorType": "Author type",
+      "actor": "Author",
+      "key": "Key",
+      "operation": "Operation",
+      "subject": "Model",
+      "record": "Record",
+      "recordId": "Record ID",
+      "action": "Action",
+      "fields": "Fields"
     }
   }
 }
