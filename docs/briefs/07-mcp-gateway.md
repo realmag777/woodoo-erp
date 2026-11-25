@@ -35,6 +35,10 @@ DIRECTRICES 6 (MCP), 2.6 (keys), 3.4/3.6 (audit, operations, undo), 14.6 (prompt
 
 - **Company settings are readable by every key** (RLS `core_settings_select using (true)`): agents need company data (name, NIF, currency, tax rates, series) to draft documents. It never exceeds what the key's owner can read, and writing stays impossible for keys (`settings`/`core.settings` are key-forbidden). Expose it as a read-only `company_get` tool and state this exception in `describe` and in DIRECTRICES 2.6.
 
+## Carried over from 3a
+
+- `crm.deal.won` / `crm.deal.stage_changed` read the stage kind under the actor's RLS (`modules/crm/events.ts`): a key with write on deals but no read on stages emits no `crm.deal.won`. Read the stage kind in a way that does not depend on the actor's read rights (e.g. inside the write guard or a narrow definer), with a test through an MCP key.
+
 ## DIRECTRICES sections
 
 2.4–2.6, 3.4, 3.6, 4.1, 6.1–6.5, 10.9, 11.2, 13.1, 14.1, 14.3, 14.6, 14.9.

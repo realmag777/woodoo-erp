@@ -2,6 +2,12 @@
 
 First real module. Proves that adding a module folder + one line in `modules/index.ts` is enough (1.8). Uses only core APIs: `defineModule`, `defineModel`, record service, change sets, slots, hooks, i18n, generic list/form/record views. SPEC "Module: Contactos / CRM"; design.md 11.2–11.5 (list, record, form, kanban), 13 (patterns).
 
+## Split (Orchestrator)
+
+Run as two tasks, each through Develop ⇄ Testing:
+- **3a** — module folder, the four models and migrations (incl. the soft-delete trigger and recipe from 2.4), permissions, generic list/form/record for contacts, deals, activities, record tabs "Deals"/"Activities", stage settings section, module i18n catalogs loaded into next-intl, routes behind the proxy, menu, palette search, public API, events, minimal seed, enable/disable (criterion 5), date-time picker e2e on activity due date. Acceptance criteria 1, 2, 4 (all except widget queries and pipeline totals), 5, 6 and the 3a parts of 3.
+- **3b** — kanban `/crm/pipeline` (drag + keyboard "Move to…", lost reason, column totals), "My activities" page, dashboard widgets, the 2.8 carry-over on focus after a timeline undo (the Ctrl+K items moved into 3a round 2), a generic Delete action on record pages (preview → confirm → undo, only for users with the delete level), and the rest of criteria 3 and 4. Module pages register through the generic page slot added in 3a round 2.
+
 ## Decisions already made
 
 1. **Folder** `modules/crm/`: `manifest.ts`, `api.ts` (public API), `hooks.ts` (type augmentation), `models/*.ts`, `ui/*`, `i18n/es.json`, `i18n/en.json`, `seed.mts` (minimal data for its own tests; stage 9 adds the realistic demo), migrations `supabase/migrations/<ts>_crm_*.sql` (3.1). Module routes under `app/(app)/crm/...` are thin wrappers that render the module's views through the registry (no business logic in `app/`).
@@ -55,3 +61,10 @@ First real module. Proves that adding a module folder + one line in `modules/ind
 ## DIRECTRICES sections
 
 1.1–1.9, 2.3–2.5, 3.1–3.4, 3.6, 4.1–4.4, 5.1–5.5, 8.1, 8.2, 11, 12, 14.1, 14.2.
+
+## Carried over from 3a review (do in 3b)
+
+- Log (warn) when the proxy cannot read module states (today it fails open silently; access stays safe because the page checks again).
+- Manifest validation: refuse module paths (record paths, `pages`) that collide with a core page or another module's path, with a test; include core catch-all pages in the `corePages` scan.
+- `restoreSharedState` (e2e): narrow it to what the specs change — modules disabled by a run-tagged spec, and the lowered level pairs only when their source is the spec (do not overwrite a deliberate admin override).
+- Before the `stage-3` tag: one full e2e with the default workers on a quiet machine (no other projects' processes); if it is red, find out whether it is load or a real slowness of the app.

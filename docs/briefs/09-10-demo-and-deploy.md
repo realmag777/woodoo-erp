@@ -20,3 +20,7 @@
 2. Scripts: `deploy:migrate`, `deploy:check-env` (validates required env vars without printing values), `vercel.json` only if needed (region, function max duration for webhooks/PDF). Build works with production env (no dev-only code paths: `WEBHOOK_ALLOW_HOSTS` ignored in production, demo seed refused without the flag).
 3. Carry-overs from `docs/progress.md` resolved or documented (X-Forwarded-For on Vercel, reset timing with real SMTP, lockout trade-off).
 4. Acceptance: `npm run build` with a production-like env file (fake values) passes; `deploy:check-env` refuses missing/invalid values; docs reviewed by Testing for completeness and correctness against the code; all checks green.
+
+## Carried over from 3a
+
+- Not-found for unknown or disabled-module paths renders without the shell (root not-found, light theme only). Consider an in-shell 404 with a real status code that follows the theme cookie.

@@ -4,7 +4,7 @@ Updated: 2026-11-25
 
 ## Current stage
 
-**Stage 3 — Contactos / CRM** in progress. Stages 0, 1 and 2 done (tags `stage-0`, `stage-1`, `stage-2`).
+**Stage 3 — Contactos / CRM**: 3a done; 3b (pipeline kanban, My activities, widgets, Delete action) in progress. Stages 0, 1 and 2 done (tags `stage-0`, `stage-1`, `stage-2`).
 
 ## Stages
 
@@ -23,6 +23,8 @@ Updated: 2026-11-25
 | 10 | Deployment readiness (prepare only, no cloud) | pending |
 
 ## Done
+
+- 3a CRM module base: contacts (companies and people, NIF check), deals, activities, configurable stages, record tabs, palette search, events, public API, seed; modules now need only their folder + one line (generic routes, real 404 for disabled modules); undo cannot cancel a colleague's creation without the delete level; early Ctrl+K kept — Testing PASS in round 2.
 
 - 2.8 Record timeline on every record (changes old → new, notes, module entries; read through a checked definer function), notes with @mentions and safe links, notifications bell (popover on desktop, drawer on touch), forms keep focus after save, serial test project for company-wide settings — Testing PASS in round 5. Stage 2 tagged `stage-2`.
 
@@ -80,6 +82,8 @@ Updated: 2026-11-25
 - Shell: "My access keys" in the user menu is a disabled "Pronto" item until stage 7.
 - Role overrides: service and tests only, no permissions page (not in scope; admin-equivalence is stated on the users pages).
 - Settings: no "remove logo" button (upload a new one instead); old logo objects are kept for undo, cleanup comes with stage 4.
+- CRM: stage names are one text field (company data, Spanish), not per language; relation pickers list at most 200 targets until a search box is added.
+- Not-found for unknown or disabled-module paths renders without the shell (real 404); a missing record inside a page renders in the shell.
 - Custom fields: `position` orders fields inside the "Custom fields" form section only; placing them between built-in sections is not offered (2.5).
 
 ## Carry-overs for later tasks
