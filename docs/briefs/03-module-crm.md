@@ -32,6 +32,11 @@ First real module. Proves that adding a module folder + one line in `modules/ind
 - The `core.user` e-mail search calls `app.user_email` per row: do not copy this per-row function pattern to large module tables.
 
 
+## Carried over from 2.7a
+
+- Load module i18n catalogs (`modules/<id>/i18n/{es,en}.json`) into next-intl for server and client, namespaced by module id, so `app.menu` labels, palette commands, settings sections and module pages render (today only the core catalog is loaded; `tests/i18n/slot-keys.test.ts` already checks the keys exist). Add an e2e assertion that the CRM menu label and a CRM palette command render translated in es and en.
+- Module pages must sit inside the `(app)` route group and behind the deny-by-default proxy (2.7a); add a guest-307 test for a CRM path.
+
 ## DIRECTRICES sections
 
 1.1–1.9, 2.3–2.5, 3.1–3.4, 3.6, 4.1–4.4, 5.1–5.5, 8.1, 8.2, 11, 12, 14.1, 14.2.

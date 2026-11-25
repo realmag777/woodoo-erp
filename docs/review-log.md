@@ -69,3 +69,8 @@ Commit: 30548de
 - Round 2: Testing FAIL — all round-1 items fixed (sliding-window limiter with injectable instant, focus after commit in every form, admin keeps `core.role_permission`; Develop also found and fixed a concurrent-invite path that could delete the winner's account), but the new race test deactivated the real demo admin on every unit run, ending their sessions and disabling their keys.
 - Round 3: Testing PASS — real admins step aside by role only, global setup restores demo users after a crash (simulated), a regression test proves the demo admin's session and key survive; all checks green, e2e three times (round 2) and twice (round 3) in a row, 1330 tests, Linux.
 Commit: c784459
+
+## 2026-11-25 — 2.7a App shell, command palette, language and theme switches
+- Round 1: Testing FAIL — the proxy still protected only `/` and `/settings/*` (a guest got 404 instead of the sign-in redirect on `/crm/contacts` and any unknown path; Orchestrator decision: deny by default before stage 3); pure palette/shortcut/initials logic lived in `.tsx` files outside the coverage gate with no unit tests. Notes fixed in the same round: dot-segment menu links, breadcrumb labels filtered by permission, ⌘K hint on Apple, two doc fixes.
+- Round 2: Testing PASS — guest reproduction over 30 paths incl. encoded and dot-segment variants, `/api/settings/logo` still 401, 12 hostile `next` values all stay on-site; helpers moved to gated `.ts` modules; demo admin session and key survive unit runs; all checks green, e2e twice in a row (236 passed), 1429 tests, Linux.
+Commit: f8829ce
