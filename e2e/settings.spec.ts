@@ -117,7 +117,8 @@ test("builds the Settings navigation from the slot, on desktop and on a phone", 
       "aria-current",
       "page",
     );
-    await expect(page.getByRole("link", { name: s.nav.back })).toBeHidden();
+    // The back link of the content (the shell's menu and breadcrumbs have a Settings link too).
+    await expect(page.getByRole("main").getByRole("link", { name: s.nav.back })).toBeHidden();
   }
 
   // The module manager: no module installed yet, its empty state.

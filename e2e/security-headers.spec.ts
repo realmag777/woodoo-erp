@@ -19,7 +19,8 @@ const pages = [
     status: 200,
     heading: es.auth.reset.title,
   },
-  { path: "/this-page-does-not-exist", status: 404, heading: es.notFound.title },
+  // Deny by default: an unknown address sends a guest to sign in (the signed-in 404 is below).
+  { path: "/this-page-does-not-exist", status: 200, heading: es.auth.login.title },
 ];
 
 function nonceOf(csp: string): string {
@@ -145,6 +146,30 @@ test("signed-in page, server actions and toasts run with no CSP violations", asy
   await expect(page.getByText(es.validation.emailInvalid)).toBeVisible();
 
   expect(problems).toEqual([]);
+});
+
+test("the signed-in 404 page carries the headers, a nonce on every script, and no violation", async ({
+  page,
+}) => {
+  const problems = await watchViolations(page);
+  await signIn(page, demoUser("admin"));
+
+  const response = await page.request.get("/this-page-does-not-exist");
+  expect(response.status()).toBe(404);
+  expect(response.headers()["x-content-type-options"]).toBe("nosniff");
+  expect(response.headers()["x-frame-options"]).toBe("DENY");
+  const nonce = nonceOf(cspOf(response));
+  const scripts = (await response.text()).match(/<script\b[^>]*>/g) ?? [];
+  expect(scripts.length).toBeGreaterThan(0);
+  for (const tag of scripts) expect(tag).toContain(`nonce="${nonce}"`);
+
+  const page404 = await page.goto("/this-page-does-not-exist");
+  expect(page404?.status()).toBe(404);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(es.notFound.title);
+  await page.waitForFunction(() => "next" in window);
+  await page.waitForLoadState("load");
+  const expected = "the server responded with a status of 404";
+  expect(problems.filter((text) => !text.includes(expected))).toEqual([]);
 });
 
 test("a production build sends session cookies with Secure", async ({ page }) => {

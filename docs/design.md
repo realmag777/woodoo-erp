@@ -91,6 +91,8 @@ Measured on 2026-11-24 from the production build (`next build`, Turbopack) with 
 
 Stage 2.4 (model engine, generic list and form) added no package: Select, Switch, Checkbox, Dialog, Popover and Drawer are Base UI parts already counted above; the list table is server-rendered. Stage 2.5 (the custom fields page in Settings) added none either: it is built from the same parts.
 
+Stage 2.7a (app shell, command palette) added no package either: the shell uses the Base UI parts Menu, Tooltip, Autocomplete (the palette, with Dialog — no cmdk), Drawer and Popover of `@base-ui/react` 1.9.0, already a dependency. Measured on 2026-11-25 against the production build (each JS response gzipped on its own, so slightly more than a whole-bundle gzip): `/login` loads 17 chunks, 241.7 kB gzip; the dashboard inside the shell loads 19 chunks, 291.1 kB gzip — the shell's Base UI parts and its own components add about 49 kB gzip to every signed-in page. No full `zod` reaches the client (the palette's command checks run on the server).
+
 Zod's chainable API would add about 90 kB gzip to every page with a form, hence Zod Mini for anything a client component imports (server-only code may use `zod`). `cn/config` is the largest UI helper; if bundles grow, its build-time tables (`cn build`) or `tailwind-merge` are the alternatives.
 
 ## 3. Data grid

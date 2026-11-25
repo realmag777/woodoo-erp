@@ -124,10 +124,25 @@ export async function signIn(
   ).toBeVisible({ timeout: 15_000 });
 }
 
-/** Signs out with the button on the home page and waits for the sign-in page. */
+/** The user menu's button in the shell's top bar ("Menú de <name>"). */
+export function userMenuButton(page: Page) {
+  const prefix = es.shell.user.open.replace("{name}", "");
+  return page.getByRole("button", { name: new RegExp(`^${prefix}`) });
+}
+
+/** Signs out through the user menu of the shell and waits for the sign-in page. */
 export async function signOut(page: Page): Promise<void> {
-  await page.getByRole("button", { name: es.auth.home.signOut }).click();
+  await userMenuButton(page).click();
+  await page.getByRole("menuitem", { name: es.shell.user.signOut }).click();
   await expect(page).toHaveURL(/\/login$/);
+}
+
+/** The language stored in a person's profile. */
+export async function profileLocale(userId: string): Promise<string | undefined> {
+  const [row] = await db()<{ locale: string }[]>`
+    select locale from app.core_profiles where user_id = ${userId}
+  `;
+  return row?.locale;
 }
 
 /** A password that meets the policy, different on every call. */

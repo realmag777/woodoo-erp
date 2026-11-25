@@ -125,3 +125,23 @@ export function RecordSkeleton({ label }: { label: string }) {
     </div>
   );
 }
+
+/** Skeleton of any page inside the shell: a title, a line of text and content blocks. */
+export function PageSkeleton({ label }: { label: string }) {
+  return (
+    <div
+      role="status"
+      aria-label={label}
+      aria-busy="true"
+      className="flex flex-col gap-4 motion-safe:animate-pulse"
+    >
+      <div className="h-8 w-56 rounded-md bg-muted" />
+      <div className="h-4 w-72 max-w-full rounded bg-muted" />
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {Array.from({ length: 4 }, (_, index) => (
+          <div key={index} className="h-28 rounded-lg bg-muted/60" />
+        ))}
+      </div>
+    </div>
+  );
+}

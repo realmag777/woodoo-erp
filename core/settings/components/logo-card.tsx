@@ -3,8 +3,10 @@
 // The company logo in Settings (DIRECTRICES 14.5, docs/design.md 11.8, 13.4): the current logo
 // (served by /api/settings/logo to signed-in people only), and an upload form. The server checks
 // the file by its content; its refusal stays in the card (an alert), a success shows a toast
-// with "Undo" that opens the undo preview (the previous logo comes back).
-import { ImageIcon, Loader2 } from "lucide-react";
+// with "Undo" that opens the undo preview (the previous logo comes back). The browser's own file
+// input shows its text in the browser's language, so it stays hidden: a translated button opens
+// it, and the chosen file's name (or "no file chosen") is shown and announced next to it.
+import { ImageIcon, Loader2, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -12,7 +14,6 @@ import * as React from "react";
 import { FormAlert } from "@/core/auth/components/form-alert";
 import { Button } from "@/core/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/core/ui/card";
-import { Input } from "@/core/ui/input";
 import { Label } from "@/core/ui/label";
 import type { ApplyUndoAction, PreviewUndoAction } from "@/core/views/record/undo-dialog";
 
@@ -45,6 +46,9 @@ export function LogoCard({
   const { offer, dialog } = useUndoToast(previewUndo, applyUndo);
   const announced = React.useRef<number | undefined>(undefined);
   const formRef = React.useRef<HTMLFormElement>(null);
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  // The chosen file's name; a successful upload resets the form, and with it the name.
+  const [fileName, setFileName] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (!state.savedAt || announced.current === state.savedAt) return;
@@ -77,22 +81,49 @@ export function LogoCard({
             </span>
           )}
         </div>
-        <form ref={formRef} action={action} className="flex min-w-0 flex-1 flex-col gap-3">
+        <form
+          ref={formRef}
+          action={action}
+          onReset={() => setFileName(null)}
+          className="flex min-w-0 flex-1 flex-col gap-3"
+        >
           {state.status === "error" && state.message ? (
             <FormAlert variant="danger" focusKey={state}>
               {state.message}
             </FormAlert>
           ) : null}
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="company-logo">{t("file")}</Label>
-            <Input
+            <Label id="company-logo-label" htmlFor="company-logo">
+              {t("file")}
+            </Label>
+            <input
+              ref={inputRef}
               id="company-logo"
               name="logo"
               type="file"
               accept="image/png,image/jpeg,image/webp"
-              aria-describedby="company-logo-help"
-              className="h-auto py-1.5 file:me-3 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground"
+              tabIndex={-1}
+              className="sr-only"
+              onChange={(event) => setFileName(event.currentTarget.files?.[0]?.name ?? null)}
             />
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+              <Button
+                type="button"
+                variant="outline"
+                aria-describedby="company-logo-label company-logo-name company-logo-help"
+                onClick={() => inputRef.current?.click()}
+              >
+                <ImageIcon aria-hidden="true" />
+                {t("choose")}
+              </Button>
+              <span
+                id="company-logo-name"
+                aria-live="polite"
+                className="min-w-0 truncate text-sm text-muted-foreground"
+              >
+                {fileName ?? t("noFile")}
+              </span>
+            </div>
             <p id="company-logo-help" className="text-xs text-muted-foreground">
               {t("help")}
             </p>
@@ -104,7 +135,11 @@ export function LogoCard({
             aria-busy={pending}
             className="self-start"
           >
-            {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
+            {pending ? (
+              <Loader2 aria-hidden="true" className="animate-spin" />
+            ) : (
+              <Upload aria-hidden="true" />
+            )}
             {t("upload")}
           </Button>
         </form>

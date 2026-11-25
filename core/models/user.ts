@@ -65,6 +65,8 @@ export const userModel = defineModel({
   permissions: {},
   keyAccess: false,
   recordPath: "/settings/users",
+  // Found by name or e-mail in the command palette, by those who may read users (the admin).
+  paletteSearch: true,
   // Everyone changes their own name and language (My profile, the language switch).
   selfEdit: { fields: ["display_name", "locale"] },
 });

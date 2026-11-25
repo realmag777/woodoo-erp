@@ -1,16 +1,24 @@
-// The i18n keys of UI slot entries exist in every language (DIRECTRICES 4.2): read from the slot
-// registry of the real engine — the core's entries and every module's — not from a list here, so
-// a new Settings section (or any entry that lists its keys) is covered the day it is registered.
-// A core entry's keys are in messages/*.json; a module's are `<module id>.<key>` in its own
-// catalog (modules/<id>/i18n).
+// The i18n keys of UI slot entries and palette commands exist in every language (DIRECTRICES 4.2):
+// read from the slot registry and the `palette.commands` filter of the real engine — the core's
+// entries and every module's — not from a list here, so a new Settings section, menu entry or
+// palette command is covered the day it is registered. A core key is in messages/*.json; a
+// module's is `<module id>.<key>` in its own catalog (modules/<id>/i18n).
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import type { Actor } from "@/core/db";
 import { createEngine } from "@/core/engine";
+import { createHooks, createMemoryOutbox } from "@/core/hooks";
 import { createMemoryModuleStateStore } from "@/core/modules";
-import { createSlots, slotsWithKeys, type SlotEntry } from "@/core/slots";
+import {
+  collectCommands,
+  commandOwner,
+  registerCorePaletteCommands,
+} from "@/core/palette/commands";
+import type { PaletteCommand } from "@/core/palette/types";
+import { createSlots, slotsWithKeys, slotsWithLinks, type SlotEntry } from "@/core/slots";
 import en from "@/messages/en.json";
 import es from "@/messages/es.json";
 import { modules } from "@/modules";
@@ -18,6 +26,7 @@ import { modules } from "@/modules";
 const root = join(import.meta.dirname, "..", "..");
 const locales = ["es", "en"] as const;
 const core = { es, en } as const;
+const someone: Actor = { kind: "human", userId: "00000000-0000-4000-8000-000000000001" };
 
 function lookup(catalog: unknown, key: string): unknown {
   return key
@@ -33,21 +42,33 @@ function moduleCatalog(owner: string, locale: string): unknown {
   return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
 }
 
+/** The languages where `owner`'s key is missing or empty (a module's: in its own catalog). */
+function missingIn(owner: string, key: string): string[] {
+  return locales.filter((locale) => {
+    const value =
+      owner === "core"
+        ? lookup(core[locale], key)
+        : key.startsWith(`${owner}.`)
+          ? lookup(moduleCatalog(owner, locale), key.slice(owner.length + 1))
+          : undefined;
+    return typeof value !== "string" || value.trim() === "";
+  });
+}
+
 /** The keys of `entries` missing in some language, as "<locale> <owner> <slot>: <key>". */
 function missingKeys(entries: readonly SlotEntry[]): string[] {
   return entries.flatMap((entry) =>
     (entry.i18nKeys ?? []).flatMap((key) =>
-      locales
-        .filter((locale) => {
-          const value =
-            entry.owner === "core"
-              ? lookup(core[locale], key)
-              : key.startsWith(`${entry.owner}.`)
-                ? lookup(moduleCatalog(entry.owner, locale), key.slice(entry.owner.length + 1))
-                : undefined;
-          return typeof value !== "string" || value.trim() === "";
-        })
-        .map((locale) => `${locale} ${entry.owner} ${entry.slot}: ${key}`),
+      missingIn(entry.owner, key).map((locale) => `${locale} ${entry.owner} ${entry.slot}: ${key}`),
+    ),
+  );
+}
+
+/** Labels of palette commands missing in some language, as "<locale> <id>: <key>". */
+function missingCommandKeys(commands: readonly PaletteCommand[]): string[] {
+  return commands.flatMap((command) =>
+    missingIn(commandOwner(command), command.label).map(
+      (locale) => `${locale} ${command.id}: ${command.label}`,
     ),
   );
 }
@@ -60,6 +81,10 @@ describe("i18n keys of slot entries", () => {
     // The core's eight sections at least, each with its label and description.
     expect(sections.length).toBeGreaterThanOrEqual(8);
     for (const entry of sections) expect(entry.i18nKeys?.length, entry.owner).toBe(2);
+    // The core's menu items at least (Panel, Settings), each listing its label.
+    const menu = entries.filter((entry) => entry.slot === "app.menu");
+    expect(menu.length).toBeGreaterThanOrEqual(2);
+    for (const entry of menu) expect(entry.i18nKeys).toContain(entry.link?.label);
     expect(missingKeys(entries)).toEqual([]);
   });
 
@@ -81,17 +106,64 @@ describe("i18n keys of slot entries", () => {
     expect(missingKeys([entry("ventas", "settings.sections.taxes.title")])).toHaveLength(2);
   });
 
-  it("refuses an entry of a keyed slot without its keys", () => {
+  it("refuses an entry of a keyed slot without its keys, and a menu entry without a link", () => {
     const slots = createSlots({ permissions: { can: () => true } });
-    expect(slotsWithKeys).toContain("settings.sections");
-    expect(() => slots.registerSlot("settings.sections", () => null)).toThrow(
-      expect.objectContaining({ code: "slot_keys_required" }),
-    );
+    expect(slotsWithKeys).toEqual(["settings.sections", "app.menu"]);
+    expect(slotsWithLinks).toEqual(["app.menu"]);
+    for (const slot of slotsWithKeys) {
+      expect(() => slots.registerSlot(slot, () => null)).toThrow(
+        expect.objectContaining({ code: "slot_keys_required" }),
+      );
+    }
+    expect(() =>
+      slots.registerSlot("app.menu", () => null, { i18nKeys: ["shell.menu.settings"] }),
+    ).toThrow(expect.objectContaining({ code: "slot_link_invalid" }));
     slots.registerSlot("settings.sections", () => null, { i18nKeys: ["settings.title"] });
-    slots.registerSlot("app.menu", () => null);
+    slots.registerSlot("app.menu", () => null, {
+      i18nKeys: ["shell.menu.settings"],
+      link: { href: "/settings", label: "shell.menu.settings" },
+    });
+    slots.registerSlot("app.topbar", () => null);
     expect(slots.listEntries().map((entry) => [entry.slot, entry.i18nKeys])).toEqual([
       ["settings.sections", ["settings.title"]],
-      ["app.menu", undefined],
+      ["app.menu", ["shell.menu.settings"]],
+      ["app.topbar", undefined],
     ]);
+  });
+});
+
+describe("i18n keys of palette commands", () => {
+  it("exist in every language for every command of the filter", async () => {
+    const engine = await createEngine(modules, { moduleState: createMemoryModuleStateStore() });
+    const commands = await collectCommands(engine.modules.hooks, someone);
+    // The core's at least: 8 Settings sections, 3 themes, 2 languages, sign out.
+    expect(commands.length).toBeGreaterThanOrEqual(14);
+    expect(missingCommandKeys(commands)).toEqual([]);
+  });
+
+  it("would catch a missing label of the core or of a module", async () => {
+    const hooks = createHooks({ outbox: createMemoryOutbox() });
+    registerCorePaletteCommands(hooks);
+    hooks.forOwner("ventas").addFilter("palette.commands", (commands) => [
+      ...commands,
+      {
+        id: "ventas.new",
+        group: "actions",
+        label: "ventas.palette.new",
+        run: { kind: "signOut" },
+      },
+    ]);
+    const commands = await collectCommands(hooks, someone);
+    expect(missingCommandKeys(commands)).toEqual([
+      "es ventas.new: ventas.palette.new",
+      "en ventas.new: ventas.palette.new",
+    ]);
+    const nope: PaletteCommand = {
+      id: "core.x",
+      group: "actions",
+      label: "shell.palette.commands.nope",
+      run: { kind: "signOut" },
+    };
+    expect(missingCommandKeys([nope])).toHaveLength(2);
   });
 });

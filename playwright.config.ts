@@ -56,12 +56,23 @@ export default defineConfig({
       },
     },
     {
+      // Drawer mode of the shell (below 1024 px) on a tablet-sized screen (docs/design.md 8.1).
+      name: "tablet",
+      testMatch: ["shell.spec.ts"],
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 800, height: 1024 },
+        hasTouch: true,
+      },
+    },
+    {
       name: "prod",
       testMatch: [
         "security-headers.spec.ts",
         "client-bundle.spec.ts",
         "users-csp.spec.ts",
         "settings-csp.spec.ts",
+        "shell-csp.spec.ts",
       ],
       use: { ...desktop, baseURL: prodURL },
     },

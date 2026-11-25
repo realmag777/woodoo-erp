@@ -41,7 +41,7 @@ const forbidden: Array<[string, string, string]> = [
     "core/modules/probe.ts",
     `import { fixtureAlphaApi } from "@/${fixtures}/fixture_alpha/api";`,
   ],
-  ["core imports the app", "core/probe.ts", 'import Home from "../app/page";'],
+  ["core imports the app", "core/probe.ts", 'import RootLayout from "../app/layout";'],
   [
     "the app imports a module's internals",
     "app/probe.tsx",
@@ -70,7 +70,7 @@ const forbidden: Array<[string, string, string]> = [
   [
     "a module imports the app",
     `${fixtures}/fixture_beta/probe.ts`,
-    'import Home from "@/app/page";',
+    'import RootLayout from "@/app/layout";',
   ],
   // Another module's manifest as a value, however the specifier is spelled.
   [

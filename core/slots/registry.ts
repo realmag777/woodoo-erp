@@ -1,5 +1,5 @@
 // UI slot registry (DIRECTRICES 1.5): modules put components into named places of the core
-// UI. It records and selects entries only; rendering comes with the app shell (2.7).
+// UI. It records and selects entries only; the app shell (2.7) renders them.
 import type { ComponentType } from "react";
 
 import { CoreError } from "../errors";
@@ -20,6 +20,23 @@ export interface LazySlotComponent {
 
 export type SlotComponent = SlotComponentType | LazySlotComponent;
 
+/**
+ * Where an `app.menu` entry leads. The core lays it out in the sidebar, the mobile drawer, the
+ * command palette and the breadcrumbs, so it is data, not markup; the entry's component is its
+ * icon (rendered with a `className`, e.g. a lucide icon).
+ */
+export interface SlotLink {
+  /** An on-site path ("/crm/contacts"); never another origin. */
+  readonly href: string;
+  /** i18n key of the label (also listed in `i18nKeys`). */
+  readonly label: string;
+  /** "main" (default): the top group of the sidebar; "end": the bottom group (Settings). */
+  readonly section?: "main" | "end";
+}
+
+/** Columns a `dashboard.widgets` entry spans at ≥ 1024 px (docs/design.md 11.6). */
+export type WidgetSpan = 3 | 6 | 12;
+
 export interface SlotOptions {
   /** Lower comes first; default 10. */
   readonly priority?: number;
@@ -29,13 +46,41 @@ export interface SlotOptions {
    * The i18n keys the entry renders (its label, description…), as `<namespace>.<key>`: the core's
    * catalog for the core, `<module id>.<key>` in the module's own catalog. A test checks that
    * every one exists in every language (DIRECTRICES 4.2). Required for the slots whose entries
-   * are text the core lays out (`settings.sections`).
+   * are text the core lays out (`settings.sections`, `app.menu`).
    */
   readonly i18nKeys?: readonly string[];
+  /** Required for `app.menu` entries (see SlotLink); ignored elsewhere. */
+  readonly link?: SlotLink;
+  /** `dashboard.widgets` only: grid columns at ≥ 1024 px, default 3 (a KPI). */
+  readonly span?: WidgetSpan;
 }
 
 /** Slots whose entries must list their i18n keys. */
-export const slotsWithKeys: readonly SlotName[] = ["settings.sections"];
+export const slotsWithKeys: readonly SlotName[] = ["settings.sections", "app.menu"];
+
+/** Slots whose entries must carry a link (the core lays them out as navigation). */
+export const slotsWithLinks: readonly SlotName[] = ["app.menu"];
+
+// An on-site path: starts with one "/" (not "//", which a browser reads as another host), no
+// backslash, no scheme, no whitespace or control character.
+const onSitePath = /^\/(?![/\\])[^\s\\\u0000-\u001f\u007f]*$/;
+const pathBase = "http://woodoo.invalid";
+
+/**
+ * Whether `href` is a path on this site (not another origin, not a script URL). Checked before
+ * and after URL normalisation: resolving dot segments can make a new "//" ("/.//evil" →
+ * "//evil"), the same hardening as the sign-in `next` path (core/auth/next-path.ts).
+ */
+export function isOnSitePath(href: string): boolean {
+  if (href.length > 512 || !onSitePath.test(href)) return false;
+  let url: URL;
+  try {
+    url = new URL(href, pathBase);
+  } catch {
+    return false;
+  }
+  return url.origin === pathBase && onSitePath.test(`${url.pathname}${url.search}${url.hash}`);
+}
 
 export interface SlotEntry {
   readonly slot: SlotName;
@@ -44,6 +89,8 @@ export interface SlotEntry {
   readonly priority: number;
   readonly permission?: Permission;
   readonly i18nKeys?: readonly string[];
+  readonly link?: SlotLink;
+  readonly span?: WidgetSpan;
 }
 
 export interface SlotRegistrar {
@@ -76,12 +123,20 @@ export function createSlots<Ctx>(options: SlotsOptions<Ctx>): Slots<Ctx> {
   const lists = new EntryLists<SlotEntry>();
 
   const forOwner = (owner: string): SlotRegistrar => ({
-    registerSlot(slot, component, { priority = DEFAULT_PRIORITY, permission, i18nKeys } = {}) {
+    registerSlot(
+      slot,
+      component,
+      { priority = DEFAULT_PRIORITY, permission, i18nKeys, link, span } = {},
+    ) {
       if (!isSlotName(slot)) {
         throw new CoreError("slot_invalid_name", "errors.slots.invalidName", { slot });
       }
       if (slotsWithKeys.includes(slot) && (i18nKeys ?? []).length === 0) {
         throw new CoreError("slot_keys_required", "errors.slots.keysRequired", { slot });
+      }
+      const linked = slotsWithLinks.includes(slot);
+      if (linked && (!link || !isOnSitePath(link.href) || !(i18nKeys ?? []).includes(link.label))) {
+        throw new CoreError("slot_link_invalid", "errors.slots.linkInvalid", { slot });
       }
       lists.add(slot, owner, priority, {
         slot,
@@ -90,6 +145,10 @@ export function createSlots<Ctx>(options: SlotsOptions<Ctx>): Slots<Ctx> {
         priority,
         ...(permission ? { permission } : {}),
         ...(i18nKeys ? { i18nKeys: [...i18nKeys] } : {}),
+        ...(linked && link
+          ? { link: { href: link.href, label: link.label, section: link.section ?? "main" } }
+          : {}),
+        ...(slot === "dashboard.widgets" && span ? { span } : {}),
       });
     },
   });

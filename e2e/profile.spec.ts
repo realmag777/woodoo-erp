@@ -104,7 +104,8 @@ test("a sales user cannot open any settings page but My profile: permission deni
     await expect(page.getByText("B46000006"), path).toHaveCount(0);
   }
   await page.goto("/settings");
-  const links = page.getByRole("main").getByRole("link");
+  // The section list of the content (the Settings navigation, inside main too, is checked above).
+  const links = page.getByRole("main").locator("a:not(nav a)");
   await expect(links.filter({ hasText: s.sections.profile.title })).toBeVisible();
   await expect(links.filter({ hasText: s.sections.company.title })).toHaveCount(0);
   // The logo route answers people who are signed in, whatever their role.
@@ -123,6 +124,21 @@ test("guests get a real redirect, a malformed record id a real 404", async ({
     expect(settings.headers().location).toBe("/login?next=%2Fsettings%2Fcompany");
     const record = await guest.get("/settings/users/not-a-uuid", { maxRedirects: 0 });
     expect(record.status()).toBe(307);
+    // Deny by default: a page a module would add, and an unknown address, ask to sign in too.
+    for (const [path, next] of [
+      ["/crm/contacts", "%2Fcrm%2Fcontacts"],
+      ["/this-page-does-not-exist?x=1", "%2Fthis-page-does-not-exist%3Fx%3D1"],
+      ["/loginx", "%2Floginx"],
+    ] as const) {
+      const answer = await guest.get(path, { maxRedirects: 0 });
+      expect(answer.status(), path).toBe(307);
+      expect(answer.headers().location, path).toBe(`/login?next=${next}`);
+    }
+    // The sign-in pages stay open; /api routes answer for themselves (401, never a redirect).
+    expect((await guest.get("/login", { maxRedirects: 0 })).status()).toBe(200);
+    expect((await guest.get("/forgot-password", { maxRedirects: 0 })).status()).toBe(200);
+    const logo = await guest.get("/api/settings/logo", { maxRedirects: 0 });
+    expect(logo.status()).toBe(401);
   } finally {
     await guest.dispose();
   }
@@ -132,4 +148,7 @@ test("guests get a real redirect, a malformed record id a real 404", async ({
   const response = await page.goto("/settings/users/not-a-uuid");
   expect(response?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: es.notFound.title })).toBeVisible();
+  // Signed in, an unknown address is a real 404.
+  const unknown = await page.request.get("/crm/contacts", { maxRedirects: 0 });
+  expect(unknown.status()).toBe(404);
 });

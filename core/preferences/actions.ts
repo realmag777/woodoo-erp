@@ -1,7 +1,7 @@
 "use server";
 
-// Preference cookies for anyone, signed in or not (docs/design.md 6.6, DIRECTRICES 4.3): theme
-// and, for guests, language. They change only how pages look, hold no data and need no
+// Preference cookies for anyone, signed in or not (docs/design.md 6.6, DIRECTRICES 4.3): theme,
+// sidebar width and, for guests, language. They change only how pages look, hold no data and need no
 // permission; the request must still come from our own pages (14.3) and carry a known value.
 import { cookies, headers } from "next/headers";
 
@@ -10,6 +10,7 @@ import { isSameOrigin } from "@/core/auth/request";
 import { LOCALE_COOKIE, isLocale } from "@/core/i18n/config";
 import { runtimeMode } from "@/core/security/headers";
 
+import { SIDEBAR_COOKIE, isSidebarState } from "./sidebar";
 import { THEME_COOKIE, isTheme } from "./theme";
 
 async function setPreference(name: string, value: string): Promise<void> {
@@ -23,9 +24,19 @@ export async function setThemeAction(formData: FormData): Promise<void> {
   await setPreference(THEME_COOKIE, theme);
 }
 
-/** The guest language (cookie). Signed-in users keep theirs in the profile (switch: stage 2.7). */
+/**
+ * The guest language (cookie). Signed-in people keep theirs in the profile: the shell's switch
+ * calls `setLanguageAction` in app/_server/shell-actions.ts (core/preferences/language.ts).
+ */
 export async function setLocaleAction(formData: FormData): Promise<void> {
   const locale = formData.get("locale");
   if (!isSameOrigin(await headers()) || !isLocale(locale)) return;
   await setPreference(LOCALE_COOKIE, locale);
+}
+
+/** The sidebar width from 1024 px: expanded or collapsed to a rail (docs/design.md 11.1). */
+export async function setSidebarAction(formData: FormData): Promise<void> {
+  const state = formData.get("sidebar");
+  if (!isSameOrigin(await headers()) || !isSidebarState(state)) return;
+  await setPreference(SIDEBAR_COOKIE, state);
 }

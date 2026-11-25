@@ -38,7 +38,9 @@ import {
 import { createModuleUndoEffects } from "@/core/modules/effects";
 import { createPostgresModuleStateStore } from "@/core/modules/postgres-state";
 import { writeModuleState } from "@/core/modules/state-writer";
+import { registerCorePaletteCommands } from "../palette/commands";
 import { registerCoreSettingsSections } from "../settings/sections";
+import { registerCoreMenu } from "../shell/menu";
 import { userUndoEffects } from "../users/effects";
 import { can, createPermissionChecker } from "../permissions/can";
 import type { EventOutbox } from "../hooks";
@@ -59,6 +61,8 @@ export interface Engine {
   readonly records: RecordService;
   readonly changes: ChangeEngine;
   readonly customFields: CustomFieldService;
+  /** False for a model of a disabled module (1.7). */
+  isAvailable(subject: string): boolean;
 }
 
 export interface EngineOptions {
@@ -98,6 +102,9 @@ export async function createEngine(
   });
   // The core's own Settings sections (the slot settings.sections, docs/design.md 11.8).
   registerCoreSettingsSections(modules.slots);
+  // The core's app menu items (Panel, Settings) and palette commands (docs/design.md 11.1).
+  registerCoreMenu(modules.slots);
+  registerCorePaletteCommands(modules.hooks);
   // What undo previews say (and refuse) besides values: module rules, user deactivation.
   modules.hooks.addFilter("changes.preview.side_effects", createModuleUndoEffects(modules));
   modules.hooks.addFilter("changes.preview.side_effects", userUndoEffects);
@@ -171,5 +178,6 @@ export async function createEngine(
     records,
     changes,
     customFields: createCustomFieldService({ models, adapters, changes }),
+    isAvailable,
   };
 }

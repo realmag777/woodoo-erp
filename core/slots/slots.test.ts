@@ -2,7 +2,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 
 import type { Permission, PermissionChecker } from "../permissions/types";
 
-import { createSlots, isSlotName, type SlotComponent, type SlotName } from "./index";
+import { createSlots, isOnSitePath, isSlotName, type SlotComponent, type SlotName } from "./index";
 
 // A fake checker: the context is the set of "subject:level" grants the user has.
 type FakeCtx = ReadonlySet<string>;
@@ -31,12 +31,12 @@ const labels = async (slots: ReturnType<typeof setup>, slot: SlotName, ctx: Fake
 describe("slots", () => {
   it("sort entries by priority, equal priority in registration order", async () => {
     const slots = setup();
-    slots.registerSlot("app.menu", component("b"));
-    slots.registerSlot("app.menu", component("a"), { priority: 1 });
-    slots.registerSlot("app.menu", component("c"));
-    slots.registerSlot("app.menu", component("d"), { priority: 50 });
+    slots.registerSlot("app.topbar", component("b"));
+    slots.registerSlot("app.topbar", component("a"), { priority: 1 });
+    slots.registerSlot("app.topbar", component("c"));
+    slots.registerSlot("app.topbar", component("d"), { priority: 50 });
 
-    expect(await labels(slots, "app.menu", new Set())).toEqual(["a", "b", "c", "d"]);
+    expect(await labels(slots, "app.topbar", new Set())).toEqual(["a", "b", "c", "d"]);
   });
 
   it("keep slots apart and return nothing for an empty slot", async () => {
@@ -98,6 +98,21 @@ describe("slots", () => {
     ]);
   });
 
+  it("keep a widget's span on dashboard widgets only, and a link on menu entries only", () => {
+    const slots = setup();
+    slots.registerSlot("dashboard.widgets", component("w"), { span: 6 });
+    slots.registerSlot("dashboard.widgets", component("v"));
+    slots.registerSlot("app.topbar", component("t"), {
+      span: 12,
+      link: { href: "/x", label: "a.b" },
+    });
+    expect(slots.listEntries().map((entry) => [entry.slot, entry.span, entry.link])).toEqual([
+      ["dashboard.widgets", 6, undefined],
+      ["dashboard.widgets", undefined, undefined],
+      ["app.topbar", undefined, undefined],
+    ]);
+  });
+
   it("reject a slot name that only the type system would let through", () => {
     const slots = setup();
     // Model ids must be lowercase words; `${string}` alone would accept anything.
@@ -139,5 +154,42 @@ describe("slots", () => {
         }),
     ];
     expect(notCalled).toHaveLength(3);
+  });
+});
+
+describe("on-site paths of menu links and palette commands", () => {
+  it("accept paths of this site, with a query or fragment", () => {
+    for (const href of [
+      "/",
+      "/crm/contacts",
+      "/settings/users?q=ana",
+      "/a#b",
+      "/a/./b",
+      "/a/../b",
+    ]) {
+      expect(isOnSitePath(href), href).toBe(true);
+    }
+  });
+
+  it("refuse other hosts, before and after dot segments are resolved", () => {
+    for (const href of [
+      "//evil.test",
+      "/\\evil.test",
+      "https://evil.test/",
+      "javascript:alert(1)",
+      "evil",
+      "",
+      "/a b",
+      "/a\tb",
+      "/a\u0000b",
+      // Dot segments that normalise to "//evil" (a browser would leave the site).
+      "/.//evil.test",
+      "/..//evil.test",
+      "/./..//evil.test",
+      "/%2e//evil.test",
+      "/" + "a".repeat(512),
+    ]) {
+      expect(isOnSitePath(href), JSON.stringify(href)).toBe(false);
+    }
   });
 });

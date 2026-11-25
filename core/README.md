@@ -193,7 +193,8 @@ The shared foundation of WooDoo. It knows nothing about specific modules (DIRECT
 - Languages (DIRECTRICES 4.3): profile → `woodoo_locale` cookie → Settings default → `es`
   (`i18n/resolve.ts`); the Settings default is read only when the first two do not decide.
 - `auth/proxy-routes.ts` — answers proxy.ts gives with a real status before anything streams: a
-  guest on `/` or `/settings/*` gets a 307 to /login, a record URL whose id is not a uuid a 404.
+  guest on a protected page gets a 307 to /login (every page outside a public list since 2.7a),
+  a record URL whose id is not a uuid a 404.
 - `views/`: partial forms (`__fields`: a page that shows some sections saves only those),
   `buildFormData` (`record/form-data.ts`) shared by the record page and the Settings pages,
   `saveOwnRecordFromForm` (My profile), data columns in the undo preview.
@@ -239,6 +240,56 @@ The shared foundation of WooDoo. It knows nothing about specific modules (DIRECT
 - `/reset-password` also takes `type=invite` (the password-setup e-mail,
   `supabase/templates/invite.html`).
 
-Planned next: the app shell (2.7).
+## App shell, command palette, dashboard (stage 2.7a)
+
+- Route group `app/(app)`: every signed-in page (dashboard at `/`, Settings and its sections, users,
+  custom fields, profile, modules) renders inside the shell of `app/(app)/layout.tsx`, which gives
+  the `<main id="content">` landmark (the skip link of the root layout targets it), the client texts
+  and the shell itself. `loading.tsx`, `error.tsx` and `not-found.tsx` of the group keep the shell
+  around their state; the root ones stay for the sign-in pages and unknown addresses.
+- Slots: `app.menu` entries must pass `link: { href, label, section? }` (an on-site path, a label
+  key also listed in `i18nKeys`); their component is the entry's icon. `menuItemsOf` (`shell/menu.ts`)
+  turns the filtered entries into items, main section first; `currentHref` (`shell/paths.ts`) picks
+  the current one; `breadcrumbsFor` (`shell/breadcrumbs.ts`) builds the trail from the menu,
+  Settings sections and record base paths. The core registers Panel (`/`) and Settings
+  (`/settings`, no permission: everyone has My profile). `dashboard.widgets` entries may pass
+  `span` (3, 6 or 12 columns from 1024 px); each widget streams in its own Suspense and error
+  boundary (`shell/components/dashboard-grid.tsx`).
+- `shell/components/`: `ShellProvider` (drawer/palette state, theme shown, Ctrl/Cmd+K and "/"
+  shortcuts, the server actions the app hands in — core never imports app code), `Sidebar` (240 px
+  or a 56 px rail, cookie `woodoo_sidebar`), `MobileNav` (drawer from the left below 1024 px),
+  `TopBar` (breadcrumbs or page name, search, language and theme menus from 1024 px, notifications
+  placeholder, `UserMenu` — which holds language and theme below 1024 px), `CommandPalette`.
+  New `ui/` parts: `menu`, `tooltip`, `command` (Dialog + Autocomplete, no cmdk), `SideDrawer`.
+- Palette (`palette/`): the filter `palette.commands` (`FilterMap`) collects `PaletteCommand`s —
+  id `<owner>.<name>`, label key of the owner's catalog, `run` of a known kind (navigate on-site,
+  theme, language, sign out), optional `permission`. `resolvePaletteCommands` drops malformed
+  and duplicate commands and those the actor may not use, and translates. The core adds theme,
+  language, sign out and one command per core Settings section. Navigation commands are the
+  menu items the person sees. `tests/i18n/slot-keys.test.ts` checks every command label.
+- Record search: models with `paletteSearch: true` (needs `recordPath` and `search`; `core.user`
+  has it) are searched by `searchPalette` — read permission checked first, the module enabled,
+  the query (`data/service.ts` `searchTitles`, `titleSearchQuery`) as the actor under RLS, every
+  value a parameter, 5 per model and 20 in all, rate limited per person (60 a minute). The app's
+  `searchPaletteAction` (`app/_server/shell-actions.ts`) authenticates and checks the origin.
+- Language switch: `preferences/language.ts` `switchLanguage` — a signed-in person's choice is
+  one `profile_self` operation through `records.saveOwn` (no Undo toast: switching back is the
+  same click; the operation is in the history), plus the cookie so the sign-in page keeps it;
+  a guest gets the cookie only (`setLanguageAction`, and the form switch of the sign-in pages).
+- Theme (`woodoo_theme`) and sidebar (`woodoo_sidebar`) cookies are set by server actions in
+  `preferences/actions.ts` and read by the server when rendering: no inline script, no flash.
+- Engine: `isAvailable(subject)` is public (a model of a disabled module is not searched).
+- `auth/proxy-routes.ts` denies by default (since 2.7a): a guest's GET of any path outside the
+  public list — `/login`, `/forgot-password`, `/reset-password` (any query), `/api` and `/api/…`
+  (routes answer 401 themselves), the framework's `/_next/…` and `/__nextjs_…` — gets a 307 to
+  `/login?next=…`, unknown and module paths included; exact, case-sensitive matches after dot
+  segments are resolved. Signed-in people get the real 404 of an unknown path. Menu links and
+  palette commands must be on-site paths, checked again after normalisation (`isOnSitePath`).
+- Pure shell logic lives in `.ts` modules with unit tests: `palette/filter.ts` (accent-free
+  matching, grouping), `shell/shortcuts.ts` (Ctrl/Cmd+K, "/", the ⌘K hint), `shell/initials.ts`,
+  `shell/breadcrumbs.ts` (`visibleCrumbLabels`: only sections and record pages the person may
+  open).
+
+Planned next: the audit log page, date picker, list density and form error summary (2.7b).
 
 Core translations live in `messages/` at the repository root.

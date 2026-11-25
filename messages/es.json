@@ -15,7 +15,8 @@
     },
     "slots": {
       "invalidName": "Hueco de interfaz desconocido \"{slot}\".",
-      "keysRequired": "Las entradas de \"{slot}\" deben indicar sus claves de traducción."
+      "keysRequired": "Las entradas de \"{slot}\" deben indicar sus claves de traducción.",
+      "linkInvalid": "Las entradas de \"{slot}\" deben indicar un enlace interno con su etiqueta traducible."
     },
     "modules": {
       "manifestInvalid": "El manifiesto del módulo \"{module}\" no es válido: {issues}.",
@@ -132,9 +133,7 @@
       "setupDescription": "Elige la contraseña con la que entrarás en WooDoo."
     },
     "home": {
-      "greeting": "Hola, {name}",
-      "placeholder": "Has iniciado sesión. El panel llegará pronto.",
-      "signOut": "Cerrar sesión"
+      "greeting": "Hola, {name}"
     },
     "notices": {
       "signedOut": "Has cerrado sesión.",
@@ -347,9 +346,6 @@
   "views": {
     "yes": "Sí",
     "no": "No",
-    "shell": {
-      "home": "Ir al inicio"
-    },
     "list": {
       "export": "Exportar CSV",
       "searchLabel": "Buscar",
@@ -635,7 +631,9 @@
           "too_large": "El archivo pesa más de {max} KB. Usa una imagen más pequeña.",
           "not_an_image": "El archivo no es una imagen PNG, JPEG o WebP. Los SVG no se admiten.",
           "unsafe": "El archivo contiene código además de la imagen y no se admite."
-        }
+        },
+        "choose": "Elegir archivo",
+        "noFile": "Ningún archivo elegido"
       }
     },
     "languages": {
@@ -769,6 +767,78 @@
     "undo": {
       "reactivates": "El usuario puede volver a entrar. Las sesiones terminadas no vuelven y sus claves de acceso siguen desactivadas hasta que las reactive.",
       "deactivates": "El usuario sale de todas sus sesiones al momento y sus claves de acceso quedan desactivadas."
+    }
+  },
+  "shell": {
+    "menu": {
+      "dashboard": "Panel",
+      "settings": "Ajustes"
+    },
+    "nav": {
+      "label": "Navegación principal",
+      "collapse": "Contraer el menú",
+      "expand": "Expandir el menú",
+      "open": "Abrir el menú",
+      "title": "Menú"
+    },
+    "breadcrumbs": "Ruta de navegación",
+    "search": {
+      "label": "Buscar o ir a…",
+      "open": "Abrir la paleta de comandos",
+      "shortcut": "Ctrl K",
+      "shortcutApple": "⌘K"
+    },
+    "notifications": {
+      "label": "Notificaciones",
+      "title": "Notificaciones",
+      "empty": "No tienes notificaciones. Aquí verás cuándo te mencionan en una nota."
+    },
+    "language": {
+      "failed": "No se ha podido cambiar el idioma. Inténtalo de nuevo."
+    },
+    "user": {
+      "open": "Menú de {name}",
+      "profile": "Mi perfil",
+      "accessKeys": "Mis claves de acceso",
+      "soon": "Pronto",
+      "signOut": "Cerrar sesión"
+    },
+    "palette": {
+      "title": "Paleta de comandos",
+      "input": "Buscar comandos y registros",
+      "placeholder": "Escribe un comando o busca…",
+      "hint": "Flechas para moverte, Intro para elegir, Esc para cerrar.",
+      "groups": {
+        "navigation": "Ir a",
+        "settings": "Ajustes",
+        "actions": "Acciones",
+        "records": "Registros"
+      },
+      "empty": "No hay resultados.",
+      "searching": "Buscando…",
+      "results": "{count, plural, =0 {Ningún resultado} one {# resultado} other {# resultados}}",
+      "limited": "Demasiadas búsquedas seguidas. Espera un momento.",
+      "searchError": "No se ha podido buscar. Inténtalo de nuevo.",
+      "minChars": "Escribe al menos {min} caracteres para buscar registros.",
+      "enter": "Intro",
+      "escape": "Esc",
+      "commands": {
+        "themeLight": "Cambiar al tema claro",
+        "themeDark": "Cambiar al tema oscuro",
+        "themeSystem": "Usar el tema del sistema",
+        "language": "Cambiar el idioma a {language}",
+        "signOut": "Cerrar sesión"
+      }
+    },
+    "dashboard": {
+      "description": "El resumen de tu empresa.",
+      "widgets": "Indicadores",
+      "emptyTitle": "Aún no hay indicadores",
+      "emptyText": "Aparecerán aquí cuando actives módulos como Ventas o Facturación.",
+      "widgetError": "No se ha podido cargar este indicador."
+    },
+    "notFound": {
+      "home": "Ir al panel"
     }
   }
 }

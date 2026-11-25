@@ -1,5 +1,8 @@
 {
   "module": {
     "name": "Fixture beta"
+  },
+  "menu": {
+    "items": "Beta items"
   }
 }

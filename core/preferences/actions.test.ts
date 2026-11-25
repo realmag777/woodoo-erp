@@ -8,7 +8,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ set: mocks.set }),
 }));
 
-import { setLocaleAction, setThemeAction } from "./actions";
+import { setLocaleAction, setSidebarAction, setThemeAction } from "./actions";
 
 const sameOrigin = () => new Headers({ host: "127.0.0.1:3300", origin: "http://127.0.0.1:3300" });
 const crossSite = () => new Headers({ host: "127.0.0.1:3300", origin: "https://evil.test" });
@@ -50,6 +50,15 @@ describe("preference actions", () => {
     );
   });
 
+  it.each(["collapsed", "expanded"])("stores the sidebar state %s", async (state) => {
+    await setSidebarAction(form("sidebar", state));
+    expect(mocks.set).toHaveBeenCalledWith(
+      "woodoo_sidebar",
+      state,
+      expect.objectContaining({ httpOnly: true, sameSite: "lax", path: "/", maxAge: ONE_YEAR }),
+    );
+  });
+
   it.each(["en", "es"])("stores the guest language %s", async (locale) => {
     await setLocaleAction(form("locale", locale));
     expect(mocks.set).toHaveBeenCalledWith(
@@ -65,6 +74,8 @@ describe("preference actions", () => {
     ["no theme", () => setThemeAction(new FormData())],
     ["an unknown language", () => setLocaleAction(form("locale", "ru"))],
     ["no language", () => setLocaleAction(new FormData())],
+    ["an unknown sidebar state", () => setSidebarAction(form("sidebar", "wide"))],
+    ["no sidebar state", () => setSidebarAction(new FormData())],
   ])("ignores %s", async (_case, run) => {
     await run();
     expect(mocks.set).not.toHaveBeenCalled();
@@ -73,6 +84,7 @@ describe("preference actions", () => {
   it.each([
     ["theme", () => setThemeAction(form("theme", "dark"))],
     ["language", () => setLocaleAction(form("locale", "en"))],
+    ["sidebar", () => setSidebarAction(form("sidebar", "collapsed"))],
   ])("ignores a %s change sent from another site", async (_case, run) => {
     mocks.headers = crossSite();
     await run();

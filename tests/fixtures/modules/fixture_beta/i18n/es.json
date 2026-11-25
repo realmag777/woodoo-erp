@@ -1,5 +1,8 @@
 {
   "module": {
     "name": "Módulo de prueba beta"
+  },
+  "menu": {
+    "items": "Elementos beta"
   }
 }

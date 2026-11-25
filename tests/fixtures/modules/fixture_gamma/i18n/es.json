@@ -1,5 +1,8 @@
 {
   "module": {
     "name": "Módulo de prueba gamma"
+  },
+  "menu": {
+    "items": "Elementos gamma"
   }
 }

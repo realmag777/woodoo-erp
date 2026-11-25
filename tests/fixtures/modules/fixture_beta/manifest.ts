@@ -52,7 +52,11 @@ export const fixtureBeta = defineModule({
       },
     ]);
 
-    ctx.registerSlot("app.menu", BetaMenuItem, { priority: 20 });
+    ctx.registerSlot("app.menu", BetaMenuItem, {
+      priority: 20,
+      i18nKeys: ["fixture_beta.menu.items"],
+      link: { href: "/fixture-beta", label: "fixture_beta.menu.items" },
+    });
     ctx.registerSlot("dashboard.widgets", { lazy: () => import("./widget") });
     ctx.registerSlot("record.fixture_thing.actions", BetaRecordAction, {
       permission: { subject: "fixture_thing", level: "write" },

@@ -1,5 +1,8 @@
 {
   "module": {
     "name": "Fixture gamma"
+  },
+  "menu": {
+    "items": "Gamma items"
   }
 }

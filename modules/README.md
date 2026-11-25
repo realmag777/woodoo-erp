@@ -65,6 +65,42 @@ UI slots (DIRECTRICES 1.5):
   (`modules/<id>/i18n/*.json`). `tests/i18n/slot-keys.test.ts` checks every registered entry and
   fails when a key is missing in any language. Give the entry the `permission` of the page it
   opens; the page checks it again.
+- `app.menu` (the sidebar, the mobile drawer, the command palette, the breadcrumbs): the
+  component is the entry's icon (e.g. a lucide icon), and the entry must pass
+  `link: { href, label, section? }` — an on-site path and a label key of the module's catalog,
+  also listed in `i18nKeys` — plus the `permission` of the page it opens (example below).
+- `dashboard.widgets`: an async server component receiving `{ actor }`, with `span` 3 (a KPI,
+  default), 6 (a list or chart) or 12; it streams on its own and fails on its own.
+- Palette commands come from the filter `palette.commands` (declare it in `hooks`): append
+  commands with id `<module id>.<name>`, a label key of the module's catalog, a `run` of a known
+  kind (`navigate` to an on-site path, `theme`, `language`, `signOut`) and the `permission` they
+  need. Malformed commands, foreign labels and off-site links are dropped; labels are checked in
+  every language by the same test. A model with `paletteSearch: true` (and `recordPath`) has its
+  records found by the palette, for people who may read it, under RLS.
+
+A menu entry and a palette command of a module, in its `register(ctx)`:
+
+```ts
+ctx.registerSlot("app.menu", Users, {
+  priority: 20,
+  permission: { subject: "crm.contact", level: "read" },
+  i18nKeys: ["crm.menu.contacts"],
+  link: { href: "/crm/contacts", label: "crm.menu.contacts" },
+});
+ctx.addFilter("palette.commands", (commands) => [
+  ...commands,
+  {
+    id: "crm.new-contact",
+    group: "actions",
+    label: "crm.palette.newContact",
+    permission: { subject: "crm.contact", level: "write" },
+    run: { kind: "navigate", href: "/crm/contacts/new" },
+  },
+]);
+```
+
+Every page path a module adds is closed to guests by default (proxy.ts sends them to sign in);
+module pages need no entry anywhere in the core for that.
 
 Turning modules on and off (DIRECTRICES 1.7): Settings > Modules lists the installed modules from
 the registry, with their dependencies and dependents. A module is disabled only after the enabled

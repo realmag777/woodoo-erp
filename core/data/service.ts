@@ -19,11 +19,17 @@ import {
 import { Fragment, ident, join, sql } from "../fields/sql";
 import type { ResolvedField } from "../fields/types";
 import { runQuery } from "../models/query";
-import { idColumnOf, type ModelRegistry } from "../models/registry";
+import { idColumnOf, MAX_PAGE_SIZE, type ModelRegistry } from "../models/registry";
 import type { ModelSchema, SchemaResolver } from "../models/resolver";
 import { requirePermission } from "../permissions/can";
 
-import { clampPage, resolveListQuery, type ListQuery, type ListQueryInput } from "./query";
+import {
+  clampPage,
+  resolveListQuery,
+  SEARCH_MAX_LENGTH,
+  type ListQuery,
+  type ListQueryInput,
+} from "./query";
 
 /** Rows per CSV export (docs/design.md 11.2: the current filter, all pages, up to this). */
 export const CSV_MAX_ROWS = 50_000;
@@ -53,6 +59,12 @@ export interface GetResult {
   readonly relationTitles: ReadonlyMap<string, string>;
 }
 
+/** A record found by title search (the command palette). */
+export interface TitleMatch {
+  readonly id: string;
+  readonly title: string;
+}
+
 export interface CsvExport {
   /** Format context in the active locale (labels, yes/no, formatters). */
   readonly context: FormatContext;
@@ -69,6 +81,11 @@ export interface DataService {
   ): Promise<ListResult>;
   /** One record the actor can read, or null (not found, not visible or soft-deleted). */
   get(actor: Actor, subject: string, id: string): Promise<GetResult | null>;
+  /**
+   * Up to `limit` records whose search fields contain `text`, as id and title, ordered by title
+   * (the command palette). Read permission is required; RLS decides the rows.
+   */
+  searchTitles(actor: Actor, subject: string, text: string, limit: number): Promise<TitleMatch[]>;
   /** Streams the current filter and sort as CSV; returns the number of rows written. */
   exportCsv(
     actor: Actor,
@@ -120,6 +137,23 @@ function orderBy(schema: ModelSchema, query: ListQuery): Fragment {
   const direction = sort.direction === "desc" ? sql`desc nulls last` : sql`asc nulls last`;
   // The id breaks ties, so pages never overlap or skip rows.
   return sql`${expression} ${direction}, ${id}`;
+}
+
+/**
+ * The title search query: the search text and the limit are parameters, identifiers come from
+ * the model definition (14.2). Exported for tests.
+ */
+export function titleSearchQuery(schema: ModelSchema, text: string, limit: number): Fragment {
+  const title = schema.field(schema.titleField);
+  if (!title) throw new Error(`${schema.subject} has no title field`);
+  const conditions: Fragment[] = [searchCondition(schema.search, text)];
+  if (schema.softDelete) conditions.push(sql`${ident(TABLE_ALIAS, "deleted_at")} is null`);
+  const titleSql = selectExpression(title);
+  return sql`select ${ident(TABLE_ALIAS, schema.idColumn)}::text as ${ident(ID)}, ${titleSql} as title
+    from ${ident(schema.table)} as ${ident(TABLE_ALIAS)}
+    where ${join(conditions, " and ")}
+    order by ${titleSql} asc nulls last, ${ident(TABLE_ALIAS, schema.idColumn)} asc
+    limit ${limit}::int`;
 }
 
 function toRow(schema: ModelSchema, raw: Record<string, unknown>): RecordRow {
@@ -220,6 +254,20 @@ export function createDataService({ models, resolver }: DataServiceDeps): DataSe
         const record = toRow(schema, raw);
         return { schema, record, relationTitles: await relationTitles(tx, schema, [record]) };
       });
+    },
+
+    async searchTitles(actor, subject, text, limit) {
+      const schema = await readableSchema(actor, subject);
+      const q = text.trim().slice(0, SEARCH_MAX_LENGTH);
+      if (q === "" || schema.search.length === 0) return [];
+      const size = Math.max(1, Math.min(Math.trunc(limit) || 1, MAX_PAGE_SIZE));
+      const rows = await withActor(actor, (tx) =>
+        runQuery<Record<string, unknown>>(tx, titleSearchQuery(schema, q, size)),
+      );
+      return rows.map((row) => ({
+        id: String(row[ID]),
+        title: typeof row.title === "string" ? row.title : "",
+      }));
     },
 
     async exportCsv(actor, subject, input, { context, write }) {

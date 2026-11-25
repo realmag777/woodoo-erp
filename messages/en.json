@@ -15,7 +15,8 @@
     },
     "slots": {
       "invalidName": "Unknown UI slot \"{slot}\".",
-      "keysRequired": "Entries of \"{slot}\" must list their translation keys."
+      "keysRequired": "Entries of \"{slot}\" must list their translation keys.",
+      "linkInvalid": "Entries of \"{slot}\" must give an on-site link with its translatable label."
     },
     "modules": {
       "manifestInvalid": "The manifest of module \"{module}\" is invalid: {issues}.",
@@ -132,9 +133,7 @@
       "setupDescription": "Choose the password you will sign in to WooDoo with."
     },
     "home": {
-      "greeting": "Hello, {name}",
-      "placeholder": "You are signed in. The dashboard is coming soon.",
-      "signOut": "Sign out"
+      "greeting": "Hello, {name}"
     },
     "notices": {
       "signedOut": "You have signed out.",
@@ -347,9 +346,6 @@
   "views": {
     "yes": "Yes",
     "no": "No",
-    "shell": {
-      "home": "Go to the start page"
-    },
     "list": {
       "export": "Export CSV",
       "searchLabel": "Search",
@@ -635,7 +631,9 @@
           "too_large": "The file is larger than {max} KB. Use a smaller image.",
           "not_an_image": "The file is not a PNG, JPEG or WebP image. SVG is not accepted.",
           "unsafe": "The file holds code besides the image and is not accepted."
-        }
+        },
+        "choose": "Choose file",
+        "noFile": "No file chosen"
       }
     },
     "languages": {
@@ -769,6 +767,78 @@
     "undo": {
       "reactivates": "The user can sign in again. Sessions that ended do not come back, and their access keys stay disabled until they re-enable them.",
       "deactivates": "The user is signed out of every session at once and their access keys are disabled."
+    }
+  },
+  "shell": {
+    "menu": {
+      "dashboard": "Dashboard",
+      "settings": "Settings"
+    },
+    "nav": {
+      "label": "Main navigation",
+      "collapse": "Collapse the menu",
+      "expand": "Expand the menu",
+      "open": "Open the menu",
+      "title": "Menu"
+    },
+    "breadcrumbs": "Breadcrumb",
+    "search": {
+      "label": "Search or go to…",
+      "open": "Open the command palette",
+      "shortcut": "Ctrl K",
+      "shortcutApple": "⌘K"
+    },
+    "notifications": {
+      "label": "Notifications",
+      "title": "Notifications",
+      "empty": "You have no notifications. You will see here when someone mentions you in a note."
+    },
+    "language": {
+      "failed": "The language could not be changed. Try again."
+    },
+    "user": {
+      "open": "Menu of {name}",
+      "profile": "My profile",
+      "accessKeys": "My access keys",
+      "soon": "Soon",
+      "signOut": "Sign out"
+    },
+    "palette": {
+      "title": "Command palette",
+      "input": "Search commands and records",
+      "placeholder": "Type a command or search…",
+      "hint": "Arrows to move, Enter to choose, Esc to close.",
+      "groups": {
+        "navigation": "Go to",
+        "settings": "Settings",
+        "actions": "Actions",
+        "records": "Records"
+      },
+      "empty": "No results.",
+      "searching": "Searching…",
+      "results": "{count, plural, =0 {No results} one {# result} other {# results}}",
+      "limited": "Too many searches in a row. Wait a moment.",
+      "searchError": "The search failed. Try again.",
+      "minChars": "Type at least {min} characters to search records.",
+      "enter": "Enter",
+      "escape": "Esc",
+      "commands": {
+        "themeLight": "Switch to the light theme",
+        "themeDark": "Switch to the dark theme",
+        "themeSystem": "Use the system theme",
+        "language": "Change the language to {language}",
+        "signOut": "Sign out"
+      }
+    },
+    "dashboard": {
+      "description": "Your company at a glance.",
+      "widgets": "Indicators",
+      "emptyTitle": "No indicators yet",
+      "emptyText": "They appear here when you turn on modules such as Sales or Invoicing.",
+      "widgetError": "This indicator could not be loaded."
+    },
+    "notFound": {
+      "home": "Go to the dashboard"
     }
   }
 }

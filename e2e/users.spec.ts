@@ -37,10 +37,11 @@ async function noHorizontalScroll(page: Page): Promise<void> {
 /** Rows (desktop table) or cards (mobile) of the list. */
 function rowsOf(page: Page) {
   return isMobile(page)
-    ? // The list in the page content (the Settings navigation is a list of links too).
+    ? // The list in the page content, not the Settings navigation (a list of links too, inside
+      // the shell's main landmark and hidden below 768 px).
       page
         .getByRole("main")
-        .locator("ul li")
+        .locator("ul li:not(nav li)")
         .filter({ has: page.locator("a") })
     : page.locator("table tbody tr");
 }

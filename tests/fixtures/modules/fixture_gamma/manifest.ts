@@ -14,6 +14,10 @@ export const fixtureGamma = defineModule({
   slots: ["app.menu"],
   register(ctx) {
     ctx.addFilter("fixture_alpha.greeting", (value) => `${value} +gamma`, 5);
-    ctx.registerSlot("app.menu", GammaMenuItem, { priority: 1 });
+    ctx.registerSlot("app.menu", GammaMenuItem, {
+      priority: 1,
+      i18nKeys: ["fixture_gamma.menu.items"],
+      link: { href: "/fixture-gamma", label: "fixture_gamma.menu.items" },
+    });
   },
 });

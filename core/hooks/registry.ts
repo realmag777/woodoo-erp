@@ -10,6 +10,9 @@
 //     interface EventMap { "sales.order.confirmed": { orderId: string } }
 //   }
 
+import type { Actor } from "../db/actor";
+import type { PaletteCommand } from "../palette/types";
+
 import type { EmitContext } from "./outbox";
 
 /** An MCP tool a module contributes through the `mcp.tools` filter (stage 7 extends it). */
@@ -100,6 +103,12 @@ export interface FilterMap {
     value: readonly PreviewSideEffect[];
     args: [target: PreviewTarget, context: EmitContext];
   };
+  /**
+   * Commands of the command palette (docs/design.md 11.1): each owner appends its own. The core
+   * then drops those the actor may not use (`permission`), checks their shape and translates the
+   * labels (core/palette/commands.ts).
+   */
+  "palette.commands": { value: readonly PaletteCommand[]; args: [actor: Actor] };
 }
 
 /** Domain event name → its payload. */

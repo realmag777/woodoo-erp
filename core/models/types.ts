@@ -92,6 +92,11 @@ export interface ModelDefinition {
    * the service's operations works as for any model.
    */
   readonly serviceWrites?: boolean;
+  /**
+   * The command palette finds its records by the model's `search` fields and shows their title
+   * (docs/design.md 11.1): only for actors who may read the model, under RLS. Needs `recordPath`.
+   */
+  readonly paletteSearch?: boolean;
   /** Base path of the model's pages: list at the path, record at `<path>/<id>`. */
   readonly recordPath?: string;
   /** Columns that are not fields (see DataColumnDef), by column name. */

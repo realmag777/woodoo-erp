@@ -6,8 +6,9 @@ import type { Actor } from "@/core/db";
 import type { Engine } from "@/core/engine";
 import type { SlotEntry, SlotName } from "@/core/slots";
 
-async function componentOf(
-  entry: SlotEntry,
+/** The component of an entry (a lazy one is loaded). */
+export async function componentOf(
+  entry: Pick<SlotEntry, "component">,
 ): Promise<React.ComponentType<Record<string, unknown>>> {
   const component = entry.component;
   if (typeof component === "object" && component !== null && "lazy" in component) {

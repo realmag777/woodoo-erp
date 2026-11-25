@@ -150,6 +150,7 @@ const definitionSchema = z.strictObject({
   permissions: levelByRole.optional(),
   keyAccess: z.boolean().optional(),
   serviceWrites: z.boolean().optional(),
+  paletteSearch: z.boolean().optional(),
   recordPath: z
     .string()
     .regex(/^\/[a-z0-9/_-]*$/)
@@ -229,6 +230,9 @@ function references(definition: ModelDefinition): string[] {
   (definition.selfEdit?.fields ?? []).forEach((key, i) =>
     check(`selfEdit.fields.${i}`, key, (f) => !f.readOnly && !f.expression),
   );
+  if (definition.paletteSearch && (!definition.recordPath || definition.search.length === 0)) {
+    problems.push("paletteSearch: needs recordPath and search fields");
+  }
   return problems;
 }
 
