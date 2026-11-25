@@ -1,10 +1,10 @@
 # WooDoo — Progress
 
-Updated: 2026-11-24
+Updated: 2026-11-25
 
 ## Current stage
 
-**Stage 2 — Core**: 2.1–2.7 done; 2.8 (record timeline, notes, mentions) in progress. Stages 0 and 1 done (tags `stage-0`, `stage-1`).
+**Stage 3 — Contactos / CRM** in progress. Stages 0, 1 and 2 done (tags `stage-0`, `stage-1`, `stage-2`).
 
 ## Stages
 
@@ -12,8 +12,8 @@ Updated: 2026-11-24
 |---|---|---|
 | 0 | Setup (0.1 Setup, 0.2 Security baseline) | done |
 | 1 | Design research | done |
-| 2 | Core (2.1, 2.2a, 2.2b, 2.3–2.8: shared foundation for UI, MCP and REST; custom fields; timeline) | in progress |
-| 3 | Module: Contactos / CRM | pending |
+| 2 | Core (2.1, 2.2a, 2.2b, 2.3–2.8: shared foundation for UI, MCP and REST; custom fields; timeline) | done |
+| 3 | Module: Contactos / CRM | in progress |
 | 4 | Module: Productos e Inventario (with bulk editor grid) | pending |
 | 5 | Module: Ventas | pending |
 | 6 | Module: Facturación | pending |
@@ -23,6 +23,8 @@ Updated: 2026-11-24
 | 10 | Deployment readiness (prepare only, no cloud) | pending |
 
 ## Done
+
+- 2.8 Record timeline on every record (changes old → new, notes, module entries; read through a checked definer function), notes with @mentions and safe links, notifications bell (popover on desktop, drawer on touch), forms keep focus after save, serial test project for company-wide settings — Testing PASS in round 5. Stage 2 tagged `stage-2`.
 
 - 2.7b Audit log page /settings/audit (filters, CSV, before/after drawer, undo from the log; colleagues' entries need the audit capability), date/date-time picker, comfortable/compact list density, error summary on long forms, single-click Save fixed everywhere — Testing PASS in round 3.
 
@@ -71,11 +73,11 @@ Updated: 2026-11-24
 
 ## Next
 
-- 2.8 (`docs/briefs/02.8-timeline-notes-mentions.md`), then tag `stage-2`, 2.8 and stage 3. Carry-overs from 2.4 are written into the briefs of 2.5, 2.6, 2.7, 3, 4 and 7.
+- Stage 3 CRM (`docs/briefs/03-module-crm.md`), then stage 4. From stage 3 on, Develop runs every check once before reporting; the two consecutive full e2e runs and the Linux run are done by Testing (saves time, same gate).
 
 ## Stubs (deliberate simplifications for the localhost demo)
 
-- Shell: "My access keys" in the user menu is a disabled "Pronto" item until stage 7; the bell shows an empty state until 2.8.
+- Shell: "My access keys" in the user menu is a disabled "Pronto" item until stage 7.
 - Role overrides: service and tests only, no permissions page (not in scope; admin-equivalence is stated on the users pages).
 - Settings: no "remove logo" button (upload a new one instead); old logo objects are kept for undo, cleanup comes with stage 4.
 - Custom fields: `position` orders fields inside the "Custom fields" form section only; placing them between built-in sections is not offered (2.5).
@@ -84,6 +86,8 @@ Updated: 2026-11-24
 
 - From 2.4 (in the briefs): self-edit of own profile/locale (2.6/2.7), last-admin guard and admin-equivalence note for `core.user` write (2.6), refuse forged `system` actor from user sessions (2.6), real 404/redirect status codes (2.6), date picker / density / form error summary (2.7), soft-delete guarded by the delete level in the DB (3), select-all-matching and TanStack grid (4b), `visibleTo` fields not writable via MCP/REST (7/8).
 - Note: an empty stray file `D:projects_claudescr.mjs` was created outside the project by Develop in 2.4; outside-project deletes are Ross's call.
+
+- From 2.8 (accepted, non-blocking): after a hard delete (system jobs only) a note's audit entries are hidden from everyone; disabling a module at runtime leaves its `timeline` flag in the DB (the service refuses through `isAvailable`). Into the CRM brief: palette e2e race in `shell.spec`, focus back to the menu trigger after an undo from the timeline.
 
 - Hardening idea (non-blocking): `operation_mark_undone` could also compare restored values with the target's before-values.
 

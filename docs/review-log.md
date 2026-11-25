@@ -80,3 +80,11 @@ Commit: f8829ce
 - Round 2: Testing FAIL — every round-1 item fixed (`keepFocusOnPress` on submit buttons, judged safe for touch, screen readers, dialogs and busy buttons), except the undo dialog: no fixed table layout, so at 360 px a long value split the field label mid-word.
 - Round 3: Testing PASS — fixed-layout change tables in the undo dialog and drawer with an e2e on both paths at three widths; touch tap blurs only after a valid submit inside the same form; density never renders a wrong row height; all checks green, e2e twice in a row (280 passed), 1509 tests, Linux.
 Commit: aa1d0ff
+
+## 2026-11-25 — 2.8 Record timeline, notes with @mentions, notifications bell
+- Round 1: Testing FAIL — IDOR and visibility gaps in the first read path (a user could see operation and undo entries of notes on records they cannot read), refusals not logged/tested, plus UI and doc items.
+- Round 2: Testing FAIL — the bell drawer below 1024 px closed on any tap inside it (an open Popover without content dismissed it); a right-to-left override in a note disguised a link's text; e2e global setup did not remove crashed-run temp admins and reset every role override; a note could be written inside another subject's operation; `traceFilters` credited entries to the wrong module.
+- Round 3: Testing FAIL — all five fixed (plain bell button, Popover only from 1024 px, bidi controls stripped and links in `<bdi dir="ltr">`, notes only in `core.note` operations, filter snapshots); one real flake: `profile-self` test followed the company default language changed in parallel by the settings test.
+- Round 4: Testing FAIL — flake fixed (explicit test locale, settings tests in the serial exclusive project), but the column-default test became vacuous, and a mouse Save lost focus 25 of 25 times (the whole form was keyed on its values since 2.4 and remounted on refresh).
+- Round 5: Testing PASS — column default proven in both projects; the form remounts only changed inputs and keeps focus (dirty edits kept, Cancel resets, touch Save still releases focus); a users.spec undo failure judged load, not form code (stress 20/20 + 20/20); all checks green, e2e twice in a row (299 passed), 1575 tests, Linux.
+Commit: 9914453

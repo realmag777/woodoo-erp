@@ -41,6 +41,17 @@ First real module. Proves that adding a module folder + one line in `modules/ind
 
 - The date-time picker (2.7b) has unit coverage only. The first real date-time input or filter in this module (e.g. activity due date/time) gets an e2e: pick via keyboard in es and en, saved value round-trips in UTC, filter by it.
 
+## Carried over from 2.8
+
+- `e2e/shell.spec.ts:149-160`: the second and third Ctrl+K openings type without waiting for the palette input to have focus — add `await expect(paletteInput(page)).toBeFocused()` before each `keyboard.type`. Also: a Ctrl+K pressed before hydration is lost on every page; either register the shortcut so an early press is not lost, or document it (decide, with a reason).
+- After an undo started from a timeline entry's menu, focus falls to `<body>` when the dialog closes; return it to the menu trigger (or the entry if the trigger is gone) — design.md 13.6, with an e2e.
+
+## Checks before each report (from stage 3 on)
+
+- While fixing: run the fast checks (typecheck, lint, unit tests, the e2e specs of the area you touched).
+- Before handing over: `db:reset`, then every check once — typecheck, lint, format:check, test:coverage, security, build, full `test:e2e` (dev + prod). The two consecutive full e2e runs and the Linux `node:22` run are done by Testing, not repeated by Develop.
+- If the machine is loaded by other projects' containers (never touch them), `E2E_WORKERS=1` is acceptable; say so in the report.
+
 ## DIRECTRICES sections
 
 1.1–1.9, 2.3–2.5, 3.1–3.4, 3.6, 4.1–4.4, 5.1–5.5, 8.1, 8.2, 11, 12, 14.1, 14.2.
