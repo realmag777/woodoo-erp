@@ -49,8 +49,17 @@ export interface TestUser {
   readonly actor: Actor & { kind: "human" };
 }
 
-/** Creates an auth user with a profile. Remove it with deleteTestUsers (cascades keys too). */
-export async function createTestUser(role: Role, options: { active?: boolean } = {}) {
+/**
+ * Creates an auth user with a profile. Remove it with deleteTestUsers (cascades keys too). The
+ * profile's language is explicit ("es" unless given): a test's starting state never follows the
+ * company default, which another test file may be changing. `locale: null` leaves the column out,
+ * so the profile takes the column default (the company default language) — for the tests of that
+ * default only.
+ */
+export async function createTestUser(
+  role: Role,
+  options: { active?: boolean; locale?: "es" | "en" | null } = {},
+) {
   const userId = randomUUID();
   const sql = fixtureDb();
   await sql`
@@ -58,11 +67,17 @@ export async function createTestUser(role: Role, options: { active?: boolean } =
     values (${userId}, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
       ${`test-${userId}@woodoo.test`}, now(), now())
   `;
-  await asSystem(
-    (tx) => tx`
-      insert into app.core_profiles (user_id, display_name, role, is_active)
-      values (${userId}, ${`Prueba ${role}`}, ${role}, ${options.active ?? true})
-    `,
+  const active = options.active ?? true;
+  await asSystem((tx) =>
+    options.locale === null
+      ? tx`
+          insert into app.core_profiles (user_id, display_name, role, is_active)
+          values (${userId}, ${`Prueba ${role}`}, ${role}, ${active})
+        `
+      : tx`
+          insert into app.core_profiles (user_id, display_name, role, locale, is_active)
+          values (${userId}, ${`Prueba ${role}`}, ${role}, ${options.locale ?? "es"}, ${active})
+        `,
   );
   const user: TestUser = { userId, actor: { kind: "human", userId } };
   return user;
@@ -122,20 +137,22 @@ export function uniqueSubject(prefix = "t"): string {
 
 /**
  * Declares a fixture subject and writes role levels for it; remove it with deleteSubjects. Models
- * are usable by keys unless `keyAllowed: false` (as the sync declares them by default).
+ * are usable by keys unless `keyAllowed: false` (as the sync declares them by default); a model
+ * with `timeline: true` has a timeline, as a model with a record page (stage 2.8).
  */
 export async function grantSubject(
   subject: string,
   kind: "model" | "capability",
   levels: Partial<Record<Role, string>>,
-  options: { keyAllowed?: boolean } = {},
+  options: { keyAllowed?: boolean; timeline?: boolean } = {},
 ): Promise<void> {
   const rows = Object.entries(levels).map(([role, level]) => ({ role, subject, kind, level }));
   // Role permissions are audited (2.6b): fixture writes run as a system job.
   await asSystem(async (tx) => {
     await tx`
-      insert into app.core_permission_subjects (subject, kind, key_allowed)
-      values (${subject}, ${kind}, ${options.keyAllowed ?? kind === "model"})
+      insert into app.core_permission_subjects (subject, kind, key_allowed, timeline)
+      values (${subject}, ${kind}, ${options.keyAllowed ?? kind === "model"},
+        ${options.timeline ?? false})
       on conflict (subject) do nothing
     `;
     if (rows.length === 0) return;

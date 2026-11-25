@@ -238,11 +238,17 @@ test("the undo dialog keeps labels whole next to a long value (toast and audit d
   // the on-screen keyboard closes. A mouse click keeps it in the field.
   const touch = testInfo.project.use.hasTouch === true;
   const save = page.getByRole("button", { name: v.form.save });
+  // The input before the save: the page refresh after it remounts the field with the stored value.
+  const before = await name.elementHandle();
   if (touch) await save.tap();
   else await save.click();
   const toast = page.getByRole("dialog").filter({ hasText: v.form.saved });
   await expect(toast).toBeVisible();
   await expect.poll(() => displayNameOf(target.id)).toBe(long);
+  // Only once the refresh has landed (the old input is gone) is the focus checked: it must not
+  // pass by being early.
+  await expect.poll(() => before?.evaluate((element) => element.isConnected)).toBe(false);
+  await expect(name).toHaveValue(long);
   if (touch) await expect(name).not.toBeFocused();
   else await expect(name).toBeFocused();
 

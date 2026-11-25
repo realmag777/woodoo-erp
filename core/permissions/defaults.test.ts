@@ -199,6 +199,15 @@ describe("people-only models", () => {
       subject: "core.user",
       kind: "model",
       keyAllowed: false,
+      // A record page (/settings/users): its records have a timeline.
+      timeline: true,
     });
+  });
+
+  it("gives a timeline only to models with a record page", () => {
+    const subjects = computePermissionDefaults([]).subjects;
+    const timeline = subjects.filter((s) => s.timeline).map((s) => s.subject);
+    expect(timeline).toEqual(["core.user"]);
+    expect(subjects.find((s) => s.subject === "undo")?.timeline).toBe(false);
   });
 });

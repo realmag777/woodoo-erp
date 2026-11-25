@@ -4,5 +4,8 @@
   },
   "menu": {
     "items": "Beta items"
+  },
+  "timeline": {
+    "note": "Beta note on {model}"
   }
 }

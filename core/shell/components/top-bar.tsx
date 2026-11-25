@@ -2,40 +2,22 @@
 
 // The top bar (docs/design.md 8.2, 11.1): 52 px below 1024 px (menu button, page name, search,
 // bell, user menu with language and theme), 56 px from 1024 px (breadcrumbs, the search field
-// that opens the palette with its Ctrl K hint, language, theme, bell, user menu). The bell is a
-// placeholder until mentions arrive (2.8).
-import { Bell, Menu as MenuIcon, Search } from "lucide-react";
+// that opens the palette with its Ctrl K hint, language, theme, bell, user menu).
+import { Menu as MenuIcon, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import type { Locale } from "@/core/i18n/config";
 import { Button } from "@/core/ui/button";
-import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/core/ui/popover";
 import { Tooltip } from "@/core/ui/tooltip";
 
 import type { CrumbLabels } from "../breadcrumbs";
 
 import { Breadcrumbs } from "./breadcrumbs";
+import { NotificationsBell } from "./notifications-bell";
 import { LanguageMenu, ThemeMenu } from "./preference-menus";
 import { useShell } from "./shell-context";
 import { useApplePlatform } from "./use-media-query";
 import { UserMenu } from "./user-menu";
-
-function NotificationsBell() {
-  const t = useTranslations("shell.notifications");
-  return (
-    <Popover>
-      <Tooltip label={t("label")}>
-        <PopoverTrigger render={<Button variant="ghost" size="icon" aria-label={t("label")} />}>
-          <Bell aria-hidden="true" />
-        </PopoverTrigger>
-      </Tooltip>
-      <PopoverContent align="end" className="w-[360px]">
-        <PopoverTitle>{t("title")}</PopoverTitle>
-        <p className="text-sm text-muted-foreground">{t("empty")}</p>
-      </PopoverContent>
-    </Popover>
-  );
-}
 
 export function TopBar({
   crumbs,

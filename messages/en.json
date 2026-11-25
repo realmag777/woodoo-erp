@@ -227,7 +227,12 @@
       "moduleEnabled": "Module {module} turned on",
       "moduleDisabled": "Module {module} turned off",
       "moduleRegistered": "Module {module} registered",
-      "roleOverride": "Permission {permission} of role {role} changed"
+      "roleOverride": "Permission {permission} of role {role} changed",
+      "note": {
+        "added": "Note added",
+        "edited": "Note edited",
+        "deleted": "Note deleted"
+      }
     }
   },
   "models": {
@@ -816,8 +821,18 @@
     },
     "notifications": {
       "label": "Notifications",
+      "labelUnread": "Notifications, {count, plural, one {# unread} other {# unread}}",
       "title": "Notifications",
-      "empty": "You have no notifications. You will see here when someone mentions you in a note."
+      "empty": "You have no notifications. You will see here when someone mentions you in a note.",
+      "markAll": "Mark all as read",
+      "markedAll": "All marked as read",
+      "mentioned": "{name} mentioned you",
+      "someone": "Someone",
+      "unread": "Unread",
+      "refused": "You no longer have access to this record.",
+      "loading": "Loading notifications…",
+      "error": "The notifications could not be loaded.",
+      "retry": "Try again"
     },
     "language": {
       "failed": "The language could not be changed. Try again."
@@ -944,6 +959,83 @@
       "recordId": "Record ID",
       "action": "Action",
       "fields": "Fields"
+    }
+  },
+  "timeline": {
+    "title": "Activity",
+    "tab": "Activity",
+    "region": "Record activity",
+    "filters": {
+      "label": "Show",
+      "all": "All",
+      "notes": "Notes",
+      "changes": "Changes"
+    },
+    "composer": {
+      "label": "New note",
+      "placeholder": "Write a note… Use @ to mention someone",
+      "submit": "Add note",
+      "save": "Save",
+      "cancel": "Cancel",
+      "counter": "{count} / {max}",
+      "hint": "Plain text. http and https links open in a new tab."
+    },
+    "mention": {
+      "label": "People you can mention",
+      "empty": "Nobody with that name can see this record.",
+      "searching": "Searching…",
+      "limited": "Too many searches in a row. Wait a moment.",
+      "error": "The search failed. Try again."
+    },
+    "summary": {
+      "created": "Created the record",
+      "updated": "Changed fields",
+      "status": "Changed the status",
+      "deleted": "Deleted the record",
+      "restored": "Restored the record",
+      "removed": "Removed the record",
+      "undone": "Undid a change",
+      "note": "Added a note"
+    },
+    "note": {
+      "singular": "Note",
+      "text": "Text",
+      "edited": "edited",
+      "menu": "Note actions",
+      "edit": "Edit",
+      "delete": "Delete",
+      "editHint": "You can edit or delete it until {time}.",
+      "deleteTitle": "Delete this note?",
+      "deleteText": "The note disappears from the activity. You can undo it from the notice or from the history.",
+      "deleteConfirm": "Delete note",
+      "cancel": "Cancel",
+      "added": "Note added",
+      "saved": "Note saved",
+      "deleted": "Note deleted",
+      "unchanged": "There was nothing to save"
+    },
+    "entry": {
+      "menu": "Entry actions",
+      "undo": "Undo operation",
+      "changedTo": "changed to"
+    },
+    "loadMore": "Load more",
+    "loading": "Loading the activity…",
+    "empty": {
+      "title": "No activity yet",
+      "text": "Changes and notes of this record will show here."
+    },
+    "emptyFiltered": {
+      "notes": "This record has no notes.",
+      "changes": "This record has no changes."
+    },
+    "error": "The activity could not be loaded.",
+    "retry": "Try again",
+    "errors": {
+      "bodyLength": "Write a note of 1 to {max} characters.",
+      "editWindow": "Only the note's author can change it, within 15 minutes.",
+      "deleteWindow": "Only the note's author (within 15 minutes) or an admin can delete it.",
+      "mentionInvalid": "You can only mention active people who can see this record."
     }
   }
 }

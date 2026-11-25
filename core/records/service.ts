@@ -88,8 +88,8 @@ export interface RecordService {
    * and those columns (operation_begin, the profile guard and the audit trigger).
    */
   saveOwn(actor: Actor, subject: string, values: unknown): Promise<SaveResult>;
-  /** Soft delete. */
-  remove(actor: Actor, subject: string, id: string): Promise<RemoveResult>;
+  /** Soft delete. `options.internal`: the core service of an internal-only model (notes). */
+  remove(actor: Actor, subject: string, id: string, options?: SaveOptions): Promise<RemoveResult>;
 }
 
 const saveInputSchema = z.strictObject({
@@ -258,8 +258,10 @@ export function createRecordService({ adapters, hooks }: RecordServiceDeps): Rec
       });
     },
 
-    async remove(actor, subject, id) {
-      const adapter = requirePublicAdapter(adapters, subject);
+    async remove(actor, subject, id, options = {}) {
+      const adapter = options.internal
+        ? requireAdapter(adapters, subject)
+        : requirePublicAdapter(adapters, subject);
       if (!idSchema.safeParse(id).success) throw invalidInput(subject, ["id"]);
       await requirePermission(actor, subject, "delete");
 
@@ -269,7 +271,7 @@ export function createRecordService({ adapters, hooks }: RecordServiceDeps): Rec
         const operationId = await beginOperation(tx, {
           kind: "save",
           subject,
-          summary: { key: "operations.summary.deleted", params: { subject } },
+          summary: options.summary ?? { key: "operations.summary.deleted", params: { subject } },
         });
         const deleted = await adapter.softDelete(tx, id);
         const record = await written(tx, actor, operationId, subject, deleted, "delete");

@@ -6,7 +6,7 @@
 // any error propagate to the caller.
 import { createActions, type ActionCallback } from "./actions";
 import { createEvents, type EventHandler } from "./events";
-import { createFilters, type FilterCallback } from "./filters";
+import { createFilters, type FilterCallback, type FilterTrace } from "./filters";
 import type { EmitContext, EventOutbox } from "./outbox";
 import {
   CORE_OWNER,
@@ -23,7 +23,7 @@ import {
 export * from "./registry";
 export type { ActionCallback } from "./actions";
 export type { EventHandler } from "./events";
-export type { FilterCallback } from "./filters";
+export type { FilterCallback, FilterTrace } from "./filters";
 export {
   createMemoryOutbox,
   type EmitContext,
@@ -47,6 +47,12 @@ export interface HookDispatcher {
     value: FilterValue<N>,
     ...args: FilterArgs<N>
   ): Promise<FilterValue<N>>;
+  /** `applyFilters` with the value after each owner's callback (core/hooks/filters.ts). */
+  traceFilters<N extends FilterName>(
+    name: N,
+    value: FilterValue<N>,
+    ...args: FilterArgs<N>
+  ): Promise<FilterTrace<N>>;
   emit<N extends EventName>(
     event: N,
     payload: EventPayload<N>,
@@ -92,6 +98,7 @@ export function createHooks(options: HooksOptions): Hooks {
     forOwner,
     doAction: (name, ...args) => actions.run(name, args),
     applyFilters: (name, value, ...args) => filters.apply(name, value, args),
+    traceFilters: (name, value, ...args) => filters.trace(name, value, args),
     emit: (event, payload, context) => events.emit(event, payload, context),
   };
 }

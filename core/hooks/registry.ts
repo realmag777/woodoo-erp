@@ -39,14 +39,23 @@ export interface TimelineTarget {
   readonly recordId: string;
 }
 
-/** One entry on a record's timeline (stage 2.8 extends it). */
+/**
+ * One entry a module adds to a record's timeline through the filter `timeline.entries` (SPEC
+ * "Record timeline"; e.g. "Invoice F2026-0012 created"). Checked and translated by the core
+ * (core/timeline/module-entries.ts): malformed entries, or entries whose key is not the owner's,
+ * are dropped.
+ */
 export interface TimelineEntry {
+  /** `<module id>.<name>`, unique on the record (e.g. `invoicing.invoice-created-<id>`). */
   readonly id: string;
-  /** ISO 8601 timestamp in UTC. */
+  /** ISO 8601 instant. */
   readonly at: string;
+  /** A short name of the kind of entry (`invoice_created`). */
   readonly kind: string;
-  /** i18n key of the entry's summary line. */
+  /** i18n key of the entry's summary line, in the owner's catalog (`<module id>.…`). */
   readonly summaryKey: string;
+  /** Values for the summary's placeholders (e.g. the invoice number). */
+  readonly summaryParams?: Readonly<Record<string, string | number>>;
 }
 
 /** What a record write did (DIRECTRICES 3.6): undo writes `restore` and `cancel`. */

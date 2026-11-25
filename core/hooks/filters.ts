@@ -25,6 +25,22 @@ export interface Filters {
     value: FilterValue<N>,
     args: FilterArgs<N>,
   ): Promise<FilterValue<N>>;
+  /**
+   * Like `apply`, and also the value after each callback with the owner that registered it, so
+   * the caller can tell who contributed what (e.g. timeline entries, whose keys must be their
+   * owner's).
+   */
+  trace<N extends FilterName>(
+    name: N,
+    value: FilterValue<N>,
+    args: FilterArgs<N>,
+  ): Promise<FilterTrace<N>>;
+}
+
+/** The result of a filter and the value after each owner's callback, in order. */
+export interface FilterTrace<N extends FilterName> {
+  readonly value: FilterValue<N>;
+  readonly steps: readonly { readonly owner: string; readonly value: FilterValue<N> }[];
 }
 
 export function createFilters(isEnabled: OwnerEnabled): Filters {
@@ -41,6 +57,18 @@ export function createFilters(isEnabled: OwnerEnabled): Filters {
         current = await callback(current, ...args);
       }
       return current as FilterValue<typeof name>;
+    },
+    async trace(name, value, args) {
+      let current: unknown = value;
+      const steps: { owner: string; value: FilterValue<typeof name> }[] = [];
+      for (const { owner, item } of lists.activeWithOwners(name, isEnabled)) {
+        current = await item(current, ...args);
+        // A snapshot of a list: a later callback that mutates the same array in place cannot
+        // change what this step returned.
+        const snapshot = Array.isArray(current) ? [...(current as unknown[])] : current;
+        steps.push({ owner, value: snapshot as FilterValue<typeof name> });
+      }
+      return { value: current as FilterValue<typeof name>, steps };
     },
   };
 }

@@ -3,6 +3,10 @@
 // invoice counters that never go back; the saves of the Settings pages through the record
 // service with undo; a partial form with a wrong NIF; the system default language for guests.
 // Restores the row at the end (other test files read it).
+//
+// It runs in the "exclusive" project (vitest.config.mts), after every other test file and alone:
+// it changes the company's default language, which every new profile (app.default_language())
+// and every guest reads, so no other test may run while it is changed.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { closeDb, withActor, withAnonymous, type Actor } from "@/core/db";
@@ -54,6 +58,14 @@ function translate(key: string, params?: Record<string, string | number>): strin
   );
 }
 const context = createViewContext("es", translate);
+
+async function profileLocale(userId: string): Promise<string | undefined> {
+  const [row] = await asSystem(
+    (tx) =>
+      tx<{ locale: string }[]>`select locale from app.core_profiles where user_id = ${userId}`,
+  );
+  return row?.locale;
+}
 
 const rates = [
   { id: "iva21", label: { es: "IVA general", en: "Standard VAT" }, rate_bp: 2100, default: true },
@@ -512,6 +524,14 @@ describe.skipIf(skipDb)("company settings", () => {
       );
       expect(language.status).toBe("saved");
       expect(await readDefaultLanguage()).toBe("en");
+      // A profile created without a language now takes English (the column default follows the
+      // company default; tests/integration/users-admin.test.ts checks the expression).
+      const newcomer = await createTestUser("readonly", { locale: null });
+      try {
+        expect(await profileLocale(newcomer.userId)).toBe("en");
+      } finally {
+        await deleteTestUsers([newcomer]);
+      }
       const settings = await readSettings(admin.actor);
       expect(settings.companyName).toBe(snapshot.company_name);
 
@@ -535,6 +555,12 @@ describe.skipIf(skipDb)("company settings", () => {
         context,
       );
       expect(await readDefaultLanguage()).toBe(snapshot.default_language);
+      const later = await createTestUser("readonly", { locale: null });
+      try {
+        expect(await profileLocale(later.userId)).toBe(snapshot.default_language);
+      } finally {
+        await deleteTestUsers([later]);
+      }
 
       // A sales user's form save is refused.
       const denied = await saveRecordFromForm(engine, sales.actor, form({ city: "X" }), context);

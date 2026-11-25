@@ -111,6 +111,17 @@ projects only, `E2E_SKIP_PROD=1` leaves out the production build. The auth tests
 demo users (`npm run db:reset` first), read the password reset e-mail from Mailpit, and clear the
 sign-in rate-limit counters of the local machine before each sign-in.
 
+The timeline spec (`e2e/timeline.spec.ts`) also runs in the projects `timeline-desktop`,
+`timeline-mobile` and `timeline-tablet`, one after another and after every other project: it
+creates a second admin for its run, while other specs expect the demo admin to be the only one.
+
+Before any project starts, the e2e global setup (`e2e/global-setup.ts`) removes what runs that
+died before their cleanup left behind, whatever its age: users and custom fields tagged with a run
+tag (`e2e` + 6 hex digits, e.g. the timeline spec's second admin) and notes on user records that no
+longer exist. Demo users carry no tag and are never touched; role permissions, including admin
+overrides, are left as they are. Inside specs only tagged data older than an hour is removed,
+since another run may be going.
+
 ### Coverage gate
 
 `npm run test:coverage` runs the Vitest suite with V8 coverage over the server and logic code,

@@ -13,11 +13,21 @@ const PopoverClose = PopoverPrimitive.Close;
 function PopoverContent({
   className,
   align = "start",
+  anchor,
   ...props
-}: PopoverPrimitive.Popup.Props & { align?: PopoverPrimitive.Positioner.Props["align"] }) {
+}: PopoverPrimitive.Popup.Props & {
+  align?: PopoverPrimitive.Positioner.Props["align"];
+  /** Positions the popup against this element instead of a PopoverTrigger (e.g. a shared button). */
+  anchor?: PopoverPrimitive.Positioner.Props["anchor"];
+}) {
   return (
     <PopoverPrimitive.Portal>
-      <PopoverPrimitive.Positioner className="z-60 outline-none" sideOffset={6} align={align}>
+      <PopoverPrimitive.Positioner
+        className="z-60 outline-none"
+        sideOffset={6}
+        align={align}
+        {...(anchor ? { anchor } : {})}
+      >
         <PopoverPrimitive.Popup
           data-slot="popover"
           className={cn(

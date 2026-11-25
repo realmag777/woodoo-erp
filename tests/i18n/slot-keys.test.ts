@@ -1,4 +1,5 @@
-// The i18n keys of UI slot entries and palette commands exist in every language (DIRECTRICES 4.2):
+// The i18n keys of UI slot entries, palette commands and module timeline entries exist in every
+// language (DIRECTRICES 4.2):
 // read from the slot registry and the `palette.commands` filter of the real engine — the core's
 // entries and every module's — not from a list here, so a new Settings section, menu entry or
 // palette command is covered the day it is registered. A core key is in messages/*.json; a
@@ -19,6 +20,7 @@ import {
 } from "@/core/palette/commands";
 import type { PaletteCommand } from "@/core/palette/types";
 import { createSlots, slotsWithKeys, slotsWithLinks, type SlotEntry } from "@/core/slots";
+import { checkModuleEntries, ownedEntries, type ModuleEntry } from "@/core/timeline/module-entries";
 import en from "@/messages/en.json";
 import es from "@/messages/es.json";
 import { modules } from "@/modules";
@@ -165,5 +167,46 @@ describe("i18n keys of palette commands", () => {
       run: { kind: "signOut" },
     };
     expect(missingCommandKeys([nope])).toHaveLength(2);
+  });
+});
+
+describe("i18n keys of module timeline entries", () => {
+  const target = { model: "core.user", recordId: someone.userId };
+
+  /** Summary keys of entries missing in some language, as "<locale> <id>: <key>". */
+  function missingEntryKeys(entries: readonly ModuleEntry[]): string[] {
+    return entries.flatMap((entry) =>
+      missingIn(entry.owner, entry.summaryKey).map(
+        (locale) => `${locale} ${entry.id}: ${entry.summaryKey}`,
+      ),
+    );
+  }
+
+  it("exist in every language for every entry of the filter", async () => {
+    const engine = await createEngine(modules, { moduleState: createMemoryModuleStateStore() });
+    const entries = checkModuleEntries(
+      ownedEntries(await engine.modules.hooks.traceFilters("timeline.entries", [], target)),
+    );
+    expect(missingEntryKeys(entries)).toEqual([]);
+  });
+
+  it("would catch a missing summary of a module", async () => {
+    const hooks = createHooks({ outbox: createMemoryOutbox() });
+    hooks.forOwner("ventas").addFilter("timeline.entries", (entries) => [
+      ...entries,
+      {
+        id: "ventas.quote-sent-1",
+        at: "2026-11-25T10:00:00Z",
+        kind: "quote_sent",
+        summaryKey: "ventas.timeline.quoteSent",
+      },
+    ]);
+    const entries = checkModuleEntries(
+      ownedEntries(await hooks.traceFilters("timeline.entries", [], target)),
+    );
+    expect(missingEntryKeys(entries)).toEqual([
+      "es ventas.quote-sent-1: ventas.timeline.quoteSent",
+      "en ventas.quote-sent-1: ventas.timeline.quoteSent",
+    ]);
   });
 });

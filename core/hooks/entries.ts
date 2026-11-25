@@ -43,8 +43,13 @@ export class EntryLists<Item> {
    * from the next dispatch.
    */
   active(name: string, isEnabled: OwnerEnabled): Item[] {
+    return this.activeWithOwners(name, isEnabled).map((entry) => entry.item);
+  }
+
+  /** Like `active`, with each item's owner. */
+  activeWithOwners(name: string, isEnabled: OwnerEnabled): { owner: string; item: Item }[] {
     return (this.lists.get(name) ?? [])
       .filter((entry) => isEnabled(entry.owner))
-      .map((entry) => entry.item);
+      .map((entry) => ({ owner: entry.owner, item: entry.item }));
   }
 }

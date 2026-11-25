@@ -15,6 +15,9 @@ const constraintMessageKeys: Readonly<Record<string, string>> = {
   core_settings_series_numbered: "settings.errors.seriesCounters",
   core_profiles_last_admin: "users.errors.lastAdmin",
   core_role_permissions_admin_kept: "users.errors.adminRoleKept",
+  core_notes_edit_window: "timeline.errors.editWindow",
+  core_notes_delete_window: "timeline.errors.deleteWindow",
+  core_notes_mention_invalid: "timeline.errors.mentionInvalid",
 };
 
 /** The i18n key of a named database refusal, or null. */

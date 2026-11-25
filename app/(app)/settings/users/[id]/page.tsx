@@ -19,9 +19,24 @@ import { RecordView } from "@/core/views/record/record-view";
 
 import { getEngine } from "@/app/_server/engine";
 import { applyUndoAction, previewUndoAction, saveRecordAction } from "@/app/_server/record-actions";
+import {
+  createNoteAction,
+  deleteNoteAction,
+  loadTimelineAction,
+  searchMentionsAction,
+  updateNoteAction,
+} from "@/app/_server/timeline-actions";
 import { sendPasswordResetAction, setUserActiveAction } from "@/app/_server/users-actions";
 
 export const instant = false;
+
+const timelineActions = {
+  load: loadTimelineAction,
+  searchMentions: searchMentionsAction,
+  createNote: createNoteAction,
+  updateNote: updateNoteAction,
+  deleteNote: deleteNoteAction,
+};
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations();
@@ -95,6 +110,8 @@ export default async function UserPage({
         ) : null
       }
       notice={admin ? <Alert variant="warning">{context.t("users.adminNote")}</Alert> : null}
+      timeline={timelineActions}
+      tab={typeof query.tab === "string" ? query.tab : undefined}
     />
   );
 }

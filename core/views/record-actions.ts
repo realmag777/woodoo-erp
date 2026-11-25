@@ -23,6 +23,8 @@ import type { ModelSchema } from "../models/resolver";
 import type { ModelDefinition } from "../models/types";
 import { PermissionError } from "../permissions/errors";
 import { RecordError } from "../records/errors";
+import { describeNoteChanges } from "../timeline/describe-note";
+import { NOTE_SUBJECT } from "../timeline/types";
 
 import type { ViewContext } from "./format";
 import type { ApplyUndoState, SaveFormState, UndoChangeView, UndoPreviewView } from "./save-state";
@@ -103,6 +105,9 @@ function saveErrorState(error: unknown, context: ViewContext): SaveFormState {
 /** Localized text of a core error (permission, record, change, data) for a form or dialog. */
 export function errorText(error: unknown, context: ViewContext): string {
   if (error instanceof PermissionError) return context.t("errors.permissions.forbidden");
+  // A database refusal named by its constraint (e.g. a note's edit window): its own message.
+  const named = error instanceof RecordError ? error.issues[0] : undefined;
+  if (named && named.field === RECORD_ISSUE && !named.params) return context.t(named.messageKey);
   if (error instanceof RecordError || error instanceof ChangeError || error instanceof DataError) {
     const params = Object.fromEntries(
       Object.entries(error.params).filter(([, value]) => typeof value !== "object"),
@@ -313,6 +318,18 @@ export async function previewUndoForView(
       });
       continue;
     }
+    // Notes are not a model either: their text and deletion, in words.
+    if (item.subject === NOTE_SUBJECT) {
+      items.push({
+        title: item.title ?? context.t("timeline.note.singular"),
+        changes: describeNoteChanges(item.changes, context).map((change) => ({
+          field: change.field,
+          current: change.before || "—",
+          restored: change.after || "—",
+        })),
+      });
+      continue;
+    }
     const schema = await schemaOf(item.subject);
     items.push({
       title: item.title ?? context.label(schema.label.singular),
@@ -330,6 +347,16 @@ export async function previewUndoForView(
       overwrites.push({
         title: warning.title ?? context.t("customFields.singular"),
         fields: warning.fields.map((column) => context.t(`customFields.columns.${column}`)),
+      });
+      continue;
+    }
+    if (warning.subject === NOTE_SUBJECT) {
+      overwrites.push({
+        title: warning.title ?? context.t("timeline.note.singular"),
+        fields: describeNoteChanges(
+          warning.fields.map((field) => ({ field, before: null, after: null })),
+          context,
+        ).map((change) => change.field),
       });
       continue;
     }

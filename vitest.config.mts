@@ -35,8 +35,9 @@ function withHost(env: Record<string, string>, host: string | undefined): Record
 }
 
 // Test files that need the database to themselves for a moment (e.g. a race between the only two
-// active admins, which briefly leaves every other admin inactive): a second project that runs
-// after all the others (sequence.groupOrder), never next to them.
+// active admins, which briefly leaves every other admin inactive; the company settings, whose
+// default language every new profile and every guest reads): a second project that runs after all
+// the others (sequence.groupOrder), never next to them, one file at a time.
 const exclusive = "tests/exclusive/**/*.test.ts";
 const baseExclude = ["node_modules/**", ".next/**", "e2e/**", ".tmp/**"];
 
@@ -67,6 +68,8 @@ export default defineConfig({
           include: [exclusive],
           exclude: baseExclude,
           sequence: { groupOrder: 1 },
+          // One file at a time: each changes something every other test relies on.
+          fileParallelism: false,
         },
       },
     ],

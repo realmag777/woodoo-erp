@@ -77,6 +77,17 @@ UI slots (DIRECTRICES 1.5):
   need. Malformed commands, foreign labels and off-site links are dropped; labels are checked in
   every language by the same test. A model with `paletteSearch: true` (and `recordPath`) has its
   records found by the palette, for people who may read it, under RLS.
+- Timeline entries come from the filter `timeline.entries` (declare it in `hooks`): the callback
+  receives `{ model, recordId }` and appends entries with id `<module id>.<name>` (unique on the
+  record), `at` (an ISO instant), `kind`, a summary key of the module's catalog
+  (`<module id>.…`) and optional `summaryParams` — e.g. Invoicing's "Invoice F2026-0012 created".
+  The core shows them only on records the person may read; malformed entries, entries whose id or
+  key is not the module's own (checked against the module that registered the callback) and
+  untranslated summaries are dropped (`core/timeline/module-entries.ts`), and the summary keys are
+  checked in every language by the same test. Return a new array (`[...entries, mine]`) rather
+  than changing the one received, and leave other modules' entries as they are. Change data never
+  goes here: the core reads the audit log itself (DIRECTRICES 12.1). Give a model `recordPath` and pass `timeline` to
+  `RecordView` for its record page to show the timeline and notes.
 
 A menu entry and a palette command of a module, in its `register(ctx)`:
 

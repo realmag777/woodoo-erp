@@ -69,6 +69,82 @@ anything; each returns nothing when its guard fails:
 `app.readable_audit_subjects()`, used by the audit log policy, is not `SECURITY DEFINER`: it runs
 `app.can` as the caller over the subjects listed in `app.core_audited_tables`.
 
+The record timeline, the mention picker and the notifications bell (stage 2.8,
+`supabase/migrations/20261130120000_core_timeline_notes.sql`) read past two policies — another
+person's audit entries (2.7b) and other people's profiles — but only after checking one record
+**under the caller's own RLS**. A `SECURITY DEFINER` function owned by the migration owner would
+read that record past its table's policy, so the checked functions are owned by a dedicated role,
+`app_record_reader`: `NOLOGIN`, no `BYPASSRLS`, owner of no table, a member of `authenticated`.
+Inside them the record tables' `to authenticated` policies apply exactly as for the caller
+(`auth.uid()`, `app.can` and the key come from the same transaction settings), through
+`app.record_readable(subject, record)` — `SECURITY INVOKER`: `app.can(subject, 'read')` (keys:
+key ∩ role) and the row visible in the subject's audited table. What they read past a policy comes
+only from internal functions owned by the migration owner that only `app_record_reader` may
+execute (`app.timeline_changes_internal`, `app.record_people_internal`, `app.mentionable_internal`,
+`app.notifications_internal`, `app.operation_scoped_records_internal`). After the migration no
+connection may `SET ROLE` to the reader: the migration owner keeps a membership without the SET and
+INHERIT options, plus the ADMIN option it got implicitly by creating the role (PostgreSQL 16+). That
+ADMIN option lets it administer the role (a later migration grants itself SET again to hand over a
+new function); it grants no reading it does not have already — the migration owner has BYPASSRLS.
+The reader's functions are read-only by rule: all `STABLE` (PostgreSQL refuses writes in them),
+none writes anything (checked by `tests/security/rls-timeline.test.ts`); and the guards that tell
+system jobs from people by `current_user` (previews, access keys, profiles) treat
+`app_record_reader` as a person too, should one of its functions ever write. Each returns nothing
+(or false) when its check fails. Only subjects with a timeline — models with a record page, flagged
+`timeline` in `app.core_permission_subjects` by the permission sync — are answered by the first
+three; company settings, module states and role permissions have no timeline:
+
+- `app.record_timeline_changes(subject, record, before_at, before_key, limit)` reads
+  `app.core_audit_log` (the record's entries, newest first, one page) and `app.core_operations`
+  (each entry's operation kind, status, summary, undone). Callers: the timeline
+  (`core/timeline/service.ts` `page`), as the person, agent or integration reading the record.
+  Guard: a subject with a timeline, and the record is readable by the caller (above). At most it
+  reveals the before/after values
+  of a record the caller may read — the app then removes bookkeeping, excluded, secret-named and
+  `visibleTo`-hidden fields with `core/audit/describe.ts` before anything reaches the browser.
+- `app.record_people(subject, record)` reads `app.core_profiles` (user id and display name of the
+  record's audit actors, note authors and mentioned people). Callers: the timeline's actor and
+  mention names (`core/timeline/service.ts` `page`). Guard: a subject with a timeline, and the
+  record is readable by the caller.
+  At most it reveals the names of the people who changed or discussed a record the caller may read.
+- `app.mentionable_people(subject, record, query, ids, limit)` reads `app.core_profiles` and
+  `app.core_role_permissions` (active people whose role reads the subject; ids and names only, at
+  most 20). Callers: the mention picker and the server-side resolution of a note's mentions
+  (`core/timeline/service.ts` `mentionable`, `createNote`, `updateNote`). Guard: the caller may
+  write a note (`app.can('core.note', 'write')`: a person, never a key), the subject has a
+  timeline, and the record is readable by the caller. At most it reveals which colleagues can read a model the caller reads.
+- `app.my_notifications(unread_only, limit)` reads `app.core_notifications` (the caller's own),
+  `app.core_notes` (the note's text, whether it is deleted, whether it still mentions the caller)
+  and `app.core_profiles` (the author's name). Callers: the bell (`core/timeline/notifications.ts`
+  `unreadCount`, `list`). Guard: own rows only (`auth.uid()`, a person without key); each row says
+  whether its record is readable now (`app.record_readable`), and the note's text is returned only
+  when it is. At most it reveals that a person who mentioned the caller wrote a note on a record
+  the caller can no longer read — never its text, title or address.
+- `app.operation_records_readable(op)` reads, through `app.operation_scoped_records_internal`,
+  which records of a record-scoped table (`app.core_audited_tables.record_scoped`: notes) operation
+  `op` wrote in `app.core_audit_log`, and answers whether there is at least one and the caller may
+  read every one of them (`app.record_readable`; a note is readable only with read on its own
+  record). Callers: `app.operation_visible(op, user, key, subject)` — the policy of
+  `app.core_operations` and the gates of `app.operation_begin` (undo), `app.operation_audit_subjects`,
+  `app.operation_later_changes` and `app.operation_undo_entries` — for operations of a
+  record-scoped subject that are not the caller's own. Before this, read on `core.note` (true for
+  every person) made any note operation, and its entries through `app.operation_undo_entries`,
+  visible to anyone with `undo`, whether or not they could read the note's record; the old
+  three-argument `app.operation_visible` is dropped. At most it reveals whether the caller may read
+  records it could read anyway — a boolean.
+
+Three more `SECURITY DEFINER` functions of the same migration act beyond the caller's rights on
+notes, inside the caller's own operation: the trigger `app.core_notes_guard` (reads the current
+operation, for an undo the mentions the audit log recorded for that same note in the undone
+operation — the only mentions an undo may write back without being mentionable now; never on a new
+note —, and whether a mentioned person is mentionable — active, with read on the subject through
+`app.mentionable_user`, which reads `app.core_profiles` and `app.core_role_permissions`),
+the trigger `app.core_notes_notify` (writes `app.core_notifications`: one row per newly mentioned
+person, never the author; nobody else may insert there), and `app.is_admin_person()` (whether the
+caller is an active admin acting in person, for the notes policy). None of them is callable to read
+data: the triggers run only on writes to `app.core_notes`, and `app.mentionable_user` is not
+granted to anyone.
+
 Not counted as uses: `core/db/` itself (the definition) and test code (`tests/`, `*.test.ts`), which
 creates fixture users through its own connection (`tests/helpers/db.ts`) and is never shipped.
 

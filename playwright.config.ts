@@ -8,6 +8,23 @@ const devURL = "http://127.0.0.1:3300";
 const prodURL = "http://127.0.0.1:3301";
 
 const desktop = { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } };
+const mobile = {
+  ...devices["Desktop Chrome"],
+  viewport: { width: 360, height: 740 },
+  isMobile: true,
+  hasTouch: true,
+  deviceScaleFactor: 2,
+};
+const tablet = {
+  ...devices["Desktop Chrome"],
+  viewport: { width: 800, height: 1024 },
+  hasTouch: true,
+};
+
+// The timeline spec creates a second admin for its run (only admins may be mentioned on a user's
+// record), while other specs expect the demo admin to be the only one: it runs in its own
+// projects, after every other project and one screen size at a time.
+const timelineSpec = "timeline.spec.ts";
 
 const devServer = {
   command: "npm run dev",
@@ -26,7 +43,10 @@ const prodServer = {
 
 export default defineConfig({
   testDir: "./e2e",
-  testIgnore: "helpers/**",
+  testIgnore: ["helpers/**", "global-setup.ts"],
+  // Role permissions back to the defaults before any project (a run that died may have left an
+  // override): e2e/global-setup.ts.
+  globalSetup: "./e2e/global-setup.ts",
   fullyParallel: true,
   // Two browsers at a time: more made page setup time out on a loaded machine. E2E_WORKERS overrides.
   workers: Number(process.env.E2E_WORKERS) || 2,
@@ -44,27 +64,14 @@ export default defineConfig({
     storageState: guestSpanish,
   },
   projects: [
-    { name: "desktop", use: desktop },
-    {
-      name: "mobile",
-      use: {
-        ...devices["Desktop Chrome"],
-        viewport: { width: 360, height: 740 },
-        isMobile: true,
-        hasTouch: true,
-        deviceScaleFactor: 2,
-      },
-    },
+    { name: "desktop", testIgnore: ["helpers/**", "global-setup.ts", timelineSpec], use: desktop },
+    { name: "mobile", testIgnore: ["helpers/**", "global-setup.ts", timelineSpec], use: mobile },
     {
       // Drawer mode of the shell (below 1024 px) on a tablet-sized screen (docs/design.md 8.1),
       // and the audit page and forms in it.
       name: "tablet",
       testMatch: ["shell.spec.ts", "audit.spec.ts", "forms.spec.ts"],
-      use: {
-        ...devices["Desktop Chrome"],
-        viewport: { width: 800, height: 1024 },
-        hasTouch: true,
-      },
+      use: tablet,
     },
     {
       name: "prod",
@@ -75,8 +82,31 @@ export default defineConfig({
         "settings-csp.spec.ts",
         "shell-csp.spec.ts",
         "audit-csp.spec.ts",
+        "timeline-csp.spec.ts",
+        // Forms against a build too: saving, the refresh after it and where the focus ends up
+        // depend on timing that differs from next dev.
+        "forms.spec.ts",
       ],
       use: { ...desktop, baseURL: prodURL },
+    },
+    // Side panel (desktop), the "Actividad" tab and drawer bell (mobile, tablet): docs/design.md 11.3.
+    {
+      name: "timeline-desktop",
+      testMatch: [timelineSpec],
+      dependencies: ["desktop", "mobile", "tablet", "prod"],
+      use: desktop,
+    },
+    {
+      name: "timeline-mobile",
+      testMatch: [timelineSpec],
+      dependencies: ["timeline-desktop"],
+      use: mobile,
+    },
+    {
+      name: "timeline-tablet",
+      testMatch: [timelineSpec],
+      dependencies: ["timeline-mobile"],
+      use: tablet,
     },
   ],
   // Both servers start for every run, whatever projects are selected (a Playwright limit).

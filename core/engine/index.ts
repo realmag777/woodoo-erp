@@ -44,6 +44,10 @@ import { registerCorePaletteCommands } from "../palette/commands";
 import { registerCoreSettingsSections } from "../settings/sections";
 import { registerCoreMenu } from "../shell/menu";
 import { userUndoEffects } from "../users/effects";
+import { createNoteAdapter } from "../timeline/notes-adapter";
+import { createNotificationService, type NotificationService } from "../timeline/notifications";
+import { createTimelineService, type TimelineService } from "../timeline/service";
+import { NOTE_SUBJECT } from "../timeline/types";
 import { can, createPermissionChecker } from "../permissions/can";
 import type { EventOutbox } from "../hooks";
 import {
@@ -65,6 +69,10 @@ export interface Engine {
   readonly customFields: CustomFieldService;
   /** The audit log page: list, entry, CSV (the `audit` capability). */
   readonly audit: AuditService;
+  /** Record timelines and notes (DIRECTRICES 12). */
+  readonly timeline: TimelineService;
+  /** The notifications bell (mentions). */
+  readonly notifications: NotificationService;
   /** False for a model of a disabled module (1.7). */
   isAvailable(subject: string): boolean;
 }
@@ -139,6 +147,7 @@ export async function createEngine(
           ),
       }),
     ),
+    createNoteAdapter(),
     createCustomFieldAdapter({
       builtinKeys: (subject) =>
         models.get(subject)
@@ -148,7 +157,9 @@ export async function createEngine(
   ]);
   const adapters: AdapterSource = {
     get: (subject) =>
-      subject === CUSTOM_FIELD_SUBJECT || (models.get(subject) && isAvailable(subject))
+      subject === CUSTOM_FIELD_SUBJECT ||
+      subject === NOTE_SUBJECT ||
+      (models.get(subject) && isAvailable(subject))
         ? all.get(subject)
         : undefined,
   };
@@ -173,16 +184,20 @@ export async function createEngine(
   const records = createRecordService({ adapters, hooks: modules.hooks });
   bound.records = records;
 
+  const data = createDataService({ models, resolver });
+
   return {
     modules,
     models,
     resolver,
     adapters,
-    data: createDataService({ models, resolver }),
+    data,
     records,
     changes,
     customFields: createCustomFieldService({ models, adapters, changes }),
     audit: createAuditService({ models, timeZone: defaultTimeZone }),
+    timeline: createTimelineService({ models, records, hooks: modules.hooks, isAvailable }),
+    notifications: createNotificationService({ models, data, isAvailable }),
     isAvailable,
   };
 }

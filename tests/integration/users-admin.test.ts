@@ -384,10 +384,13 @@ describe.skipIf(skipDb)("user administration", () => {
     });
 
     it("gives a new profile the company's default language when none is given (column default)", async () => {
+      // The current default (this file runs next to others and never changes it; the exclusive
+      // settings test changes it and checks a profile follows).
       const [{ language } = { language: "" }] = await fixtureDb()<{ language: string }[]>`
         select app.default_language() as language
       `;
-      const user = await createTestUser("readonly");
+      // No locale written: the column default decides.
+      const user = await createTestUser("readonly", { locale: null });
       extra.push(user);
       expect((await profileOf(user.userId))?.locale).toBe(language);
       const [column] = await fixtureDb()<{ expression: string }[]>`

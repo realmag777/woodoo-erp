@@ -327,4 +327,53 @@ The shared foundation of WooDoo. It knows nothing about specific modules (DIRECT
 - Shared: `views/csv-stream.ts` (streamed CSV responses), `views/list/pagination.tsx`,
   `ui/drawer.tsx` `SheetDrawer` (from the right).
 
+## Timeline, notes with @mentions, notifications bell (stage 2.8)
+
+- Database (`supabase/migrations/20261130120000_*`): `app.record_readable(subject, record)` (invoker:
+  `app.can` read plus the row visible under its table's RLS); the role `app_record_reader` (member
+  of `authenticated`, no login, no BYPASSRLS) owns the checked readers `app.record_timeline_changes`,
+  `app.record_people`, `app.mentionable_people` and `app.my_notifications`, which check the record
+  under the caller's RLS and only then call internal readers no one else may execute (listed in
+  `docs/service-role-usage.md`). `app.core_notes` (subject `core.note`, audited): plain text up to
+  5000 characters, `mentions uuid[]` (20 at most), soft delete; RLS: read with read on the record,
+  insert by a person who reads it, update by the author or an admin; the guard keeps the record
+  fixed, lets only the author change the text within 15 minutes, the author (same window) or an
+  admin delete, and refuses a mention of someone not mentionable (an active person whose role
+  reads the subject) — except when an undo writes back the audit log's values. Refusals carry the
+  constraint names `core_notes_edit_window`, `core_notes_delete_window`,
+  `core_notes_mention_invalid` (`records/db-errors.ts`). `app.can('core.note', …)` is true for any
+  active person, never a key. `app.core_notifications`: written only by the trigger
+  `app.core_notes_notify` (one per newly mentioned person and note, never the author); only the
+  owner in person reads them and sets `read_at`. Subjects with a timeline are flagged in
+  `app.core_permission_subjects.timeline` (models with `recordPath`, written by the permission
+  sync): only they get timelines, notes and mention lists. Record-scoped audited tables
+  (`app.core_audited_tables.record_scoped`: notes) are read through another record: an audit entry
+  of one, and an operation that wrote one (`app.operation_visible(op, …)`, used by the operations
+  policy, undo and the overwrite warning), is visible only to its actor or to whoever may read
+  every such record. An undo may write back a no-longer-mentionable mention only as the audit log
+  recorded it for that note in the undone operation.
+- `timeline/` — `types.ts` (limits and shapes shared with the browser), `cursor.ts` (merge of
+  sources newest first, keyset cursors with microsecond UTC times), `mentions.ts` (the "@" being
+  typed, inserting a name, resolving picked people still named in the text), `linkify.ts` (text,
+  http(s) link and mention segments — never HTML; a link only for plain printable ASCII, so its
+  text is its target), `relative-time.ts`, `module-entries.ts` (the
+  filter `timeline.entries`, read with `hooks.traceFilters`: an entry's id and summary key must
+  belong to the module whose callback added it, else it is dropped), `notes-adapter.ts` (internal-only adapter of `core.note`), `service.ts`
+  (`engine.timeline`: `page`, `mentionable`, `createNote`, `updateNote`, `deleteNote` — notes go
+  through the record service with `internal: true`, one operation each, undoable),
+  `notifications.ts` (`engine.notifications`: `unreadCount`, `list`, `markRead`, `open`, each
+  re-checking the record), `view.ts` (entries for the browser: actor, summary, before → after
+  through `audit/describe.ts`, note segments, undo / edit / delete rights), `describe-note.ts`
+  (a note's change in words: undo preview and audit page), `actions.ts` (the logic of the server
+  actions, rate limits for mention search and the bell), `components/` (panel, composer with the
+  "@" people picker — an ARIA combobox on the text area, written by hand: Base UI Autocomplete
+  takes the arrow keys of a text area —, entry, note body, relative time).
+- `RecordView` takes `timeline` (the server actions) and `tab`: from 1280 px the timeline is a
+  360 px side panel; below, the last tab "Activity" (`?tab=activity`). Notification links lead to
+  `<recordPath>/<id>?tab=activity#note-<id>`.
+- `shell/components/notifications-bell.tsx` — unread count every 60 s while the tab is visible
+  (and when it becomes visible), popover from 1024 px, full-height drawer below, "Mark all as read",
+  opening an item re-checks the record (refused state otherwise).
+- `records/service.ts` `remove(…, { internal, summary })` for internal-only adapters (notes).
+
 Core translations live in `messages/` at the repository root.

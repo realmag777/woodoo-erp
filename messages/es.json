@@ -227,7 +227,12 @@
       "moduleEnabled": "Módulo {module} activado",
       "moduleDisabled": "Módulo {module} desactivado",
       "moduleRegistered": "Módulo {module} registrado",
-      "roleOverride": "Permiso {permission} del rol {role} cambiado"
+      "roleOverride": "Permiso {permission} del rol {role} cambiado",
+      "note": {
+        "added": "Nota añadida",
+        "edited": "Nota editada",
+        "deleted": "Nota eliminada"
+      }
     }
   },
   "models": {
@@ -816,8 +821,18 @@
     },
     "notifications": {
       "label": "Notificaciones",
+      "labelUnread": "Notificaciones, {count, plural, one {# sin leer} other {# sin leer}}",
       "title": "Notificaciones",
-      "empty": "No tienes notificaciones. Aquí verás cuándo te mencionan en una nota."
+      "empty": "No tienes notificaciones. Aquí verás cuándo te mencionan en una nota.",
+      "markAll": "Marcar todo como leído",
+      "markedAll": "Todo marcado como leído",
+      "mentioned": "{name} te mencionó",
+      "someone": "Alguien",
+      "unread": "Sin leer",
+      "refused": "Ya no tienes acceso a este registro.",
+      "loading": "Cargando notificaciones…",
+      "error": "No se han podido cargar las notificaciones.",
+      "retry": "Reintentar"
     },
     "language": {
       "failed": "No se ha podido cambiar el idioma. Inténtalo de nuevo."
@@ -944,6 +959,83 @@
       "recordId": "ID del registro",
       "action": "Acción",
       "fields": "Campos"
+    }
+  },
+  "timeline": {
+    "title": "Actividad",
+    "tab": "Actividad",
+    "region": "Actividad del registro",
+    "filters": {
+      "label": "Mostrar",
+      "all": "Todo",
+      "notes": "Notas",
+      "changes": "Cambios"
+    },
+    "composer": {
+      "label": "Nueva nota",
+      "placeholder": "Escribe una nota… Usa @ para mencionar a alguien",
+      "submit": "Añadir nota",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "counter": "{count} / {max}",
+      "hint": "Texto sin formato. Los enlaces http y https se abren en una pestaña nueva."
+    },
+    "mention": {
+      "label": "Personas que puedes mencionar",
+      "empty": "Nadie con ese nombre puede ver este registro.",
+      "searching": "Buscando…",
+      "limited": "Demasiadas búsquedas seguidas. Espera un momento.",
+      "error": "No se ha podido buscar. Inténtalo de nuevo."
+    },
+    "summary": {
+      "created": "Creó el registro",
+      "updated": "Cambió campos",
+      "status": "Cambió el estado",
+      "deleted": "Eliminó el registro",
+      "restored": "Restauró el registro",
+      "removed": "Borró el registro",
+      "undone": "Deshizo un cambio",
+      "note": "Añadió una nota"
+    },
+    "note": {
+      "singular": "Nota",
+      "text": "Texto",
+      "edited": "editada",
+      "menu": "Acciones de la nota",
+      "edit": "Editar",
+      "delete": "Eliminar",
+      "editHint": "Puedes editarla o eliminarla hasta las {time}.",
+      "deleteTitle": "¿Eliminar esta nota?",
+      "deleteText": "La nota desaparece de la actividad. Puedes deshacerlo desde el aviso o desde el historial.",
+      "deleteConfirm": "Eliminar nota",
+      "cancel": "Cancelar",
+      "added": "Nota añadida",
+      "saved": "Nota guardada",
+      "deleted": "Nota eliminada",
+      "unchanged": "No había nada que guardar"
+    },
+    "entry": {
+      "menu": "Acciones de la entrada",
+      "undo": "Deshacer operación",
+      "changedTo": "cambia a"
+    },
+    "loadMore": "Cargar más",
+    "loading": "Cargando la actividad…",
+    "empty": {
+      "title": "Sin actividad todavía",
+      "text": "Los cambios y las notas de este registro aparecerán aquí."
+    },
+    "emptyFiltered": {
+      "notes": "Este registro no tiene notas.",
+      "changes": "Este registro no tiene cambios."
+    },
+    "error": "No se ha podido cargar la actividad.",
+    "retry": "Reintentar",
+    "errors": {
+      "bodyLength": "Escribe una nota de entre 1 y {max} caracteres.",
+      "editWindow": "Solo quien escribió la nota puede cambiarla, en los 15 minutos siguientes.",
+      "deleteWindow": "Solo quien escribió la nota (en 15 minutos) o un administrador puede eliminarla.",
+      "mentionInvalid": "Solo puedes mencionar a personas activas que pueden ver este registro."
     }
   }
 }

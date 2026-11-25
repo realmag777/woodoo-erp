@@ -13,6 +13,8 @@ import type { Engine } from "../engine";
 import { formatDateText } from "../fields/dates";
 import type { ModelSchema } from "../models/resolver";
 import { can } from "../permissions/can";
+import { describeNoteChanges } from "../timeline/describe-note";
+import { NOTE_SUBJECT } from "../timeline/types";
 import type { ViewContext } from "../views/format";
 
 import { describeEntry, isHiddenColumn, type ChangeRow, type DescribeModel } from "./describe";
@@ -168,6 +170,7 @@ async function schemaOf(
 function subjectLabel(subject: string, schema: ModelSchema | null, context: ViewContext): string {
   if (schema) return context.label(schema.label.singular);
   if (subject === CUSTOM_FIELD_SUBJECT) return context.t("customFields.singular");
+  if (subject === NOTE_SUBJECT) return context.t("timeline.note.singular");
   return subject;
 }
 
@@ -300,6 +303,26 @@ function definitionChanges(entry: AuditEntry, context: ViewContext): ChangeRow[]
   }));
 }
 
+/** The changes of an entry about a note: its text and deletion. */
+function noteChanges(entry: AuditEntry, context: ViewContext): ChangeRow[] {
+  const before = entry.before ?? {};
+  const after = entry.after ?? {};
+  const columns =
+    entry.action === "update"
+      ? entry.changedFields
+      : Object.keys(entry.action === "insert" ? after : before);
+  return describeNoteChanges(
+    columns.map((field) => ({ field, before: before[field] ?? null, after: after[field] ?? null })),
+    context,
+  ).map((change) => ({
+    name: change.field,
+    label: change.field,
+    before: change.before,
+    after: change.after,
+    unknown: false,
+  }));
+}
+
 /** One entry for the drawer, or null when it does not exist or is not the actor's to read. */
 export async function auditEntryView(
   engine: Engine,
@@ -318,12 +341,14 @@ export async function auditEntryView(
   const changes =
     entry.subject === CUSTOM_FIELD_SUBJECT
       ? definitionChanges(entry, context)
-      : describeEntry(
-          entry,
-          describeModelOf(engine, entry.subject, schema),
-          { ...context, deletedLabel: context.t("audit.deletedAt") },
-          excluded,
-        );
+      : entry.subject === NOTE_SUBJECT
+        ? noteChanges(entry, context)
+        : describeEntry(
+            entry,
+            describeModelOf(engine, entry.subject, schema),
+            { ...context, deletedLabel: context.t("audit.deletedAt") },
+            excluded,
+          );
   return {
     ...(await rowView(entry, schema, people, context)),
     changes,

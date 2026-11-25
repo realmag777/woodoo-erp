@@ -45,10 +45,11 @@ export const fixtureBeta = defineModule({
     ctx.addFilter("timeline.entries", (entries, target) => [
       ...entries,
       {
-        id: `fixture_beta:${target.recordId}`,
+        id: `fixture_beta.note-${target.recordId}`,
         at: "2026-01-01T00:00:00.000Z",
-        kind: "fixture_beta.note",
+        kind: "note",
         summaryKey: "fixture_beta.timeline.note",
+        summaryParams: { model: target.model },
       },
     ]);
 

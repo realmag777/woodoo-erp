@@ -2,7 +2,8 @@
 // its filters), title, status badge, actions from the slot `record.<subject>.actions`, tabs —
 // "Details" first, then the slot `record.<subject>.tabs` — and the form. A user who may not
 // read the model gets the permission-denied state before any lookup, so an id in the URL tells
-// them nothing (IDOR, 14.1).
+// them nothing (IDOR, 14.1). With timeline actions, the record's timeline (DIRECTRICES 12) is a
+// 360 px side panel from 1280 px and the last tab ("Activity", `?tab=activity`) below.
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -11,6 +12,11 @@ import type * as React from "react";
 import type { Actor } from "@/core/db";
 import type { Engine } from "@/core/engine";
 import { formatValue } from "@/core/fields/registry";
+import { cn } from "@/core/lib/utils";
+import { can } from "@/core/permissions/can";
+import { TimelinePanel, type TimelineActions } from "@/core/timeline/components/timeline-panel";
+import { NOTE_SUBJECT } from "@/core/timeline/types";
+import { firstTimelinePage } from "@/core/timeline/view";
 import { StatusBadge } from "@/core/ui/status-badge";
 
 import type { ViewContext } from "../format";
@@ -38,7 +44,14 @@ export interface RecordViewProps {
   readonly actions?: React.ReactNode;
   /** A notice above the form, e.g. what a right means. */
   readonly notice?: React.ReactNode;
+  /** The timeline's server actions; without them the page has no timeline. */
+  readonly timeline?: TimelineActions;
+  /** The `tab` query parameter: "activity" shows the timeline below 1280 px. */
+  readonly tab?: string;
 }
+
+const tabClass =
+  "-mb-px border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
 
 export async function RecordView(props: RecordViewProps) {
   const { engine, actor, subject, id, basePath, context } = props;
@@ -75,7 +88,23 @@ export async function RecordView(props: RecordViewProps) {
 
   const { fields, displays, sections } = buildFormData(schema, record, context, { relationTitles });
 
-  return (
+  const withTimeline = props.timeline !== undefined;
+  const activity = withTimeline && props.tab === "activity";
+  const [initial, canWrite] = withTimeline
+    ? await Promise.all([
+        firstTimelinePage(engine, actor, subject, id, context),
+        can(actor, NOTE_SUBJECT, "write"),
+      ])
+    : [null, false];
+  const query = (tab?: string) => {
+    const params = new URLSearchParams();
+    if (props.listQuery) params.set("list", props.listQuery);
+    if (tab) params.set("tab", tab);
+    const text = params.toString();
+    return text ? `?${text}` : "?";
+  };
+
+  const article = (
     <article aria-labelledby="record-title" className="flex min-w-0 flex-col gap-4">
       {back}
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -104,41 +133,95 @@ export async function RecordView(props: RecordViewProps) {
         aria-label={t("views.record.tabs")}
         className="flex gap-1 overflow-x-auto border-b border-border"
       >
-        <span
-          aria-current="page"
-          className="-mb-px border-b-2 border-primary px-3 py-2 text-sm font-medium whitespace-nowrap"
-        >
-          {t("views.record.details")}
-        </span>
+        {activity ? (
+          <Link
+            href={query()}
+            className={cn(
+              tabClass,
+              "rounded-t-sm border-transparent text-muted-foreground hover:text-foreground xl:border-primary xl:text-foreground",
+            )}
+          >
+            {t("views.record.details")}
+          </Link>
+        ) : (
+          <span aria-current="page" className={cn(tabClass, "border-primary")}>
+            {t("views.record.details")}
+          </span>
+        )}
         <SlotOutlet
           engine={engine}
           actor={actor}
           slot={`record.${subject}.tabs`}
           props={{ subject, recordId: id }}
         />
+        {withTimeline ? (
+          activity ? (
+            <span aria-current="page" className={cn(tabClass, "border-primary xl:hidden")}>
+              {t("timeline.tab")}
+            </span>
+          ) : (
+            <Link
+              href={query("activity")}
+              className={cn(
+                tabClass,
+                "rounded-t-sm border-transparent text-muted-foreground hover:text-foreground xl:hidden",
+              )}
+            >
+              {t("timeline.tab")}
+            </Link>
+          )
+        ) : null}
       </nav>
-      {props.notice}
-      <FormView
-        subject={subject}
-        recordId={id}
-        sections={sections}
-        fields={fields}
-        values={record.values}
-        displays={displays}
-        context={{ locale: context.locale, timeZone: context.timeZone }}
-        canEdit={schema.access.update}
-        save={props.save}
-        previewUndo={props.previewUndo}
-        applyUndo={props.applyUndo}
-        extra={
-          <SlotOutlet
-            engine={engine}
-            actor={actor}
-            slot={`form.${subject}.fields`}
-            props={{ subject, recordId: id }}
-          />
-        }
-      />
+      <div className={cn("flex min-w-0 flex-col gap-4", activity && "hidden xl:flex")}>
+        {props.notice}
+        <FormView
+          subject={subject}
+          recordId={id}
+          sections={sections}
+          fields={fields}
+          values={record.values}
+          displays={displays}
+          context={{ locale: context.locale, timeZone: context.timeZone }}
+          canEdit={schema.access.update}
+          save={props.save}
+          previewUndo={props.previewUndo}
+          applyUndo={props.applyUndo}
+          extra={
+            <SlotOutlet
+              engine={engine}
+              actor={actor}
+              slot={`form.${subject}.fields`}
+              props={{ subject, recordId: id }}
+            />
+          }
+        />
+      </div>
     </article>
+  );
+
+  if (!props.timeline) return article;
+  return (
+    <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
+      {article}
+      <aside
+        id="activity"
+        aria-label={t("timeline.region")}
+        className={cn(
+          "min-w-0 flex-col xl:sticky xl:top-20 xl:flex xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto xl:overscroll-contain xl:border-s xl:border-border xl:ps-6",
+          activity ? "flex" : "hidden",
+        )}
+      >
+        <TimelinePanel
+          subject={subject}
+          recordId={id}
+          initial={initial ?? { entries: [], nextCursor: null }}
+          initialError={initial ? null : t("timeline.error")}
+          canWrite={canWrite}
+          actions={props.timeline}
+          previewUndo={props.previewUndo}
+          applyUndo={props.applyUndo}
+        />
+      </aside>
+    </div>
   );
 }

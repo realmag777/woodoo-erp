@@ -126,8 +126,30 @@ export function FormView(props: FormViewProps) {
     }
   }, [state, router, t]);
 
-  // New values from the server (after a save or an undo) remount the inputs with them.
+  // New values from the server (after a save, an undo, any refresh) remount only the inputs whose
+  // value changed: edits in other fields stay, and the form itself never remounts (its buttons
+  // keep the focus). "Cancel" remounts the whole form (resetCount).
+  const valueKey = (key: string) => JSON.stringify(values[key] ?? null);
+
+  // The field the focus is in, so that when a save remounts it with the stored value, the focus
+  // comes back to it instead of falling to the page (13.6). A focus on anything else in the form
+  // (a button, a tap on Save) or outside it forgets it.
+  const focusedField = React.useRef<string | null>(null);
   const valuesKey = JSON.stringify(values);
+  React.useLayoutEffect(() => {
+    const key = focusedField.current;
+    const form = formRef.current;
+    if (!key || !form) return;
+    const active = document.activeElement;
+    // Still in the form, or moved on by the person: nothing to restore.
+    if (active && active !== document.body && active !== document.documentElement) return;
+    const container = form.querySelector(`[data-field-key="${CSS.escape(key)}"]`);
+    const target = container?.querySelector<HTMLElement>(
+      "input:not([type=hidden]), textarea, select, button, [tabindex]:not([tabindex='-1'])",
+    );
+    target?.focus({ preventScroll: true });
+  }, [valuesKey]);
+
   const fieldErrors = Object.fromEntries(
     Object.entries(state.status === "error" ? (state.fieldErrors ?? {}) : {}).map(([key, list]) => [
       key,
@@ -143,7 +165,7 @@ export function FormView(props: FormViewProps) {
     }
     return (
       <FieldInput
-        key={key}
+        key={`${key}:${valueKey(key)}`}
         field={field}
         value={values[key]}
         context={context}
@@ -184,8 +206,29 @@ export function FormView(props: FormViewProps) {
   return (
     <>
       <Form
-        key={`${valuesKey}:${resetCount}`}
+        key={resetCount}
         ref={formRef}
+        onFocus={(event) => {
+          const container = (event.target as HTMLElement).closest("[data-field-key]");
+          focusedField.current = container?.getAttribute("data-field-key") ?? null;
+        }}
+        onBlur={(event) => {
+          const next = event.relatedTarget as Node | null;
+          // Leaving the form: forget the field.
+          if (next && !formRef.current?.contains(next)) {
+            focusedField.current = null;
+            return;
+          }
+          // A blur to nowhere is either a deliberate one (a tap on Save gives the focus up so the
+          // on-screen keyboard closes, core/ui/button-base.tsx) — the field is still there: forget
+          // it — or the removal of an input being remounted: keep it, to restore it.
+          const left = event.target as HTMLElement;
+          if (!next) {
+            queueMicrotask(() => {
+              if (left.isConnected) focusedField.current = null;
+            });
+          }
+        }}
         action={action}
         errors={fieldErrors}
         validationMode="onBlur"

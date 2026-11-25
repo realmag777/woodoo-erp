@@ -31,11 +31,24 @@ import { componentOf } from "@/core/views/slot-outlet";
 
 import { getEngine } from "@/app/_server/engine";
 import { searchPaletteAction, setLanguageAction } from "@/app/_server/shell-actions";
+import {
+  markNotificationsReadAction,
+  notificationsListAction,
+  notificationsSummaryAction,
+  openNotificationAction,
+} from "@/app/_server/timeline-actions";
 
 // Reads the session per request: navigations here block by design.
 export const instant = false;
 
-const shellActions = { setLanguage: setLanguageAction, searchRecords: searchPaletteAction };
+const shellActions = {
+  setLanguage: setLanguageAction,
+  searchRecords: searchPaletteAction,
+  notificationsSummary: notificationsSummaryAction,
+  notificationsList: notificationsListAction,
+  markNotificationsRead: markNotificationsReadAction,
+  openNotification: openNotificationAction,
+};
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const [{ user, actor }, engine, store, t, locale, messages] = await Promise.all([
@@ -98,6 +111,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     users: messages.users,
     shell: messages.shell,
     audit: messages.audit,
+    timeline: messages.timeline,
   };
   const appName = t("common.appName");
 

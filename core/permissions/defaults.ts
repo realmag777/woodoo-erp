@@ -24,6 +24,8 @@ export interface PermissionSubject {
   readonly kind: SubjectKind;
   /** For capabilities: may an access key carry it? Models are always governed by level. */
   readonly keyAllowed: boolean;
+  /** A model with a record page: its records have a timeline (notes, mentions; stage 2.8). */
+  readonly timeline: boolean;
 }
 
 export interface RolePermissionRow {
@@ -82,7 +84,12 @@ export function computePermissionDefaults(
   const subjects = new Map<string, PermissionSubject>(
     coreCapabilities.map((capability) => [
       capability,
-      { subject: capability, kind: "capability", keyAllowed: !isKeyForbidden(capability) },
+      {
+        subject: capability,
+        kind: "capability",
+        keyAllowed: !isKeyForbidden(capability),
+        timeline: false,
+      },
     ]),
   );
   const levels = new Map<string, PermissionLevel>(); // `${role}:${subject}`
@@ -106,6 +113,7 @@ export function computePermissionDefaults(
         subject: model.subject,
         kind: "model",
         keyAllowed: (model.keyAccess ?? true) && !isKeyForbiddenSubject(model.subject),
+        timeline: typeof model.recordPath === "string",
       });
       for (const [role, level] of Object.entries(model.permissions ?? {})) {
         if (!isRole(role) || role === "admin") invalid(module, `unknown role "${role}"`);
@@ -130,6 +138,7 @@ export function computePermissionDefaults(
         subject: capability,
         kind: "capability",
         keyAllowed: keyAllowed.includes(capability),
+        timeline: false,
       });
       own.add(capability);
     }

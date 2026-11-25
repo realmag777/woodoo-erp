@@ -8,6 +8,11 @@ import * as React from "react";
 import type { PaletteSearchResult } from "@/core/palette/types";
 import type { LanguageSwitchResult } from "@/core/preferences/language";
 import type { Theme } from "@/core/preferences/theme";
+import type {
+  NotificationsList,
+  NotificationsSummary,
+  OpenNotificationResult,
+} from "@/core/timeline/types";
 
 import { shortcutOf } from "../shortcuts";
 
@@ -15,6 +20,13 @@ import { shortcutOf } from "../shortcuts";
 export interface ShellActions {
   readonly setLanguage: (locale: unknown) => Promise<LanguageSwitchResult>;
   readonly searchRecords: (query: unknown) => Promise<PaletteSearchResult>;
+  /** The bell: unread count (polled), list, mark as read, open one (permission re-checked). */
+  readonly notificationsSummary: () => Promise<NotificationsSummary>;
+  readonly notificationsList: () => Promise<NotificationsList>;
+  readonly markNotificationsRead: (
+    ids: unknown,
+  ) => Promise<{ readonly status: "ok" | "error"; readonly marked: number }>;
+  readonly openNotification: (id: unknown) => Promise<OpenNotificationResult>;
 }
 
 /** One menu entry as the browser gets it: translated label, icon rendered by the server. */
