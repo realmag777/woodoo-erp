@@ -9,6 +9,11 @@
 5. **README** final: what WooDoo is, features, architecture (core + modules + hooks diagram), run locally from zero (prereqs, commands, URLs, demo login), MCP connection, REST + OpenAPI, webhooks, the agent team (Orchestrator/Develop/Testing) with a link to `docs/review-log.md`, quality gates (coverage, security), screenshots, author: Rostislav Sofronov (realmag777, https://realmag777.com). No tax-compliance claims (9.4), no Odoo name in the product UI.
 6. Acceptance: fresh clone → `npm ci && npm run db:start && npm run env:local && npm run db:reset && npm run dev` works (Testing runs it in a clean copy of the repo inside `.tmp/`); all checks green; screenshots present; README accurate.
 
+### Carried over from 2.7b (polish)
+
+- `ListSkeleton` (`core/views/states.tsx`) draws 40 px bars even in compact density: follow `data-density` so nothing jumps when rows arrive.
+- After a successful save that re-renders a form, focus lands on `<body>` for mouse users: move it to the page heading or the success toast region (announced), per design.md 13.6.
+
 ## Stage 10 — Deployment readiness (prepare and document only — no accounts, no deploy, no cloud calls)
 
 1. `docs/deploy.md`: step-by-step for Ross — create Supabase project (region EU), enable extensions `pg_cron`, `pg_net`; create Vercel project from the repo; env vars table (names only, which are secret, where to get each: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `DATABASE_URL` = pooler transaction mode port 6543, `DATABASE_DIRECT_URL` for migrations, `WEBHOOK_SECRET_KEY`, internal delivery secret, `APP_URL`, `DATABASE_POOL_MAX`); one migration command `npm run deploy:migrate` (= `supabase db push` against the direct URL + `db:sync-permissions`); optional demo seed with `ALLOW_DEMO_SEED=1` (explicit warning); Auth settings (site URL, redirect URLs incl. `/reset-password`, SMTP, rate limits chosen deliberately, JWT expiry 600, sign-up disabled); `pg_cron` job URL update; verify checklist after deploy (login, MCP call, REST call, webhook test, headers incl. HSTS).

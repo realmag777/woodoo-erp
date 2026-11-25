@@ -4,7 +4,7 @@ Updated: 2026-11-24
 
 ## Current stage
 
-**Stage 2 — Core**: 2.1–2.6 and 2.7a done; 2.7b (audit log page, date picker, density, form error summary) in progress. Stages 0 and 1 done (tags `stage-0`, `stage-1`).
+**Stage 2 — Core**: 2.1–2.7 done; 2.8 (record timeline, notes, mentions) in progress. Stages 0 and 1 done (tags `stage-0`, `stage-1`).
 
 ## Stages
 
@@ -23,6 +23,8 @@ Updated: 2026-11-24
 | 10 | Deployment readiness (prepare only, no cloud) | pending |
 
 ## Done
+
+- 2.7b Audit log page /settings/audit (filters, CSV, before/after drawer, undo from the log; colleagues' entries need the audit capability), date/date-time picker, comfortable/compact list density, error summary on long forms, single-click Save fixed everywhere — Testing PASS in round 3.
 
 - 2.7a App shell (sidebar/drawer from app.menu, top bar, breadcrumbs, user menu), command palette (Ctrl/⌘K: navigation, commands, permission-filtered user search), language switch (profile / guest cookie), light/dark/system theme without flash, dashboard placeholder, proxy denies guests everywhere except auth pages and /api — Testing PASS in round 2.
 
@@ -69,7 +71,7 @@ Updated: 2026-11-24
 
 ## Next
 
-- 2.7b (audit page, date picker, density, error summary — `docs/briefs/02.7-app-shell.md`), then 2.8, 2.8 and stage 3. Carry-overs from 2.4 are written into the briefs of 2.5, 2.6, 2.7, 3, 4 and 7.
+- 2.8 (`docs/briefs/02.8-timeline-notes-mentions.md`), then tag `stage-2`, 2.8 and stage 3. Carry-overs from 2.4 are written into the briefs of 2.5, 2.6, 2.7, 3, 4 and 7.
 
 ## Stubs (deliberate simplifications for the localhost demo)
 
