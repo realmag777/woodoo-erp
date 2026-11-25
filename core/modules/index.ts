@@ -7,7 +7,11 @@ export {
   type ModuleRegistry,
   type ModuleRegistryOptions,
 } from "./registry";
-export { createMemoryModuleStateStore, type ModuleStateStore } from "./state";
+export {
+  createMemoryModuleStateStore,
+  type ModuleStateChange,
+  type ModuleStateStore,
+} from "./state";
 export type {
   ModuleApiMap,
   ModuleContext,

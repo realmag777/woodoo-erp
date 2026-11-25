@@ -85,7 +85,7 @@ test("the Settings sections raise no CSP violation and no console error", async 
   await expect(page.getByRole("switch").first()).toBeVisible();
 
   await page.goto("/settings/modules");
-  await expect(page.getByText(s.modules.pendingTitle)).toBeVisible();
+  await expect(page.getByText(s.modules.emptyTitle)).toBeVisible();
 
   expect(problems).toEqual([]);
 });

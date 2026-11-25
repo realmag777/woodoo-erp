@@ -5,10 +5,11 @@
 //
 // HTTP status: proxy.ts answers a guest's request for /settings/* with a real 307 redirect to
 // /login, and a record URL whose id is not a uuid with a real 404, before anything streams.
-// requireUser() here stays the authoritative check (an ended session, an inactive user); what it
-// catches after the proxy, and a well-formed id of a record that does not exist, are answered
-// inside the streamed page (redirect / not-found UI with noindex, status 200): with Cache
-// Components a request-time check in a page runs after the shell has been sent.
+// requireUser() here stays the authoritative check (an ended session — a deactivated user's
+// included —, an inactive user); what it catches after the proxy, and a well-formed id of a
+// record that does not exist, are answered inside the streamed page (redirect / not-found UI with
+// noindex, status 200): with Cache Components a request-time check in a page runs after the
+// shell has been sent.
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { NextIntlClientProvider } from "next-intl";
@@ -37,14 +38,15 @@ export default async function SettingsLayout({ children }: LayoutProps<"/setting
     getMessages(),
     getEngine(),
   ]);
-  // The generic views' client texts (form, undo dialog, filters), the custom fields page's and
-  // the Settings sections' go only to these pages.
+  // The generic views' client texts (form, undo dialog, filters), the custom fields page's, the
+  // Settings sections' and user administration's go only to these pages.
   const clientMessages = {
     common: messages.common,
     validation: messages.validation,
     views: messages.views,
     customFields: messages.customFields,
     settings: messages.settings,
+    users: messages.users,
   };
   const theme = parseTheme(store.get(THEME_COOKIE)?.value);
 

@@ -21,6 +21,7 @@ import { Input } from "@/core/ui/input";
 import { SelectField } from "@/core/ui/select";
 import { Switch } from "@/core/ui/switch";
 import { Textarea } from "@/core/ui/textarea";
+import { useFocusFirstInvalid } from "@/core/views/use-focus-first-invalid";
 
 import {
   choiceTypes,
@@ -130,6 +131,7 @@ export function FieldDialog(props: FieldDialogProps) {
     { status: "ready" }
   > | null>(null);
   const formRef = React.useRef<HTMLFormElement>(null);
+  const focusFirstInvalid = useFocusFirstInvalid(formRef);
   const isChoice = choiceTypes.includes(state.type);
   const defaultName = languages.find((l) => l.code === defaultLanguage)?.name ?? defaultLanguage;
 
@@ -188,10 +190,8 @@ export function FieldDialog(props: FieldDialogProps) {
       } else {
         setErrors(result.fieldErrors ?? {});
         setMessage(result.fieldErrors ? t("form.fixErrors") : result.message);
-        // Focus the first input the server marked (design.md 13.5).
-        requestAnimationFrame(() =>
-          formRef.current?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus(),
-        );
+        // Focus the first input the server marked, once it shows (design.md 13.5).
+        focusFirstInvalid();
       }
     } catch {
       setMessage(t("review.failed"));

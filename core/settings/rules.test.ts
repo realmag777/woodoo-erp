@@ -7,6 +7,8 @@ import {
   checkTaxRates,
   formatInvoiceNumber,
   percentOf,
+  sameSeriesCounters,
+  seriesCountersOf,
   type InvoiceSeries,
   type TaxRate,
 } from "./rules";
@@ -193,5 +195,22 @@ describe("helpers", () => {
     expect(basisPointsOf(0.07)).toBe(7);
     expect(basisPointsOf(5.555)).toBeNull();
     expect(basisPointsOf(Number.NaN)).toBeNull();
+  });
+});
+
+describe("series counter snapshots (a page's view of the numbering)", () => {
+  const f = { code: "F", next_number: { "2026": 3 } } as unknown as InvoiceSeries;
+  const r = { code: "R", next_number: {} } as unknown as InvoiceSeries;
+
+  it("names every series with its counters", () => {
+    expect(seriesCountersOf([f, r])).toEqual({ F: { "2026": 3 }, R: {} });
+  });
+
+  it("are equal only with the same series and the same counters", () => {
+    const seen = seriesCountersOf([f, r]);
+    expect(sameSeriesCounters(seen, { R: {}, F: { "2026": 3 } })).toBe(true);
+    expect(sameSeriesCounters(seen, { F: { "2026": 4 }, R: {} })).toBe(false);
+    expect(sameSeriesCounters(seen, { F: { "2026": 3 } })).toBe(false);
+    expect(sameSeriesCounters(seen, { ...seen, G: {} })).toBe(false);
   });
 });

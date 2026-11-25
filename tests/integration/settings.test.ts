@@ -12,11 +12,13 @@ import { PermissionError } from "@/core/permissions";
 import { RecordError } from "@/core/records";
 import { readDefaultLanguage } from "@/core/settings/language";
 import { SETTINGS_SUBJECT } from "@/core/settings/model";
+import { seriesCountersOf } from "@/core/settings/rules";
 import {
   canChangeSettings,
   readSettings,
   saveInvoiceSeries,
   saveTaxRates,
+  SERIES_RELOADED_KEY,
 } from "@/core/settings/service";
 import { saveInvoiceSeriesForView, saveTaxRatesForView } from "@/core/settings/view";
 import { createViewContext } from "@/core/views/format";
@@ -400,6 +402,78 @@ describe.skipIf(skipDb)("company settings", () => {
         expect(kept.changed).toBe(true);
         expect((await readSettings(admin.actor)).invoiceSeries[0]?.next_number).toEqual({
           "2026": 4,
+        });
+      } finally {
+        await asSystem(
+          (tx) =>
+            tx`update app.core_settings set invoice_series = ${tx.json(original as never)} where id = ${id}`,
+        );
+      }
+    });
+
+    it("reloads the series when invoicing numbered one while the page was open (2.6a review)", async () => {
+      const original = (await readSettings(admin.actor)).invoiceSeries;
+      const series = [
+        { ...seriesF },
+        { ...seriesF, code: "R", prefix: "R{YYYY}-", rectifying: true },
+      ];
+      await asSystem(
+        (tx) =>
+          tx`update app.core_settings set invoice_series = ${tx.json(series as never)} where id = ${id}`,
+      );
+      // The page loaded the series without counters…
+      const loaded = seriesCountersOf((await readSettings(admin.actor)).invoiceSeries);
+      // …then invoicing numbered an F invoice.
+      await asSystem(
+        (tx) =>
+          tx`update app.core_settings set invoice_series = jsonb_set(invoice_series, '{0,next_number}', '{"2026": 2}') where id = ${id}`,
+      );
+      try {
+        const edited = [{ ...seriesF, prefix: "FX-" }, series[1]];
+        await expect(saveInvoiceSeries(engine, admin.actor, edited, loaded)).rejects.toMatchObject({
+          issues: [{ field: "invoice_series", messageKey: SERIES_RELOADED_KEY }],
+        });
+        expect(
+          await saveInvoiceSeriesForView(engine, admin.actor, edited, context, loaded),
+        ).toEqual({ status: "error", message: es.settings.errors.seriesReloaded, reload: true });
+        // A forged snapshot is a stale one.
+        await expect(
+          saveInvoiceSeries(engine, admin.actor, edited, { F: "x" }),
+        ).rejects.toMatchObject({ issues: [{ messageKey: SERIES_RELOADED_KEY }] });
+
+        // With the reloaded counters the same save goes through; F keeps its counter.
+        const fresh = seriesCountersOf((await readSettings(admin.actor)).invoiceSeries);
+        const saved = await saveInvoiceSeriesForView(engine, admin.actor, edited, context, fresh);
+        expect(saved.status).toBe("saved");
+        expect((await readSettings(admin.actor)).invoiceSeries[0]).toMatchObject({
+          prefix: "FX-",
+          next_number: { "2026": 2 },
+        });
+
+        // A counter that moves between the page's check and the write is the same stale view.
+        const racing = {
+          ...engine,
+          records: {
+            ...engine.records,
+            save: async () => {
+              throw new RecordError(
+                "invalid",
+                { subject: SETTINGS_SUBJECT },
+                {
+                  issues: [
+                    {
+                      field: "invoice_series.0.next_number",
+                      messageKey: "settings.errors.countersFixed",
+                    },
+                  ],
+                },
+              );
+            },
+          },
+        } as Engine;
+        const now = seriesCountersOf((await readSettings(admin.actor)).invoiceSeries);
+        await expect(saveInvoiceSeries(racing, admin.actor, edited, now)).rejects.toMatchObject({
+          issues: [{ messageKey: SERIES_RELOADED_KEY }],
         });
       } finally {
         await asSystem(

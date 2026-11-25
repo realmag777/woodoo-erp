@@ -4,6 +4,7 @@ export { keyPermissionsSchema, type KeyPermissions, type KeyPermissionsInput } f
 export {
   createKey,
   listOwnKeys,
+  reenableKey,
   revokeKey,
   verifyKey,
   type AccessKeyInfo,

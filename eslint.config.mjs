@@ -71,9 +71,15 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    // core/auth, Storage with the secret key (core/storage/store.ts, server only) and the seed
-    // script are the Supabase users; the database rule still applies.
-    files: ["core/auth/**/*.{ts,tsx}", "core/storage/store.ts", "scripts/seed-users.mts"],
+    // core/auth, Storage with the secret key (core/storage/store.ts, server only), the Auth admin
+    // API of user administration (core/users/auth-admin.ts, server only) and the seed script are
+    // the Supabase users; the database rule still applies.
+    files: [
+      "core/auth/**/*.{ts,tsx}",
+      "core/storage/store.ts",
+      "core/users/auth-admin.ts",
+      "scripts/seed-users.mts",
+    ],
     ignores: ["**/*.test.{ts,tsx}"],
     rules: {
       "no-restricted-imports": ["error", { paths: dbPaths, patterns: dbPatterns }],

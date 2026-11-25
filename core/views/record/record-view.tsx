@@ -6,6 +6,7 @@
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type * as React from "react";
 
 import type { Actor } from "@/core/db";
 import type { Engine } from "@/core/engine";
@@ -33,6 +34,10 @@ export interface RecordViewProps {
   readonly save: SaveAction;
   readonly previewUndo: PreviewUndoAction;
   readonly applyUndo: ApplyUndoAction;
+  /** The page's own actions in the header (after the slot's), e.g. deactivate a user. */
+  readonly actions?: React.ReactNode;
+  /** A notice above the form, e.g. what a right means. */
+  readonly notice?: React.ReactNode;
 }
 
 export async function RecordView(props: RecordViewProps) {
@@ -92,6 +97,7 @@ export async function RecordView(props: RecordViewProps) {
             slot={`record.${subject}.actions`}
             props={{ subject, recordId: id }}
           />
+          {props.actions}
         </div>
       </header>
       <nav
@@ -111,6 +117,7 @@ export async function RecordView(props: RecordViewProps) {
           props={{ subject, recordId: id }}
         />
       </nav>
+      {props.notice}
       <FormView
         subject={subject}
         recordId={id}

@@ -187,7 +187,10 @@ export async function createAllTypesModel(
     async drop() {
       await sql.unsafe(`drop table if exists ${table}`);
       await sql`delete from app.core_audited_tables where table_name = ${table}`;
-      await sql`delete from app.core_permission_subjects where subject = ${subject}`;
+      // Its role rows go with it (cascade), audited: a system job.
+      await asSystem(
+        (tx) => tx`delete from app.core_permission_subjects where subject = ${subject}`,
+      );
     },
   };
 }

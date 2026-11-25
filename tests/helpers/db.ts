@@ -131,25 +131,27 @@ export async function grantSubject(
   options: { keyAllowed?: boolean } = {},
 ): Promise<void> {
   const rows = Object.entries(levels).map(([role, level]) => ({ role, subject, kind, level }));
-  const sql = fixtureDb();
-  await sql`
-    insert into app.core_permission_subjects (subject, kind, key_allowed)
-    values (${subject}, ${kind}, ${options.keyAllowed ?? kind === "model"})
-    on conflict (subject) do nothing
-  `;
-  if (rows.length === 0) return;
-  await sql`
-    insert into app.core_role_permissions (role, subject, kind, level, source)
-    select r.role, r.subject, r.kind, r.level, 'override'
-    from jsonb_to_recordset(${sql.json(rows)}) as r(role text, subject text, kind text, level text)
-    on conflict (role, subject) do update set level = excluded.level
-  `;
+  // Role permissions are audited (2.6b): fixture writes run as a system job.
+  await asSystem(async (tx) => {
+    await tx`
+      insert into app.core_permission_subjects (subject, kind, key_allowed)
+      values (${subject}, ${kind}, ${options.keyAllowed ?? kind === "model"})
+      on conflict (subject) do nothing
+    `;
+    if (rows.length === 0) return;
+    await tx`
+      insert into app.core_role_permissions (role, subject, kind, level, source)
+      select r.role, r.subject, r.kind, r.level, 'override'
+      from jsonb_to_recordset(${tx.json(rows)}) as r(role text, subject text, kind text, level text)
+      on conflict (role, subject) do update set level = excluded.level
+    `;
+  });
 }
 
 export async function deleteSubjects(subjects: readonly string[]): Promise<void> {
   if (subjects.length === 0) return;
-  // Role rows go with their subject (foreign key, on delete cascade).
-  await fixtureDb()`
-    delete from app.core_permission_subjects where subject in ${fixtureDb()(subjects)}
-  `;
+  // Role rows go with their subject (foreign key, on delete cascade), audited: a system job.
+  await asSystem(
+    (tx) => tx`delete from app.core_permission_subjects where subject in ${tx(subjects)}`,
+  );
 }

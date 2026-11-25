@@ -34,6 +34,12 @@ function withHost(env: Record<string, string>, host: string | undefined): Record
   );
 }
 
+// Test files that need the database to themselves for a moment (e.g. a race between the only two
+// active admins, which briefly leaves every other admin inactive): a second project that runs
+// after all the others (sequence.groupOrder), never next to them.
+const exclusive = "tests/exclusive/**/*.test.ts";
+const baseExclude = ["node_modules/**", ".next/**", "e2e/**", ".tmp/**"];
+
 export default defineConfig({
   resolve: {
     alias: {
@@ -44,8 +50,26 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["**/*.test.ts", "**/*.test.tsx"],
-    exclude: ["node_modules/**", ".next/**", "e2e/**", ".tmp/**"],
+    // Projects set their own include / exclude (arrays of an extended config are merged).
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "main",
+          include: ["**/*.test.ts", "**/*.test.tsx"],
+          exclude: [...baseExclude, exclusive],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "exclusive",
+          include: [exclusive],
+          exclude: baseExclude,
+          sequence: { groupOrder: 1 },
+        },
+      },
+    ],
     env: localEnv(),
     // Integration tests talk to the local Supabase stack in Docker; on a loaded machine (or
     // across the bind mount of the Linux run) a query can take seconds. Pure unit tests finish

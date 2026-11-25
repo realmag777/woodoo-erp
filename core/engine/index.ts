@@ -35,8 +35,11 @@ import {
   type ModuleRegistry,
   type ModuleStateStore,
 } from "../modules";
+import { createModuleUndoEffects } from "@/core/modules/effects";
 import { createPostgresModuleStateStore } from "@/core/modules/postgres-state";
+import { writeModuleState } from "@/core/modules/state-writer";
 import { registerCoreSettingsSections } from "../settings/sections";
+import { userUndoEffects } from "../users/effects";
 import { can, createPermissionChecker } from "../permissions/can";
 import type { EventOutbox } from "../hooks";
 import {
@@ -77,16 +80,29 @@ export async function createEngine(
   manifests: readonly ModuleManifest[],
   options: EngineOptions = {},
 ): Promise<Engine> {
-  const modules = await createModuleRegistry<Actor>(
-    manifests,
-    options.moduleState ?? createPostgresModuleStateStore<Actor>({ actorOf }),
-    {
-      permissions: createPermissionChecker(actorOf),
-      outbox: options.outbox ?? createPostgresOutbox(),
-    },
-  );
+  // Module states are written through the record service (one operation per toggle, audited,
+  // undoable), which is built from the registry's hooks below: bound once it exists.
+  const bound: { records?: RecordService } = {};
+  const stateStore =
+    options.moduleState ??
+    createPostgresModuleStateStore<Actor>({
+      actorOf,
+      write: (actor, moduleId, enabled) => {
+        if (!bound.records) throw new Error("the record service is not ready");
+        return writeModuleState(bound.records, actor, moduleId, enabled);
+      },
+    });
+  const modules = await createModuleRegistry<Actor>(manifests, stateStore, {
+    permissions: createPermissionChecker(actorOf),
+    outbox: options.outbox ?? createPostgresOutbox(),
+  });
   // The core's own Settings sections (the slot settings.sections, docs/design.md 11.8).
   registerCoreSettingsSections(modules.slots);
+  // What undo previews say (and refuse) besides values: module rules, user deactivation.
+  modules.hooks.addFilter("changes.preview.side_effects", createModuleUndoEffects(modules));
+  modules.hooks.addFilter("changes.preview.side_effects", userUndoEffects);
+  // A module state written by any path (a toggle, its undo) is read fresh on the next refresh.
+  modules.hooks.on("record.core.module_state.saved", () => stateStore.invalidate?.());
   const models = createModelRegistry([
     ...coreModels,
     ...manifests.flatMap((manifest) => manifest.models ?? []),
@@ -143,13 +159,16 @@ export async function createEngine(
     },
   };
 
+  const records = createRecordService({ adapters, hooks: modules.hooks });
+  bound.records = records;
+
   return {
     modules,
     models,
     resolver,
     adapters,
     data: createDataService({ models, resolver }),
-    records: createRecordService({ adapters, hooks: modules.hooks }),
+    records,
     changes,
     customFields: createCustomFieldService({ models, adapters, changes }),
   };

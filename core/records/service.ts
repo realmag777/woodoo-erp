@@ -13,6 +13,7 @@ import { requirePermission } from "../permissions/can";
 import { PermissionError } from "../permissions/errors";
 
 import {
+  requireAdapter,
   requirePublicAdapter,
   type AdapterRecord,
   type AdapterSource,
@@ -22,7 +23,7 @@ import {
 import { emitRecordSaved, type WriteContext } from "./context";
 import { translateWriteError } from "./db-errors";
 import { RecordError } from "./errors";
-import { beginOperation, finishOperation } from "./operations";
+import { beginOperation, finishOperation, type OperationSummary } from "./operations";
 import { changedEntries } from "./values";
 
 export interface RecordServiceDeps {
@@ -44,13 +45,42 @@ export interface SaveResult {
   readonly changed: boolean;
 }
 
+/** How history describes the operation of a save (default: created / updated). */
+export interface SaveOptions {
+  readonly summary?: OperationSummary;
+  /**
+   * The core service of a model written only through it (`serviceWrites`, internal-only
+   * adapters) saves with this; every other caller is refused such a model.
+   */
+  readonly internal?: boolean;
+}
+
+/** A record of a model whose generic create is off, created by a core service. */
+export interface InternalInsertInput {
+  /** The record's id when it comes from elsewhere (a profile: its Auth account). */
+  readonly id?: string;
+  readonly values: unknown;
+}
+
 export interface RemoveResult {
   readonly operationId: string;
   readonly record: AdapterRecord;
 }
 
 export interface RecordService {
-  save(actor: Actor, subject: string, input: SaveInput): Promise<SaveResult>;
+  save(actor: Actor, subject: string, input: SaveInput, options?: SaveOptions): Promise<SaveResult>;
+  /**
+   * Creates a record of a model whose generic create is off (`operations.create: false`): the
+   * profile of a new Auth account (core/users), the state row of a module (core/modules). For
+   * core services only, after their own checks; never reachable from form, MCP or REST input.
+   * Same rules as `save`: write on the model, validation by the model, one operation, audited.
+   */
+  insertInternal(
+    actor: Actor,
+    subject: string,
+    input: InternalInsertInput,
+    options?: SaveOptions,
+  ): Promise<SaveResult>;
   /**
    * A person changes their own record (the one whose id is their user id) without write on the
    * model: only the fields its definition lists in `selfEdit`, one operation of kind
@@ -130,8 +160,10 @@ export function createRecordService({ adapters, hooks }: RecordServiceDeps): Rec
   }
 
   return {
-    async save(actor, subject, input) {
-      const adapter = requirePublicAdapter(adapters, subject);
+    async save(actor, subject, input, options = {}) {
+      const adapter = options.internal
+        ? requireAdapter(adapters, subject)
+        : requirePublicAdapter(adapters, subject);
       const parsed = saveInputSchema.safeParse(input);
       if (!parsed.success) {
         throw invalidInput(subject, [
@@ -148,7 +180,7 @@ export function createRecordService({ adapters, hooks }: RecordServiceDeps): Rec
           const operationId = await beginOperation(tx, {
             kind: "save",
             subject,
-            summary: { key: "operations.summary.created", params: { subject } },
+            summary: options.summary ?? { key: "operations.summary.created", params: { subject } },
           });
           const inserted = await adapter.insert(tx, clean);
           const record = await written(tx, actor, operationId, subject, inserted, "create");
@@ -165,11 +197,34 @@ export function createRecordService({ adapters, hooks }: RecordServiceDeps): Rec
         const operationId = await beginOperation(tx, {
           kind: "save",
           subject,
-          summary: { key: "operations.summary.updated", params: { subject } },
+          summary: options.summary ?? { key: "operations.summary.updated", params: { subject } },
         });
         const updated = await adapter.update(tx, id, patch);
         const record = await written(tx, actor, operationId, subject, updated, "update");
         return { operationId, record, created: false, changed: true };
+      });
+    },
+
+    async insertInternal(actor, subject, input, options = {}) {
+      const adapter = requireAdapter(adapters, subject);
+      const id = input.id === undefined ? undefined : idSchema.safeParse(input.id);
+      if (id && !id.success) throw invalidInput(subject, ["id"]);
+      await requirePermission(actor, subject, "write");
+
+      return run(actor, subject, async (tx) => {
+        const context = adapter.prepare ? await adapter.prepare(tx) : {};
+        const clean = validated(adapter, context, input.values, "create");
+        const operationId = await beginOperation(tx, {
+          kind: "save",
+          subject,
+          summary: options.summary ?? { key: "operations.summary.created", params: { subject } },
+        });
+        const inserted = await adapter.insert(tx, clean, {
+          internal: true,
+          ...(id ? { id: id.data } : {}),
+        });
+        const record = await written(tx, actor, operationId, subject, inserted, "create");
+        return { operationId, record, created: true, changed: true };
       });
     },
 

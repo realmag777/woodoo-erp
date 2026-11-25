@@ -91,9 +91,21 @@ describe.skipIf(skipDb)("session lookup", () => {
 
     expect((await run()).ok).toBe(true);
 
+    // Deactivation ends every session of the user at once (app.core_profiles_deactivated), and
+    // reactivation does not bring them back.
     await setProfile(user, { active: false });
-    expect(await run()).toEqual({ ok: false, reason: "inactive" });
+    expect(await run()).toEqual({ ok: false, reason: "session-ended" });
+    // A session that exists while the profile is inactive is refused too.
+    const later = await insertSession(user);
+    expect(
+      await authenticate({
+        readClaims: async () => ({ ...claims, session_id: later }),
+        lookupSession,
+        now: Date.now,
+      }),
+    ).toEqual({ ok: false, reason: "inactive" });
     await setProfile(user, { active: true });
+    expect(await run()).toEqual({ ok: false, reason: "session-ended" });
 
     const boxed = await insertSession(user, new Date(Date.now() - 1000));
     expect(

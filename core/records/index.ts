@@ -32,7 +32,9 @@ export {
   createRecordService,
   type RecordService,
   type RecordServiceDeps,
+  type InternalInsertInput,
   type RemoveResult,
   type SaveInput,
+  type SaveOptions,
   type SaveResult,
 } from "./service";

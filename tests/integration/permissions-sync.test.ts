@@ -11,6 +11,8 @@ class Rollback extends Error {}
 async function inRolledBackTransaction(fn: (tx: Tx) => Promise<void>): Promise<void> {
   await fixtureDb()
     .begin(async (tx) => {
+      // The sync is a system job; role permissions are audited (2.6b).
+      await tx`select set_config('app.actor_type', 'system', true)`;
       await fn(tx);
       throw new Rollback();
     })

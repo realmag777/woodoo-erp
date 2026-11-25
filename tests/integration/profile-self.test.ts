@@ -21,9 +21,12 @@ import {
   asSystem,
   closeFixtureDb,
   createTestUser,
+  deleteSubjects,
   deleteTestUsers,
+  grantSubject,
   insertKey,
   skipDb,
+  uniqueSubject,
   type TestUser,
 } from "@/tests/helpers/db";
 
@@ -244,6 +247,35 @@ describe.skipIf(skipDb)("self-edit of one's own profile", () => {
         beginOperation(tx, { kind: "profile_self", subject: "core.user", summary: { key: "x" } }),
       );
       expect(keyed?.code).toBe("42501");
+    });
+
+    it("files a person's own change only under profile_self, never under another subject's operation (2.6a review)", async () => {
+      // Sales may write some model, so a `save` operation on it opens; their own name changed
+      // under it would be filed under that subject.
+      const model = uniqueSubject("t_selfsave");
+      await grantSubject(model, "model", { sales: "write" });
+      try {
+        const filedElsewhere = await attempt(sales.actor, async (tx) => {
+          await beginOperation(tx, { kind: "save", subject: model, summary: { key: "x" } });
+          await tx`update app.core_profiles set display_name = 'Otra' where user_id = ${sales.userId}`;
+        });
+        expect(filedElsewhere).toMatchObject({
+          code: "42501",
+          message: "an own profile change belongs to a profile_self operation",
+        });
+        // The same change under profile_self goes through.
+        const own = await attempt(sales.actor, async (tx) => {
+          await beginOperation(tx, {
+            kind: "profile_self",
+            subject: "core.user",
+            summary: { key: "x" },
+          });
+          await tx`update app.core_profiles set display_name = 'Otra' where user_id = ${sales.userId}`;
+        });
+        expect(own).toBeNull();
+      } finally {
+        await deleteSubjects([model]);
+      }
     });
 
     it("refuses any other write under a profile_self operation, the admin's included", async () => {

@@ -33,6 +33,11 @@ export interface UndoPreviewView {
   }[];
   /** Records changed after the operation that the undo overwrites (DIRECTRICES 3.6). */
   readonly overwrites?: readonly { readonly title: string; readonly fields: readonly string[] }[];
+  /**
+   * What the undo does or cannot do besides the values (the preview's side effects), e.g. ended
+   * sessions that a reactivation does not bring back.
+   */
+  readonly notes?: readonly string[];
 }
 
 export interface ApplyUndoState {

@@ -175,6 +175,10 @@ export async function buildUndoPlan(
 
     const first = recordEntries[0] as AuditEntry;
     if (first.action === "insert") {
+      // A record that can be neither cancelled nor soft-deleted (a user's profile) stays.
+      if (adapter.cancelsCreate === false) {
+        throw new ChangeError("undo_refused", { reason: undoRefusalKeys.notSupported, subject });
+      }
       requests.push({ op: "cancel_create", subject, id: recordId });
       touched.set(key, new Set(["*"]));
       continue;

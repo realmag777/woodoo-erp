@@ -6,18 +6,8 @@ import { closeDb, withAnonymous } from "@/core/db";
 import { rateLimit, rateLimitBucketHash } from "@/core/rate-limit";
 import { closeFixtureDb, fixtureDb, skipDb } from "@/tests/helpers/db";
 
-// Postgres rate limiter (DIRECTRICES 10.7, 14.3).
+// Postgres rate limiter (DIRECTRICES 10.7, 14.3): a sliding window (stage 2.6b review).
 const bucket = (label: string) => `test:${label}:${randomUUID()}`;
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** Milliseconds until the next 1-second window starts, by the database clock (it counts). */
-async function untilNextSecond(): Promise<number> {
-  const [row] = await fixtureDb()<{ ms: number }[]>`
-    select (extract(epoch from clock_timestamp()) * 1000)::float8 as ms
-  `;
-  return 1000 - ((row?.ms ?? 0) % 1000) + 20;
-}
 
 async function windows(name: string) {
   return fixtureDb()<{ window_start: Date; count: number }[]>`
@@ -59,20 +49,71 @@ describe.skipIf(skipDb)("rate limiter", () => {
     expect(result.filter(Boolean)).toHaveLength(10);
   }, 20_000);
 
-  it("starts a new window after the old one ends and removes the old one", async () => {
-    const { name, result } = await inOneWindow("rollover", 3, async (candidate) => {
-      await sleep(await untilNextSecond());
-      // Concurrent, so the three hits fit in the second that just started.
-      return Promise.all([1, 2, 3].map(() => rateLimit(candidate, 2, 1)));
-    });
-    expect(result.filter(Boolean)).toHaveLength(2);
+  // The sliding window, at chosen instants (app.rate_limit_hit_at, the database owner only):
+  // no test waits for the wall clock. In the past, so its 2-day cleanup touches no live bucket.
+  const minute = 60;
+  const boundary = Date.parse("2020-01-01T00:00:00Z") / 1000; // a multiple of every window
+  const at = (seconds: number) => new Date((boundary + seconds) * 1000);
+  async function hitAt(name: string, max: number, window: number, seconds: number) {
+    const [row] = await fixtureDb()<{ allowed: boolean }[]>`
+      select app.rate_limit_hit_at(${rateLimitBucketHash(name)}, ${max}, ${window}, ${at(seconds)})
+        as allowed
+    `;
+    return row?.allowed === true;
+  }
+  async function burst(name: string, max: number, window: number, instants: number[]) {
+    const results: boolean[] = [];
+    for (const seconds of instants) results.push(await hitAt(name, max, window, seconds));
+    return results;
+  }
 
-    await sleep(await untilNextSecond());
-    expect(await rateLimit(name, 2, 1)).toBe(true);
+  it("lets through the same number of hits wherever a window boundary falls", async () => {
+    // Six hits a second apart, max 5 a minute: before, across and after a boundary.
+    for (const start of [-30, -3, -1, 0, 10]) {
+      const name = bucket(`boundary${start}`);
+      const results = await burst(
+        name,
+        5,
+        minute,
+        [0, 1, 2, 3, 4, 5].map((i) => start + i),
+      );
+      expect(results, `burst starting at ${start} s`).toEqual([
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+      ]);
+    }
+  });
+
+  it("forgets the previous window gradually, as it slides out", async () => {
+    const name = bucket("slide");
+    // The previous minute was used up (5 of 5)…
+    expect(await burst(name, 5, minute, [-50, -40, -30, -20, -10])).toEqual(Array(5).fill(true));
+    // …half a minute later half of it still counts: 2.5 → two more hits, then refused.
+    expect(await burst(name, 5, minute, [30, 31, 32])).toEqual([true, true, false]);
+  });
+
+  it("starts over after two quiet windows and keeps only the windows still needed", async () => {
+    const name = bucket("quiet");
+    expect(await burst(name, 2, minute, [0, 1, 2])).toEqual([true, true, false]);
+    // Two minutes later the old minute is out of range.
+    expect(await burst(name, 2, minute, [125, 126])).toEqual([true, true]);
     const rows = await windows(name);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]?.count).toBe(1);
-  }, 20_000);
+    expect(rows.map((row) => row.window_start.toISOString())).toEqual([at(120).toISOString()]);
+  });
+
+  it("refuses an instant that is missing (the wrapper always passes the clock)", async () => {
+    await expect(fixtureDb()`select app.rate_limit_hit_at('x', 1, 60, null)`).rejects.toMatchObject(
+      { code: "22023" },
+    );
+    // Not callable by the app's roles: only app.rate_limit_hit is.
+    await expect(
+      withAnonymous((tx) => tx`select app.rate_limit_hit_at('x', 1, 60, now())`),
+    ).rejects.toMatchObject({ code: "42501" });
+  });
 
   it("is callable before authentication, as anon", async () => {
     const [row] = await withAnonymous(

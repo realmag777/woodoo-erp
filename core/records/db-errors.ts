@@ -13,6 +13,8 @@ import { RecordError } from "./errors";
 const constraintMessageKeys: Readonly<Record<string, string>> = {
   core_custom_fields_limit: "errors.customFields.tooManyFields",
   core_settings_series_numbered: "settings.errors.seriesCounters",
+  core_profiles_last_admin: "users.errors.lastAdmin",
+  core_role_permissions_admin_kept: "users.errors.adminRoleKept",
 };
 
 /** The i18n key of a named database refusal, or null. */

@@ -138,8 +138,17 @@ describe("supabaseGateway", () => {
 
   describe("verifyRecovery", () => {
     it("exchanges the link's token hash for a recovery session", async () => {
-      expect(await supabaseGateway(fake.client).verifyRecovery("hash")).toEqual({ ok: true });
+      expect(await supabaseGateway(fake.client).verifyRecovery("hash", "recovery")).toEqual({
+        ok: true,
+      });
       expect(fake.auth.verifyOtp).toHaveBeenCalledWith({ type: "recovery", token_hash: "hash" });
+    });
+
+    it("exchanges a password-setup link's token hash as an invite", async () => {
+      expect(await supabaseGateway(fake.client).verifyRecovery("hash", "invite")).toEqual({
+        ok: true,
+      });
+      expect(fake.auth.verifyOtp).toHaveBeenCalledWith({ type: "invite", token_hash: "hash" });
     });
 
     it("fails for an expired link", async () => {
@@ -147,7 +156,7 @@ describe("supabaseGateway", () => {
         data: null,
         error: apiError(403, "otp_expired"),
       });
-      expect(await supabaseGateway(fake.client).verifyRecovery("hash")).toEqual({
+      expect(await supabaseGateway(fake.client).verifyRecovery("hash", "recovery")).toEqual({
         ok: false,
         code: "otp_expired",
         status: 403,
@@ -156,7 +165,9 @@ describe("supabaseGateway", () => {
 
     it("fails when no session comes back", async () => {
       fake.auth.verifyOtp.mockResolvedValueOnce({ data: { session: null }, error: null });
-      expect((await supabaseGateway(fake.client).verifyRecovery("hash")).ok).toBe(false);
+      expect((await supabaseGateway(fake.client).verifyRecovery("hash", "recovery")).ok).toBe(
+        false,
+      );
     });
   });
 

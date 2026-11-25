@@ -11,7 +11,7 @@ import { createSlots, type Slots } from "../slots";
 import { moduleContext } from "./context";
 import { ModuleError } from "./errors";
 import { resolveOrder } from "./order";
-import type { ModuleStateStore } from "./state";
+import type { ModuleStateChange, ModuleStateStore } from "./state";
 import type { ModuleApiMap, ModuleManifest, ModuleWithApi } from "./types";
 import { checkUniqueness, validateManifest } from "./validate";
 
@@ -20,6 +20,7 @@ export interface ModuleInfo {
   readonly name: string;
   readonly version: string;
   readonly dependencies: readonly string[];
+  /** Effective: stored (or default) enabled, and every dependency enabled. */
   readonly enabled: boolean;
 }
 
@@ -43,8 +44,9 @@ export interface ModuleRegistry<Ctx> {
    * enabled module depends on it (disable those first) or when one of its dependencies is
    * disabled (enable those first). `ctx` is who makes the change; the store checks it (the
    * Postgres store writes as that actor, so RLS refuses it without the `modules` capability).
+   * Returns the store's operation (one per change, undoable) when the Postgres store wrote one.
    */
-  setEnabled(id: string, enabled: boolean, ctx: Ctx): Promise<void>;
+  setEnabled(id: string, enabled: boolean, ctx: Ctx): Promise<ModuleStateChange>;
   /** Reloads the enabled state from the store (another process may have changed it). */
   refresh(): Promise<void>;
   /** Events that enabled modules declare deliverable to webhooks. */
@@ -122,8 +124,9 @@ export async function createModuleRegistry<Ctx>(
         throw new ModuleError("module_has_enabled_dependents", { module: id, dependents });
       }
     }
-    await stateStore.setEnabled(id, wanted, ctx);
+    const change = await stateStore.setEnabled(id, wanted, ctx);
     await refresh();
+    return change;
   };
 
   await refresh();

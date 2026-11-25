@@ -33,10 +33,3 @@ export function IssueText({ id, messages }: { id?: string; messages?: readonly s
     </p>
   );
 }
-
-/** Moves the focus to the first invalid input of a form after the error renders (13.5). */
-export function focusFirstInvalid(form: HTMLFormElement | null): void {
-  requestAnimationFrame(() => {
-    form?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus();
-  });
-}

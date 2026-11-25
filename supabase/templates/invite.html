@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- Password-setup e-mail for a user an administrator created (Settings > Users), sent by
+     Supabase Auth (supabase/config.toml). Texts are copies of messages/es.json and
+     messages/en.json "email.invite"; tests/i18n/email-templates.test.ts fails when they drift
+     apart. The link goes to /reset-password, which checks the token only when the password is
+     submitted. -->
+<html>
+  <body style="font-family: Arial, sans-serif; line-height: 1.5; color: #141822">
+    <h1 style="font-size: 20px">WooDoo</h1>
+
+    <div lang="es">
+      <p>
+        Te han dado acceso a WooDoo. Abre el enlace para elegir tu contraseña. Caduca en una hora.
+      </p>
+      <p>
+        <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=invite"
+          >Elegir mi contraseña</a
+        >
+      </p>
+      <p>Si no esperabas este correo, ignóralo: sin contraseña nadie puede entrar con tu cuenta.</p>
+    </div>
+
+    <hr />
+
+    <div lang="en">
+      <p>
+        You have been given access to WooDoo. Open the link to choose your password. It expires in
+        one hour.
+      </p>
+      <p>
+        <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=invite"
+          >Choose my password</a
+        >
+      </p>
+      <p>
+        If you did not expect this email, ignore it: without a password nobody can sign in with your
+        account.
+      </p>
+    </div>
+  </body>
+</html>

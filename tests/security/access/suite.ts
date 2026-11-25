@@ -4,7 +4,8 @@
 // offers); the outcome is observed through the services, directly in the database under RLS
 // with the role's claims, and through the HTTP surface (CSV route, form server action). Adding a
 // model adds its cases. Hand-written parts are only the seeding of models whose rows cannot be
-// inserted generically (core.user needs an auth user).
+// inserted generically (core.user needs an auth user; a module state, a module id; a role
+// permission, a declared subject) and the update of models whose title is not free text.
 import { randomUUID } from "node:crypto";
 
 import { withActor, type Actor, type Tx } from "@/core/db";
@@ -45,7 +46,8 @@ export function expectedAccess(definition: ModelDefinition, role: Role): Record<
     get: level >= rank.read,
     export: level >= rank.read,
     create: level >= rank.write && canCreate(definition),
-    update: level >= rank.write,
+    // A model written only through its own service refuses the generic paths, admin included.
+    update: level >= rank.write && !definition.serviceWrites,
     delete: level >= rank.delete && canDelete(definition),
   };
 }
@@ -155,6 +157,31 @@ interface Seeded {
   readonly restore?: () => Promise<void>;
 }
 
+/** A tag for the rows the suite seeds into core tables, removed by `restore`. */
+const seedTag = `zz_acc_${randomUUID().replace(/-/g, "").slice(0, 8)}`;
+let seedCount = 0;
+const nextSeedName = () => `${seedTag}_${++seedCount}`;
+
+/**
+ * The update the suite asks of a model: its title for most; for models whose title is an
+ * identity that never changes (a module id, a permission's subject), a field people do change.
+ */
+const updatePatches: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
+  "core.module_state": { enabled: false },
+  "core.role_permission": { level: "read" },
+};
+
+export function updatePatch(definition: ModelDefinition, role: Role): Record<string, unknown> {
+  return {
+    ...(updatePatches[definition.subject] ?? { [definition.titleField]: `Cambio ${role}` }),
+  };
+}
+
+/** Whether the form submission changes the title (false: it sends `updatePatch` instead). */
+export function formChangesTitle(definition: ModelDefinition): boolean {
+  return !(definition.subject in updatePatches);
+}
+
 /** Models whose rows need more than an insert (hand-written, DIRECTRICES 14.1). */
 const seeders: Readonly<Record<string, () => Promise<Seeded>>> = {
   "core.user": async () => {
@@ -175,6 +202,45 @@ const seeders: Readonly<Record<string, () => Promise<Seeded>>> = {
       restore: async () => {
         await asSystem(
           (tx) => tx`update app.core_settings set company_name = ${name} where id = ${id}`,
+        );
+      },
+    };
+  },
+  // The state row of a module id no real module uses.
+  "core.module_state": async () => {
+    const [row] = await asSystem(
+      (tx) => tx<{ id: string }[]>`
+        insert into app.core_module_state (module_id, enabled)
+        values (${nextSeedName()}, true)
+        returning id::text
+      `,
+    );
+    return {
+      id: (row as { id: string }).id,
+      restore: async () => {
+        await asSystem(
+          (tx) => tx`delete from app.core_module_state where module_id like ${`${seedTag}_%`}`,
+        );
+      },
+    };
+  },
+  // A role permission on a fixture subject, as the permission sync writes them.
+  "core.role_permission": async () => {
+    const subject = nextSeedName();
+    const [row] = await asSystem(async (tx) => {
+      await tx`insert into app.core_permission_subjects (subject, kind) values (${subject}, 'model')`;
+      return tx<{ id: string }[]>`
+        insert into app.core_role_permissions (role, subject, kind, level, source)
+        values ('readonly', ${subject}, 'model', 'none', 'default')
+        returning id::text
+      `;
+    });
+    return {
+      id: (row as { id: string }).id,
+      restore: async () => {
+        // The role rows go with their subject (cascade).
+        await asSystem(
+          (tx) => tx`delete from app.core_permission_subjects where subject like ${`${seedTag}_%`}`,
         );
       },
     };

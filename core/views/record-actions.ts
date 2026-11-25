@@ -70,10 +70,17 @@ function readFormValues(
   return { values, fieldErrors };
 }
 
-/** A record-service refusal as form state: field issues under their fields, else one message. */
+/** Field name of an issue about the record as a whole (a named database rule). */
+const RECORD_ISSUE = "values";
+
+/**
+ * A record-service refusal as form state: field issues under their fields, else one message —
+ * also for an issue about the whole record (e.g. the last active admin), which no field shows.
+ */
 function saveErrorState(error: unknown, context: ViewContext): SaveFormState {
   if (error instanceof RecordError && error.code === "invalid" && error.issues.length > 0) {
     const fieldErrors: Record<string, string[]> = {};
+    const recordErrors: string[] = [];
     for (const issue of error.issues) {
       const params = Object.fromEntries(
         Object.entries(issue.params ?? {}).map(([name, value]) => [
@@ -81,7 +88,12 @@ function saveErrorState(error: unknown, context: ViewContext): SaveFormState {
           typeof value === "number" ? context.formatters.number(value) : String(value),
         ]),
       );
-      (fieldErrors[issue.field] ??= []).push(context.t(issue.messageKey, params));
+      const text = context.t(issue.messageKey, params);
+      if (issue.field === RECORD_ISSUE) recordErrors.push(text);
+      else (fieldErrors[issue.field] ??= []).push(text);
+    }
+    if (Object.keys(fieldErrors).length === 0) {
+      return { status: "error", formError: recordErrors.join(" ") };
     }
     return { status: "error", fieldErrors, formError: context.t("errors.records.invalid") };
   }
@@ -329,6 +341,11 @@ export async function previewUndoForView(
       ),
     });
   }
+  const notes = [
+    ...new Set(
+      preview.sideEffects.map((effect) => context.t(effect.messageKey, { ...effect.params })),
+    ),
+  ];
   return {
     status: "ready",
     token: preview.token,
@@ -336,6 +353,7 @@ export async function previewUndoForView(
     expiresAt: preview.expiresAt?.toISOString(),
     items,
     overwrites,
+    ...(notes.length > 0 ? { notes } : {}),
   };
 }
 

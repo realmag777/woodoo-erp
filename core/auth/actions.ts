@@ -81,7 +81,7 @@ export async function forgotPasswordAction(_previous: AuthFormState, formData: F
 export async function resetPasswordAction(_previous: AuthFormState, formData: FormData) {
   const facts = await requestFacts();
   if (!facts) return refused;
-  const input = fields(formData, ["tokenHash", "password", "confirm"]);
+  const input = fields(formData, ["tokenHash", "kind", "password", "confirm"]);
   return finish(await resetPasswordFlow(input, facts, await liveDeps()));
 }
 

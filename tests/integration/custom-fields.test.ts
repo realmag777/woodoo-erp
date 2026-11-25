@@ -513,6 +513,8 @@ describe.skipIf(skipDb)("custom fields", () => {
     // The grant lives only inside this transaction (rolled back), so no other test sees it.
     const outcome = await fixtureDb()
       .begin(async (tx) => {
+        // A fixture grant (audited table): written as a system job, then the person acts.
+        await tx`select set_config('app.actor_type', 'system', true)`;
         await tx`
           insert into app.core_role_permissions (role, subject, kind, level, source)
           values ('manager', 'custom_fields', 'capability', 'write', 'override')
@@ -691,6 +693,8 @@ describe.skipIf(skipDb)("custom fields", () => {
       const sql = fixtureDb();
       const refused = await sql
         .begin(async (tx) => {
+          // A fixture grant (audited table): written as a system job, then the person acts.
+          await tx`select set_config('app.actor_type', 'system', true)`;
           await tx`
             insert into app.core_role_permissions (role, subject, kind, level, source)
             values ('manager', 'custom_fields', 'capability', 'write', 'override')

@@ -200,6 +200,23 @@ function sameCounters(
   return [...keys].every((key) => a[key] === b[key]);
 }
 
+/** The counters of every series, by code: what a page saw when it loaded the series. */
+export type SeriesCounters = Readonly<Record<string, Readonly<Record<string, number>>>>;
+
+export function seriesCountersOf(series: readonly InvoiceSeries[]): SeriesCounters {
+  return Object.fromEntries(series.map((item) => [item.code, item.next_number]));
+}
+
+/** Whether two counter snapshots name the same series with the same counters. */
+export function sameSeriesCounters(a: SeriesCounters, b: SeriesCounters): boolean {
+  const codes = new Set([...Object.keys(a), ...Object.keys(b)]);
+  return [...codes].every((code) => {
+    const left = a[code];
+    const right = b[code];
+    return left !== undefined && right !== undefined && sameCounters(left, right);
+  });
+}
+
 /** The number a series gives `number` in `year`: F{YYYY}- with padding 4 → "F2026-0001". */
 export function formatInvoiceNumber(
   series: Pick<InvoiceSeries, "prefix" | "padding">,

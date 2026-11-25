@@ -85,6 +85,13 @@ export interface ModelDefinition {
   readonly permissions?: Readonly<Partial<Record<Exclude<Role, "admin">, PermissionLevel>>>;
   /** May access keys (MCP, REST) be granted this model? Default true (2.6). */
   readonly keyAccess?: boolean;
+  /**
+   * Written only through its own core service (a module toggle, a role override), which keeps
+   * rules the generic paths do not know: forms, change-set previews (MCP, REST, bulk) and the
+   * generic record service refuse it; the service saves with `{ internal: true }`. Undo of
+   * the service's operations works as for any model.
+   */
+  readonly serviceWrites?: boolean;
   /** Base path of the model's pages: list at the path, record at `<path>/<id>`. */
   readonly recordPath?: string;
   /** Columns that are not fields (see DataColumnDef), by column name. */

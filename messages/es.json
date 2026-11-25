@@ -127,7 +127,9 @@
       "hint": "Al menos {min} caracteres, con letras y números.",
       "submit": "Guardar la contraseña",
       "linkInvalid": "El enlace no es válido o ha caducado. Pide uno nuevo.",
-      "requestNew": "Pedir un enlace nuevo"
+      "requestNew": "Pedir un enlace nuevo",
+      "setupTitle": "Elige tu contraseña",
+      "setupDescription": "Elige la contraseña con la que entrarás en WooDoo."
     },
     "home": {
       "greeting": "Hola, {name}",
@@ -177,6 +179,12 @@
       "intro": "Has pedido restablecer la contraseña de WooDoo. Abre el enlace para crear una contraseña nueva. Caduca en una hora.",
       "action": "Crear una contraseña nueva",
       "ignore": "Si no lo has pedido tú, ignora este correo: tu contraseña no cambia."
+    },
+    "invite": {
+      "subject": "Tu acceso a WooDoo",
+      "intro": "Te han dado acceso a WooDoo. Abre el enlace para elegir tu contraseña. Caduca en una hora.",
+      "action": "Elegir mi contraseña",
+      "ignore": "Si no esperabas este correo, ignóralo: sin contraseña nadie puede entrar con tu cuenta."
     }
   },
   "changes": {
@@ -213,7 +221,14 @@
         "moved": "Campo «{field}» movido",
         "deleted": "Campo «{field}» eliminado"
       },
-      "ownProfile": "Perfil propio actualizado"
+      "ownProfile": "Perfil propio actualizado",
+      "userCreated": "Usuario creado",
+      "userDeactivated": "Usuario desactivado",
+      "userReactivated": "Usuario reactivado",
+      "moduleEnabled": "Módulo {module} activado",
+      "moduleDisabled": "Módulo {module} desactivado",
+      "moduleRegistered": "Módulo {module} registrado",
+      "roleOverride": "Permiso {permission} del rol {role} cambiado"
     }
   },
   "models": {
@@ -230,7 +245,8 @@
         "updated_at": "Actualizado"
       },
       "help": {
-        "is_active": "Un usuario inactivo no puede iniciar sesión."
+        "is_active": "Un usuario inactivo no puede entrar. Desactivarlo termina sus sesiones y desactiva sus claves de acceso.",
+        "role": "Quien puede editar usuarios puede cambiar cualquier rol, incluido el suyo: es un derecho de administración."
       },
       "roles": {
         "admin": "Administración",
@@ -284,6 +300,47 @@
         "logo_path": "Logotipo",
         "inactive": "inactiva",
         "logoSet": "Logotipo subido"
+      }
+    },
+    "core_module_state": {
+      "singular": "Estado de módulo",
+      "plural": "Estados de módulos",
+      "fields": {
+        "module_id": "Módulo",
+        "enabled": "Activado",
+        "updated_at": "Actualizado"
+      },
+      "sections": {
+        "state": "Estado"
+      }
+    },
+    "core_role_permission": {
+      "singular": "Permiso de rol",
+      "plural": "Permisos de roles",
+      "fields": {
+        "role": "Rol",
+        "subject": "Permiso",
+        "kind": "Tipo",
+        "level": "Nivel",
+        "source": "Origen",
+        "updated_at": "Actualizado"
+      },
+      "kinds": {
+        "model": "Registros",
+        "capability": "Capacidad"
+      },
+      "levels": {
+        "none": "Ninguno",
+        "read": "Ver",
+        "write": "Editar",
+        "delete": "Eliminar"
+      },
+      "sources": {
+        "default": "Por defecto",
+        "override": "Cambiado por un administrador"
+      },
+      "sections": {
+        "permission": "Permiso"
       }
     }
   },
@@ -616,8 +673,27 @@
     },
     "modules": {
       "description": "Activa o desactiva los módulos instalados.",
-      "pendingTitle": "Gestor de módulos en preparación",
-      "pendingText": "Aquí podrás activar y desactivar módulos."
+      "emptyTitle": "No hay módulos instalados",
+      "emptyText": "Los módulos añaden páginas y herramientas (contactos, productos, ventas…). Los módulos instalados aparecen aquí.",
+      "version": "versión {version}",
+      "dependencies": "Necesita:",
+      "dependents": "Lo necesitan:",
+      "none": "ninguno",
+      "on": "Activado",
+      "off": "Desactivado",
+      "switch": "{name} activado",
+      "enableTitle": "¿Activar {name}?",
+      "disableTitle": "¿Desactivar {name}?",
+      "needsDependencies": "Activa antes los módulos que necesita: {modules}.",
+      "hasDependents": "Estos módulos lo necesitan y están activados: {modules}. Desactívalos antes.",
+      "disableText": "Sus páginas, opciones de menú, herramientas y automatismos se detienen al momento. Sus datos se conservan y puedes volver a activarlo.",
+      "cancel": "Cancelar",
+      "disableConfirm": "Desactivar {name}",
+      "enabledDone": "Módulo activado.",
+      "disabledDone": "Módulo desactivado.",
+      "undoRefused": "Ahora no se puede deshacer: otros módulos dependen de este cambio. Actívalos o desactívalos antes.",
+      "undoEnables": "Activa el módulo {module}.",
+      "undoDisables": "Desactiva el módulo {module}."
     },
     "errors": {
       "invalid": "Revisa los datos de esta lista.",
@@ -638,7 +714,61 @@
       "seriesNumbered": "La serie {code} ya ha numerado facturas y no se puede eliminar.",
       "seriesCounters": "Una serie que ya ha numerado facturas no se puede eliminar ni retroceder su numeración.",
       "labelTooManyLanguages": "Escribe el nombre en {max} idiomas como máximo.",
-      "countersFixed": "La numeración de una serie solo la avanza la facturación; no se cambia desde aquí."
+      "countersFixed": "La numeración de una serie solo la avanza la facturación; no se cambia desde aquí.",
+      "seriesReloaded": "Se han numerado facturas mientras editabas: las series se han vuelto a cargar. Revísalas y guarda de nuevo."
+    }
+  },
+  "users": {
+    "adminNote": "Editar usuarios es un derecho de administración: quien puede editar usuarios puede dar a cualquiera, incluido a sí mismo, cualquier rol.",
+    "create": {
+      "button": "Crear usuario",
+      "title": "Crear usuario",
+      "description": "La persona entra con este correo. No hay registro abierto: los usuarios se crean aquí.",
+      "email": "Correo electrónico",
+      "displayName": "Nombre",
+      "role": "Rol",
+      "roleHelp": "Lo que la persona puede ver y hacer.",
+      "locale": "Idioma",
+      "access": "Acceso",
+      "accessInvite": "Enviar un correo para elegir la contraseña",
+      "accessPassword": "Poner una contraseña ahora",
+      "accessInviteHelp": "La persona recibe un correo con un enlace para elegir su contraseña. Caduca en una hora.",
+      "accessPasswordHelp": "Entrega la contraseña a la persona de forma segura.",
+      "password": "Contraseña",
+      "passwordHelp": "Al menos {min} caracteres, con letras y números.",
+      "cancel": "Cancelar",
+      "submit": "Crear usuario",
+      "created": "Usuario creado. Ya puede entrar.",
+      "invited": "Usuario creado. Le hemos enviado un correo para elegir su contraseña."
+    },
+    "actions": {
+      "sendReset": "Restablecer contraseña",
+      "resetSent": "Correo para restablecer la contraseña enviado.",
+      "deactivate": "Desactivar",
+      "reactivate": "Reactivar",
+      "deactivateTitle": "¿Desactivar a {name}?",
+      "deactivateText": "Todas las sesiones de esta persona terminan al momento y no puede entrar; sus claves de acceso dejan de funcionar. Puedes reactivarla más tarde, pero las sesiones terminadas no vuelven y sus claves siguen desactivadas hasta que ella las reactive.",
+      "deactivateConfirm": "Desactivar usuario",
+      "reactivateTitle": "¿Reactivar a {name}?",
+      "reactivateText": "La persona puede volver a entrar. Las sesiones terminadas no vuelven y sus claves de acceso siguen desactivadas hasta que ella las reactive.",
+      "reactivateConfirm": "Reactivar usuario",
+      "cancel": "Cancelar",
+      "deactivated": "Usuario desactivado. Sus sesiones han terminado.",
+      "reactivated": "Usuario reactivado."
+    },
+    "errors": {
+      "emailTaken": "Ya hay un usuario con este correo.",
+      "weakPassword": "Esta contraseña es demasiado débil. Usa una más larga con letras y números.",
+      "lastAdmin": "Es el último administrador activo: no se puede desactivar ni cambiar de rol. Haz antes administrador a otra persona.",
+      "adminRoleKept": "El rol de administración siempre conserva la gestión de usuarios, para que siempre haya alguien que pueda gestionarlos.",
+      "rateLimited": "Demasiados cambios en poco tiempo. Espera unos minutos y vuelve a intentarlo.",
+      "accountFailed": "No hemos podido crear la cuenta. Inténtalo de nuevo en un momento.",
+      "emailFailed": "No hemos podido enviar el correo. Inténtalo de nuevo en un momento.",
+      "inactive": "Este usuario está desactivado. Reactívalo primero."
+    },
+    "undo": {
+      "reactivates": "El usuario puede volver a entrar. Las sesiones terminadas no vuelven y sus claves de acceso siguen desactivadas hasta que las reactive.",
+      "deactivates": "El usuario sale de todas sus sesiones al momento y sus claves de acceso quedan desactivadas."
     }
   }
 }

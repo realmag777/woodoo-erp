@@ -26,6 +26,8 @@ export interface AccessKeyInfo {
   readonly lastUsedAt: Date | null;
   readonly expiresAt: Date | null;
   readonly revokedAt: Date | null;
+  /** Set when the owner was deactivated; only the owner re-enables the key (reenableKey). */
+  readonly disabledAt: Date | null;
 }
 
 export interface CreatedKey {
@@ -45,6 +47,7 @@ interface KeyRow {
   last_used_at: Date | null;
   expires_at: Date | null;
   revoked_at: Date | null;
+  disabled_at: Date | null;
 }
 
 function toInfo(row: KeyRow): AccessKeyInfo {
@@ -59,6 +62,7 @@ function toInfo(row: KeyRow): AccessKeyInfo {
     lastUsedAt: row.last_used_at,
     expiresAt: row.expires_at,
     revokedAt: row.revoked_at,
+    disabledAt: row.disabled_at,
   };
 }
 
@@ -120,7 +124,7 @@ export async function createKey(
             ${generated.secretHash}, ${tx.json(input.permissions)}, ${input.expiresAt}
           )
           returning id, user_id, type, name, prefix, permissions, created_at, last_used_at,
-            expires_at, revoked_at
+            expires_at, revoked_at, disabled_at
         `;
       });
       if (!row) throw new Error("insert returned no row");
@@ -138,7 +142,7 @@ export async function createKey(
 
 /**
  * The actor a presented key acts as, or null: wrong format, wrong type, unknown prefix, wrong
- * secret, revoked, expired, or owner deactivated. Runs before authentication (role anon); the
+ * secret, revoked, expired, disabled (its owner was deactivated), or owner inactive. Runs before authentication (role anon); the
  * secret is compared in constant time against the stored hash.
  */
 export async function verifyKey(
@@ -194,13 +198,36 @@ export async function revokeKey(actor: Actor, keyId: string): Promise<boolean> {
   }
 }
 
+/**
+ * Re-enables a key that was disabled when its owner was deactivated (DIRECTRICES 2.6): only the
+ * owner, in person and active again (the database checks the same). False when not found, not
+ * disabled or not allowed. The key pages of stages 7 and 8 offer it.
+ */
+export async function reenableKey(actor: Actor, keyId: string): Promise<boolean> {
+  if (!keyIdSchema.safeParse(keyId).success || actor.kind !== "human") return false;
+  try {
+    const rows = await withActor(
+      actor,
+      (tx) => tx`
+        update app.core_access_keys set disabled_at = null
+        where id = ${keyId} and user_id = ${actor.userId} and disabled_at is not null
+        returning id
+      `,
+    );
+    return rows.length === 1;
+  } catch (error) {
+    if (isDbError(error, dbErrorCodes.insufficientPrivilege)) return false;
+    throw error;
+  }
+}
+
 /** The acting person's own keys, newest first. Never the hash. */
 export async function listOwnKeys(actor: Actor): Promise<AccessKeyInfo[]> {
   const rows = await withActor(
     actor,
     (tx) => tx<KeyRow[]>`
       select id, user_id, type, name, prefix, permissions, created_at, last_used_at, expires_at,
-        revoked_at
+        revoked_at, disabled_at
       from app.core_access_keys
       where user_id = ${actor.userId}
       order by created_at desc

@@ -88,3 +88,27 @@ export async function displayNameOf(userId: string): Promise<string | undefined>
   `;
   return row?.display_name;
 }
+
+/** Active profiles with the admin role (the last-admin test runs only when it is the demo one). */
+export async function activeAdminCount(): Promise<number> {
+  const [row] = await db()<{ n: number }[]>`
+    select count(*)::int as n from app.core_profiles where role = 'admin' and is_active
+  `;
+  return row?.n ?? 0;
+}
+
+/** Forgets one rate-limit bucket (stored as the sha256 of its name, core/rate-limit). */
+export async function clearRateLimit(bucketHash: string): Promise<void> {
+  await db()`delete from app.core_rate_limits where bucket = ${bucketHash}`;
+}
+
+/**
+ * Removes the accounts a run created through the UI (e-mails `<tag>-…`). Their profiles go with
+ * them (foreign key); the profile table is audited: a system job.
+ */
+export async function deleteUsersByTag(tag: string): Promise<void> {
+  await db().begin(async (tx) => {
+    await tx`select set_config('app.actor_type', 'system', true)`;
+    await tx`delete from auth.users where email like ${`${tag}-%`}`;
+  });
+}

@@ -7,6 +7,7 @@ import es from "../messages/es.json";
 
 import {
   clearAuthLimits,
+  exhaustSignInLimit,
   field,
   forgedResetPath,
   closeHelpers,
@@ -88,15 +89,24 @@ test("an empty or malformed form shows field errors and calls nothing", async ({
   expect(posted).toBe(false);
 });
 
-test("the sign-in rate limit refuses with a localized message", async ({ page }) => {
+test("the sign-in rate limit lets the first attempts through", async ({ page }) => {
   const email = `limite-${test.info().project.name}@woodoo.test`;
   await clearAuthLimits(email);
   await page.goto("/login");
-
+  // As many as the limit allows (a sliding window: wherever a boundary falls).
   for (let i = 0; i < 5; i += 1) {
     await attempt(page, email, demoPassword);
     await expect(formAlert(page)).toHaveText(es.auth.errors.invalidCredentials);
   }
+  await clearAuthLimits(email);
+});
+
+test("the sign-in rate limit refuses with a localized message", async ({ page }) => {
+  const email = `limite-lleno-${test.info().project.name}@woodoo.test`;
+  // The limit already used up, independent of the clock.
+  await clearAuthLimits(email);
+  await exhaustSignInLimit(email);
+  await page.goto("/login");
   await attempt(page, email, demoPassword);
   await expect(formAlert(page)).toHaveText(es.auth.errors.rateLimited);
   await expect(page).toHaveURL(/\/login/);

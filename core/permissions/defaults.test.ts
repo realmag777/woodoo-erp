@@ -151,6 +151,8 @@ describe("default role permissions", () => {
     expect(keyAllowed).toEqual({
       audit: false,
       bulk: true,
+      "core.module_state": false,
+      "core.role_permission": false,
       "core.settings": false,
       "core.user": false,
       "crm.contact": true,

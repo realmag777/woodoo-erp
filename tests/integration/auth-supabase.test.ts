@@ -167,12 +167,16 @@ describe.skipIf(skipDb)("Supabase Auth through the gateway and the proxy refresh
     }
   });
 
-  it("refuses a recovery link that was never issued", async () => {
-    const result = await supabaseGateway(createAuthClientWith(jar().adapter)).verifyRecovery(
-      "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-    );
-    expect(result.ok).toBe(false);
-  });
+  it.each(["recovery", "invite"] as const)(
+    "refuses a %s link that was never issued",
+    async (kind) => {
+      const result = await supabaseGateway(createAuthClientWith(jar().adapter)).verifyRecovery(
+        "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        kind,
+      );
+      expect(result.ok).toBe(false);
+    },
+  );
 
   it("signs out and clears the cookies; signing out again is harmless", async () => {
     const local = jar();

@@ -6,7 +6,12 @@ import { expect, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import postgres from "postgres";
 
-import { resetConfirmBuckets, resetRequestBuckets, signInBuckets } from "../../core/auth/limits";
+import {
+  authLimits,
+  resetConfirmBuckets,
+  resetRequestBuckets,
+  signInBuckets,
+} from "../../core/auth/limits";
 import es from "../../messages/es.json";
 import seed from "../../supabase/seed-users.json";
 
@@ -52,6 +57,30 @@ export async function clearAuthLimits(...emails: string[]): Promise<void> {
   ]);
   const hashes = [...new Set(buckets.map(({ bucket }) => sha256(bucket)))];
   await db()`delete from app.core_rate_limits where bucket in ${db()(hashes)}`;
+}
+
+/**
+ * Puts the sign-in limit of one e-mail from this machine at its maximum (authLimits.signInEmailIp):
+ * the current and the previous window of the sliding limiter are both full, so the next attempt
+ * is refused whatever the clock says. Clear it again with clearAuthLimits(email).
+ */
+export async function exhaustSignInLimit(email: string): Promise<void> {
+  const limit = authLimits.signInEmailIp;
+  // The e-mail + IP bucket of signInBuckets, for every address a local browser comes from.
+  const hashes = localIps.map((ip) =>
+    sha256((signInBuckets(email.toLowerCase(), ip)[0] as { bucket: string }).bucket),
+  );
+  await db()`
+    insert into app.core_rate_limits (bucket, window_start, count)
+    select h.bucket, w.start, ${limit.max}
+    from unnest(${db().array(hashes)}::text[]) as h(bucket),
+      lateral (
+        select to_timestamp(floor(extract(epoch from clock_timestamp()) / ${limit.windowSeconds})
+          * ${limit.windowSeconds}) - make_interval(secs => ${limit.windowSeconds} * k) as start
+        from generate_series(0, 1) as k
+      ) as w
+    on conflict (bucket, window_start) do update set count = excluded.count
+  `;
 }
 
 export const loginTexts = es.auth.login;

@@ -91,7 +91,16 @@ export interface ModelAdapter {
     ids: readonly string[],
     options?: { readonly lock?: boolean },
   ): Promise<readonly AdapterRecord[]>;
-  insert(tx: Tx, values: FieldValues): Promise<AdapterRecord>;
+  /**
+   * Inserts a record. `options.internal` (core services only, after their own checks) also
+   * inserts into a model whose generic create is off, with the record's id when it comes from
+   * elsewhere (`options.id`, e.g. a profile's Auth account).
+   */
+  insert(
+    tx: Tx,
+    values: FieldValues,
+    options?: { readonly id?: string; readonly internal?: boolean },
+  ): Promise<AdapterRecord>;
   /** Null when the row is not visible or not writable for the actor. */
   update(tx: Tx, id: string, patch: FieldValues): Promise<AdapterRecord | null>;
   /** Sets `deleted_at` (models soft-delete; a REST DELETE is a soft delete). */
@@ -103,6 +112,11 @@ export interface ModelAdapter {
   restore(tx: Tx, id: string, columns: FieldValues): Promise<AdapterRecord | null>;
   /** Undo of a create: status `cancelled` where the model has one; default soft delete. */
   cancelCreate?(tx: Tx, id: string): Promise<AdapterRecord | null>;
+  /**
+   * False when a created record can be neither cancelled nor soft-deleted (e.g. a user's
+   * profile): undo of its creation is refused at preview. Default: it can.
+   */
+  readonly cancelsCreate?: boolean;
   /** Default "restore". `before` / `after` are the operation's values of the changed columns. */
   undoStrategy?(record: AdapterRecord, before: FieldValues, after: FieldValues): UndoStrategy;
   /** An i18n key when the record may no longer change (issued invoice, 9.2); else null. */

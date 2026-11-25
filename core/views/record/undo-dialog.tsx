@@ -120,6 +120,15 @@ export function UndoDialog({
                 </>
               ) : null}
             </Alert>
+            {view.notes && view.notes.length > 0 ? (
+              <Alert variant="info">
+                <ul className="flex flex-col gap-1">
+                  {view.notes.map((note, index) => (
+                    <li key={index}>{note}</li>
+                  ))}
+                </ul>
+              </Alert>
+            ) : null}
             <div className="flex flex-col gap-3">
               {(view.items ?? []).map((item, index) => (
                 <section key={index} className="rounded-md border border-border">

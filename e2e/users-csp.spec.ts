@@ -91,6 +91,29 @@ test("users list, filters, record form, toast and undo dialog raise no CSP viola
   await dialog.getByRole("button", { name: /Deshacer en 1 registro/ }).click();
   await expect(dialog).toBeHidden();
 
+  // User administration (2.6b): the deactivate confirmation, opened and cancelled.
+  const actions = es.users.actions;
+  await page.getByRole("button", { name: actions.deactivate }).click();
+  const confirm = page.getByRole("dialog", {
+    name: actions.deactivateTitle.replace("{name}", target.displayName),
+  });
+  await expect(confirm.getByText(actions.deactivateText)).toBeVisible();
+  await confirm.getByRole("button", { name: actions.cancel }).click();
+  await expect(confirm).toBeHidden();
+
+  // "Create user": the dialog and its selects, closed without creating anyone.
+  const create = es.users.create;
+  await page.goto("/settings/users");
+  await page.getByRole("button", { name: create.button }).first().click();
+  const form = page.getByRole("dialog", { name: create.title });
+  await form.getByRole("combobox", { name: new RegExp(`^${create.role}`) }).click();
+  await page.getByRole("option", { name: es.models.core_user.roles.warehouse }).click();
+  await form.getByRole("combobox", { name: new RegExp(`^${create.access}`) }).click();
+  await page.getByRole("option", { name: create.accessPassword }).click();
+  await expect(form.getByText(create.accessPasswordHelp)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(form).toBeHidden();
+
   expect(problems).toEqual([]);
 });
 

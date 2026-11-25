@@ -43,11 +43,15 @@ export async function saveTaxRatesAction(rates: unknown): Promise<SettingsSaveSt
   return saveTaxRatesForView(await getEngine(), actor, rates, context);
 }
 
-export async function saveInvoiceSeriesAction(series: unknown): Promise<SettingsSaveState> {
+/** `loaded`: the counters the page showed, so a stale page reloads instead of failing. */
+export async function saveInvoiceSeriesAction(
+  series: unknown,
+  loaded: unknown,
+): Promise<SettingsSaveState> {
   const { actor } = await requireUser();
   const context = await viewContext();
   if (!(await sameOrigin())) return { status: "error", message: context.t("views.errors.generic") };
-  return saveInvoiceSeriesForView(await getEngine(), actor, series, context);
+  return saveInvoiceSeriesForView(await getEngine(), actor, series, context, loaded);
 }
 
 export async function uploadLogoAction(

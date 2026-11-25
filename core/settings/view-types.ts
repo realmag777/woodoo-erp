@@ -15,4 +15,6 @@ export interface SettingsSaveState {
   readonly issues?: Readonly<Record<string, readonly string[]>>;
   /** Changes on every completed save, so the client reacts to each one. */
   readonly savedAt?: number;
+  /** The stored data changed meanwhile: the page reloads it (invoice series). */
+  readonly reload?: boolean;
 }

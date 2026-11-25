@@ -17,11 +17,18 @@ import { Input } from "@/core/ui/input";
 import { Label } from "@/core/ui/label";
 import { Switch } from "@/core/ui/switch";
 import type { ApplyUndoAction, PreviewUndoAction } from "@/core/views/record/undo-dialog";
+import { useFocusFirstInvalid } from "@/core/views/use-focus-first-invalid";
 
-import { checkInvoiceSeries, formatInvoiceNumber, type InvoiceSeries } from "../rules";
+import {
+  checkInvoiceSeries,
+  formatInvoiceNumber,
+  seriesCountersOf,
+  type InvoiceSeries,
+  type SeriesCounters,
+} from "../rules";
 import type { SettingsSaveState } from "../view-types";
 
-import { focusFirstInvalid, IssueText, issuesByPath, useIssueText } from "./issues";
+import { IssueText, issuesByPath, useIssueText } from "./issues";
 import { useUndoToast } from "./use-undo-toast";
 
 interface Row {
@@ -60,7 +67,8 @@ export function InvoiceSeriesEditor({
   series: readonly InvoiceSeries[];
   /** The current year, for the example numbers. */
   year: number;
-  save: (series: InvoiceSeries[]) => Promise<SettingsSaveState>;
+  /** `loaded`: the counters on screen; a stale page gets `reload` back instead of a failure. */
+  save: (series: InvoiceSeries[], loaded: SeriesCounters) => Promise<SettingsSaveState>;
   previewUndo: PreviewUndoAction;
   applyUndo: ApplyUndoAction;
 }) {
@@ -69,14 +77,32 @@ export function InvoiceSeriesEditor({
   const issueText = useIssueText();
   const router = useRouter();
   const formRef = React.useRef<HTMLFormElement>(null);
+  const focusFirstInvalid = useFocusFirstInvalid(formRef);
   const [rows, setRows] = React.useState<Row[]>(() => rowsOf(series));
   // New series from the server (after a save or an undo) replace the rows; the undo dialog
-  // stays mounted, so the toast's "Undo" still opens it.
+  // stays mounted, so the toast's "Undo" still opens it. After a reload (invoicing numbered a
+  // series while the page was open) the person's edits stay, with the numbered flags renewed.
   const seriesKey = JSON.stringify(series);
   const [loaded, setLoaded] = React.useState(seriesKey);
+  const [reloading, setReloading] = React.useState(false);
   if (loaded !== seriesKey) {
     setLoaded(seriesKey);
-    setRows(rowsOf(series));
+    if (reloading) {
+      setReloading(false);
+      const numbered = new Set(
+        series.filter((item) => Object.keys(item.next_number).length > 0).map((item) => item.code),
+      );
+      setRows((list) => {
+        const kept = list.map((row) => ({ ...row, numbered: numbered.has(row.code) }));
+        // A series numbered meanwhile stays: back on the list if it was removed here.
+        const missing = rowsOf(series)
+          .filter((row) => row.numbered && !kept.some((other) => other.code === row.code))
+          .map((row) => ({ ...row, key: `reloaded-${row.code}` }));
+        return [...kept, ...missing];
+      });
+    } else {
+      setRows(rowsOf(series));
+    }
   }
   const [state, setState] = React.useState<SettingsSaveState>({ status: "idle" });
   const [pending, startTransition] = React.useTransition();
@@ -100,13 +126,17 @@ export function InvoiceSeriesEditor({
     const check = checkInvoiceSeries(list);
     if (!check.ok) {
       setState({ status: "error", issues: issuesByPath(check.issues, issueText) });
-      focusFirstInvalid(formRef.current);
+      focusFirstInvalid();
       return;
     }
     startTransition(async () => {
-      const result = await save(check.value);
+      const result = await save(check.value, seriesCountersOf(series));
       setState(result);
-      if (result.status === "error") focusFirstInvalid(formRef.current);
+      if (result.reload) {
+        setReloading(true);
+        router.refresh();
+      }
+      if (result.status === "error") focusFirstInvalid();
       if (result.status === "saved" && result.operationId) {
         offer(t("saved"), result.operationId);
         router.refresh();

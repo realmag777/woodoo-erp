@@ -276,10 +276,11 @@ otp_expiry = 3600
 subject = "Restablecer la contraseña de WooDoo · Reset your WooDoo password"
 content_path = "./supabase/templates/recovery.html"
 
-# Uncomment to customize email template
-# [auth.email.template.invite]
-# subject = "You have been invited"
-# content_path = "./supabase/templates/invite.html"
+# The password-setup e-mail of a user an administrator creates (Settings > Users, stage 2.6b):
+# same pattern as the recovery e-mail, texts from messages/*.json "email.invite".
+[auth.email.template.invite]
+subject = "Tu acceso a WooDoo · Your WooDoo access"
+content_path = "./supabase/templates/invite.html"
 
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]

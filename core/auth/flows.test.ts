@@ -322,7 +322,7 @@ describe("resetPasswordFlow", () => {
     const { deps: d, hits } = deps();
     const outcome = await resetPasswordFlow(input, facts, d);
     expect(outcome).toEqual({ kind: "redirect", to: noticePaths.resetDone });
-    expect(d.auth.verifyRecovery).toHaveBeenCalledWith(linkHash);
+    expect(d.auth.verifyRecovery).toHaveBeenCalledWith(linkHash, "recovery");
     expect(d.auth.updatePassword).toHaveBeenCalledWith(strong);
     expect(d.auth.signOut).toHaveBeenCalledWith("global");
     expect(hits.map((h) => h.bucket)).toEqual(["auth:reset-confirm:ip:203.0.113.7"]);
@@ -338,6 +338,20 @@ describe("resetPasswordFlow", () => {
       state: { status: "error", formError: "linkInvalid" },
     });
     expect(d.auth.updatePassword).not.toHaveBeenCalled();
+  });
+
+  it("verifies a password-setup link as an invite (a user an administrator created)", async () => {
+    const { deps: d } = deps();
+    const outcome = await resetPasswordFlow({ ...input, kind: "invite" }, facts, d);
+    expect(outcome).toEqual({ kind: "redirect", to: noticePaths.resetDone });
+    expect(d.auth.verifyRecovery).toHaveBeenCalledWith(linkHash, "invite");
+  });
+
+  it("refuses an unknown link type as an invalid link", async () => {
+    const { deps: d } = deps();
+    const outcome = await resetPasswordFlow({ ...input, kind: "signup" }, facts, d);
+    expect(outcome.kind === "state" && outcome.state.formError).toBe("linkInvalid");
+    expect(d.auth.verifyRecovery).not.toHaveBeenCalled();
   });
 
   it("refuses a malformed token as an invalid link", async () => {

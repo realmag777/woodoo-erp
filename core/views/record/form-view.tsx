@@ -20,6 +20,7 @@ import { Form } from "@/core/ui/field";
 import { toast } from "@/core/ui/toast";
 
 import { initialSaveState, type SaveFormState } from "../save-state";
+import { useFocusFirstInvalid } from "../use-focus-first-invalid";
 
 import { UndoDialog, type ApplyUndoAction, type PreviewUndoAction } from "./undo-dialog";
 
@@ -80,12 +81,9 @@ export function FormView(props: FormViewProps) {
     state.status === "error" ? Object.keys(state.fieldErrors ?? {}).length : 0;
 
   // On submit with errors, focus moves to the first invalid field (design.md 13.5): after the
-  // client validation of a blocked submit, and after server field errors are shown.
-  const focusFirstInvalid = React.useCallback(() => {
-    requestAnimationFrame(() => {
-      formRef.current?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus();
-    });
-  }, []);
+  // client validation of a blocked submit, and after server field errors are shown — each time
+  // once the render that marks the fields has been committed.
+  const focusFirstInvalid = useFocusFirstInvalid(formRef);
   React.useEffect(() => {
     if (fieldErrorCount > 0) focusFirstInvalid();
   }, [state, fieldErrorCount, focusFirstInvalid]);
@@ -205,8 +203,12 @@ export function FormView(props: FormViewProps) {
               disabled={pending}
               focusableWhenDisabled
               aria-busy={pending}
-              // Also the target of an Enter in a field (implicit submission clicks it).
-              onClick={focusFirstInvalid}
+              // Also the target of an Enter in a field (implicit submission clicks it). Errors
+              // already on screen block the submit: back to the first of them. Errors this click
+              // finds, Base UI focuses itself; a valid form keeps the focus where it is.
+              onClick={() => {
+                if (formRef.current?.querySelector("[aria-invalid='true']")) focusFirstInvalid();
+              }}
               className="flex-1 md:flex-none"
             >
               {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}

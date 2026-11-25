@@ -85,13 +85,17 @@ test("a sales user changes their own language on My profile, sees it at once, an
   }
 });
 
-test("a sales user cannot open company settings: permission denied, no data", async ({ page }) => {
+test("a sales user cannot open any settings page but My profile: permission denied, no data", async ({
+  page,
+}) => {
   await signIn(page, demoUser("sales"));
   for (const path of [
     "/settings/company",
     "/settings/languages",
     "/settings/taxes",
     "/settings/invoice-series",
+    "/settings/users",
+    "/settings/custom-fields",
     "/settings/modules",
   ]) {
     await page.goto(path);

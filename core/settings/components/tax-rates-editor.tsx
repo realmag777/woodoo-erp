@@ -15,11 +15,12 @@ import { Button } from "@/core/ui/button";
 import { Input } from "@/core/ui/input";
 import { Label } from "@/core/ui/label";
 import type { ApplyUndoAction, PreviewUndoAction } from "@/core/views/record/undo-dialog";
+import { useFocusFirstInvalid } from "@/core/views/use-focus-first-invalid";
 
 import { basisPointsOf, checkTaxRates, percentOf, type TaxRate } from "../rules";
 import type { SettingsSaveState } from "../view-types";
 
-import { focusFirstInvalid, IssueText, issuesByPath, useIssueText } from "./issues";
+import { IssueText, issuesByPath, useIssueText } from "./issues";
 import { useUndoToast } from "./use-undo-toast";
 
 interface Row {
@@ -63,6 +64,7 @@ export function TaxRatesEditor({
   const t = useTranslations("settings.taxes");
   const tf = useTranslations("views.form");
   const formRef = React.useRef<HTMLFormElement>(null);
+  const focusFirstInvalid = useFocusFirstInvalid(formRef);
   const issueText = useIssueText();
   const router = useRouter();
   const [rows, setRows] = React.useState<Row[]>(() => rowsOf(rates, locale));
@@ -97,13 +99,13 @@ export function TaxRatesEditor({
         status: "error",
         issues: { ...(check.ok ? {} : issuesByPath(check.issues, issueText)), ...unreadable },
       });
-      focusFirstInvalid(formRef.current);
+      focusFirstInvalid();
       return;
     }
     startTransition(async () => {
       const result = await save(check.value);
       setState(result);
-      if (result.status === "error") focusFirstInvalid(formRef.current);
+      if (result.status === "error") focusFirstInvalid();
       if (result.status === "saved" && result.operationId) {
         offer(t("saved"), result.operationId);
         router.refresh();

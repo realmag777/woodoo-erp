@@ -174,6 +174,10 @@ export interface ListViewProps {
   /** Path of the CSV route of this model. */
   readonly exportPath: string;
   readonly context: ViewContext;
+  /** The page's own actions in the header (e.g. "Create user" where the generic create is off). */
+  readonly actions?: React.ReactNode;
+  /** A notice under the header, e.g. what a right means. */
+  readonly notice?: React.ReactNode;
 }
 
 export async function ListView({
@@ -184,6 +188,8 @@ export async function ListView({
   basePath,
   exportPath,
   context,
+  actions,
+  notice,
 }: ListViewProps) {
   const { t } = context;
   const schema = await engine.resolver.getModelSchema(subject, actor);
@@ -257,8 +263,10 @@ export async function ListView({
               {t("views.list.export")}
             </a>
           ) : null}
+          {actions}
         </div>
       </div>
+      {notice}
 
       <div className="flex flex-wrap items-center gap-2">
         <SearchBox

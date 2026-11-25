@@ -1,15 +1,25 @@
 // One user (core.user, docs/design.md 11.3, 11.4): the generic record page with its form. The
-// `list` param carries the list's filters back (only list params are kept).
+// `list` param carries the list's filters back (only list params are kept). Whoever administers
+// users also gets the password reset e-mail, deactivate / reactivate (core/users), and the
+// reminder that this right is admin-equivalent.
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
+import { z } from "zod";
+
 import { requireUser } from "@/core/auth/session";
+import type { Actor } from "@/core/db";
 import { listInputFromSearchParams, searchParamsOf } from "@/core/data/query";
+import type { Engine } from "@/core/engine";
+import { Alert } from "@/core/ui/alert";
+import { UserAdminActions } from "@/core/users/components/user-admin-actions";
+import { canManageUsers, USER_SUBJECT } from "@/core/users/service";
 import { viewContext } from "@/core/views/format";
 import { RecordView } from "@/core/views/record/record-view";
 
 import { getEngine } from "@/app/_server/engine";
 import { applyUndoAction, previewUndoAction, saveRecordAction } from "@/app/_server/record-actions";
+import { sendPasswordResetAction, setUserActiveAction } from "@/app/_server/users-actions";
 
 export const instant = false;
 
@@ -36,6 +46,17 @@ function listQueryOf(raw: string | string[] | undefined): string | undefined {
   return query || undefined;
 }
 
+/** Name and active flag of a user the actor administers, or null (no right, no such user). */
+async function adminView(engine: Engine, actor: Actor, id: string) {
+  if (!z.uuid().safeParse(id).success || !(await canManageUsers(actor))) return null;
+  const found = await engine.data.get(actor, USER_SUBJECT, id);
+  if (!found) return null;
+  return {
+    name: String(found.record.values.display_name ?? ""),
+    active: found.record.values.is_active === true,
+  };
+}
+
 export default async function UserPage({
   params,
   searchParams,
@@ -47,11 +68,12 @@ export default async function UserPage({
     params,
     searchParams,
   ]);
+  const admin = await adminView(engine, actor, id);
   return (
     <RecordView
       engine={engine}
       actor={actor}
-      subject="core.user"
+      subject={USER_SUBJECT}
       id={id}
       basePath="/settings/users"
       listQuery={listQueryOf(query.list)}
@@ -59,6 +81,20 @@ export default async function UserPage({
       save={saveRecordAction}
       previewUndo={previewUndoAction}
       applyUndo={applyUndoAction}
+      actions={
+        admin ? (
+          <UserAdminActions
+            userId={id}
+            name={admin.name}
+            active={admin.active}
+            setActive={setUserActiveAction}
+            sendReset={sendPasswordResetAction}
+            previewUndo={previewUndoAction}
+            applyUndo={applyUndoAction}
+          />
+        ) : null
+      }
+      notice={admin ? <Alert variant="warning">{context.t("users.adminNote")}</Alert> : null}
     />
   );
 }

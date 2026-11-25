@@ -130,7 +130,7 @@ describe.skipIf(skipDb)("row level security on the core tables", () => {
     // Profiles are audited (core.user, 2.4): every write needs an operation of the same actor.
     // A person without write on core.user cannot open one, so their own edit passes RLS and is
     // then stopped by the audit trigger; role and status are stopped earlier by the guard.
-    it("lets a user's own name and locale through RLS, but never their role or status", async () => {
+    it("lets a user's own name and locale through RLS, only under profile_self, never their role or status", async () => {
       await expect(
         withActor(
           sales.actor,
@@ -138,7 +138,7 @@ describe.skipIf(skipDb)("row level security on the core tables", () => {
         ),
       ).rejects.toMatchObject({
         ...refused,
-        message: expect.stringMatching(/outside an operation/),
+        message: expect.stringMatching(/profile_self operation/),
       });
       await expect(
         withActor(
@@ -282,27 +282,38 @@ describe.skipIf(skipDb)("row level security on the core tables", () => {
       expect(updated).toEqual([]);
     });
 
-    it("lets an admin write overrides but never default rows", async () => {
+    it("lets an admin write overrides only inside an operation, never default rows", async () => {
       const subject = uniqueSubject("t_cap");
       await grantSubject(subject, "capability", {});
       try {
-        await withActor(
-          admin.actor,
-          (tx) =>
-            tx`insert into app.core_role_permissions (role, subject, kind, level, source) values ('sales', ${subject}, 'capability', 'write', 'override')`,
-        );
+        // RLS lets the admin's override through; the audit trigger wants an operation (the
+        // record service: core/permissions/overrides.ts).
+        await expect(
+          withActor(
+            admin.actor,
+            (tx) =>
+              tx`insert into app.core_role_permissions (role, subject, kind, level, source) values ('sales', ${subject}, 'capability', 'write', 'override')`,
+          ),
+        ).rejects.toMatchObject({ code: "42501", message: expect.stringMatching(/operation/) });
         await expect(
           withActor(
             admin.actor,
             (tx) =>
               tx`insert into app.core_role_permissions (role, subject, kind, level, source) values ('manager', ${subject}, 'capability', 'write', 'default')`,
           ),
-        ).rejects.toMatchObject(refused);
+        ).rejects.toMatchObject({ code: "42501", message: expect.stringMatching(/row-level/) });
         await expect(
           withActor(
             admin.actor,
             (tx) =>
               tx`update app.core_role_permissions set level = 'write' where role = 'sales' and subject = 'users'`,
+          ),
+        ).rejects.toMatchObject(refused);
+        // Rows are never deleted by a person (no grant): the sync owns the set of rows.
+        await expect(
+          withActor(
+            admin.actor,
+            (tx) => tx`delete from app.core_role_permissions where subject = ${subject}`,
           ),
         ).rejects.toMatchObject(refused);
       } finally {
@@ -315,7 +326,8 @@ describe.skipIf(skipDb)("row level security on the core tables", () => {
         update app.core_role_permissions set kind = 'model', level = 'delete', source = 'override'
         where role = 'admin' and subject = 'users'
       `;
-      await expect(withActor(admin.actor, flip)).rejects.toMatchObject({ code: "23503" });
+      // A row keeps its role, subject and kind (app.core_role_permissions_guard).
+      await expect(withActor(admin.actor, flip)).rejects.toMatchObject(refused);
       await expect(
         withActor(
           admin.actor,
@@ -554,6 +566,8 @@ describe.skipIf(skipDb)("row level security through app.can on a model table", (
 
     await fixtureDb()
       .begin(async (tx) => {
+        // Fixture grants (audited table): written as a system job, then each person acts.
+        await tx`select set_config('app.actor_type', 'system', true)`;
         await tx`
           insert into app.core_permission_subjects (subject, kind) values ('zz_rls_fixture', 'model')
         `;

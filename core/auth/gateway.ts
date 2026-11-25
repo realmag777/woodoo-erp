@@ -37,11 +37,8 @@ export function supabaseGateway(supabase: SupabaseClient): AuthGateway {
       );
       return error ? failure(error) : { ok: true };
     },
-    async verifyRecovery(tokenHash) {
-      const { data, error } = await supabase.auth.verifyOtp({
-        type: "recovery",
-        token_hash: tokenHash,
-      });
+    async verifyRecovery(tokenHash, kind) {
+      const { data, error } = await supabase.auth.verifyOtp({ type: kind, token_hash: tokenHash });
       return error || !data.session ? failure(error) : { ok: true };
     },
     async updatePassword(password) {

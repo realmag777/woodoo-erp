@@ -120,9 +120,9 @@ test("builds the Settings navigation from the slot, on desktop and on a phone", 
     await expect(page.getByRole("link", { name: s.nav.back })).toBeHidden();
   }
 
-  // The modules section exists until the module manager arrives (2.6b).
+  // The module manager: no module installed yet, its empty state.
   await page.goto("/settings/modules");
-  await expect(page.getByText(s.modules.pendingTitle)).toBeVisible();
+  await expect(page.getByText(s.modules.emptyTitle)).toBeVisible();
 });
 
 test("edits company data: a wrong NIF is refused with a localized message, then saved and undone", async ({

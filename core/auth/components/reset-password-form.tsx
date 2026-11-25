@@ -10,7 +10,7 @@ import { Input } from "@/core/ui/input";
 
 import { resetPasswordAction } from "../actions";
 import { initialFormState, type AuthErrorKey } from "../form-state";
-import { firstIssue, newPasswordSchema, passwordPolicy } from "../schemas";
+import { firstIssue, newPasswordSchema, passwordPolicy, type PasswordLinkType } from "../schemas";
 
 import { FormAlert } from "./form-alert";
 import { useValidationText } from "./messages";
@@ -22,7 +22,14 @@ const spentLinkErrors: ReadonlySet<AuthErrorKey> = new Set([
   "resetFailed",
 ]);
 
-export function ResetPasswordForm({ tokenHash }: { tokenHash: string }) {
+export function ResetPasswordForm({
+  tokenHash,
+  kind,
+}: {
+  tokenHash: string;
+  /** A password reset or the password-setup e-mail of a new user. */
+  kind: PasswordLinkType;
+}) {
   const t = useTranslations("auth");
   const tc = useTranslations("common");
   const { text, fieldErrors } = useValidationText();
@@ -55,6 +62,7 @@ export function ResetPasswordForm({ tokenHash }: { tokenHash: string }) {
       ) : null}
       <p className="text-xs text-muted-foreground">{tc("requiredNote")}</p>
       <input type="hidden" name="tokenHash" value={tokenHash} />
+      <input type="hidden" name="kind" value={kind} />
       <Field name="password" validate={(value) => text(firstIssue(newPasswordSchema, value))}>
         <FieldLabel required>{t("reset.password")}</FieldLabel>
         <Input type="password" autoComplete="new-password" aria-required="true" />

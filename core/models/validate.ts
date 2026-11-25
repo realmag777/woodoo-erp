@@ -149,6 +149,7 @@ const definitionSchema = z.strictObject({
     .optional(),
   permissions: levelByRole.optional(),
   keyAccess: z.boolean().optional(),
+  serviceWrites: z.boolean().optional(),
   recordPath: z
     .string()
     .regex(/^\/[a-z0-9/_-]*$/)

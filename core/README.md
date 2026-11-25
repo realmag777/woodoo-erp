@@ -200,6 +200,45 @@ The shared foundation of WooDoo. It knows nothing about specific modules (DIRECT
 - A database refusal named by constraint maps to its message (`records/db-errors.ts`): the custom
   field limit at apply time is reported as "too many fields".
 
-Planned next: users admin and the module manager (2.6b), then the app shell.
+## Users admin, module manager, audited permissions (stage 2.6b)
+
+- Database (`supabase/migrations/20261128120000_*`):
+  - profiles get the Settings default language (`locale` default `app.default_language()`);
+    without write on `core.user` a person's own change needs a `profile_self` operation or its
+    undo (`app.current_operation_is_self`, in the profile guard);
+  - `app.core_profiles_deactivated` (after `is_active` goes false, any path) deletes the user's
+    `auth.sessions` and sets `disabled_at` on their access keys; `app.core_profiles_last_admin`
+    refuses deactivating, demoting or deleting the last active admin (constraint name
+    `core_profiles_last_admin`, under a transaction lock);
+  - access keys: `disabled_at`, cleared only by the owner in person (`reenableKey`); a disabled key
+    is not usable (`app.access_key_lookup`, `app.can`);
+  - `app.core_module_state` and `app.core_role_permissions`: uuid `id` (natural keys unique),
+    `custom` + GIN, audited as `core.module_state` / `core.role_permission`, never deleted by a
+    person, refused to keys by name; a role permission keeps its role and subject, and the admin
+    role keeps `users` and write on `core.user` (`core_role_permissions_admin_kept`).
+- Models `core.module_state` (`modules/state-model.ts`) and `core.role_permission`
+  (`permissions/model.ts`): admin only, no generic create or delete, key-forbidden
+  (`keyForbiddenSubjects`), covered by the generated access suite.
+- `records/service.ts`: `save(…, { summary })` names the operation in history; `insertInternal`
+  creates a record of a model whose generic create is off (a profile with its Auth account's id,
+  a module state), for core services only. An adapter that cannot cancel a creation
+  (`cancelsCreate: false`) makes the undo of that creation refused at preview.
+- `users/` — `schema.ts` (create input, shared with the browser), `auth-admin.ts` (the Auth admin
+  API in the system jobs `users-create`, `users-password-reset`), `service.ts` (`createUser`,
+  `setUserActive`, `sendPasswordReset`, `canManageUsers`: the `users` capability and write on
+  `core.user`, checked before any system job), `view.ts`, `effects.ts` (what an undo of a
+  (de)activation says), `components/` (create dialog, record actions).
+- `modules/` — `state-writer.ts` (a toggle through the record service: one operation, undoable),
+  `state-sync.ts` (the permission sync gives each installed module its row), `manager.ts` /
+  `view.ts` / `components/module-manager.tsx` (Settings > Modules), `effects.ts` (an undo of a
+  toggle follows the registry rules, refused otherwise). The Postgres store forgets its cache on
+  every `record.core.module_state.saved`.
+- `permissions/overrides.ts` — `setRoleOverride`: one operation per change, undoable.
+- Undo previews show the side effects of `changes.preview.side_effects` as notes (`notes` of
+  `UndoPreviewView`); a refusal about the whole record (field `values`) is the form's message.
+- `/reset-password` also takes `type=invite` (the password-setup e-mail,
+  `supabase/templates/invite.html`).
+
+Planned next: the app shell (2.7).
 
 Core translations live in `messages/` at the repository root.

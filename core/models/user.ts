@@ -1,8 +1,10 @@
 // The core model `core.user`: people's profiles (app.core_profiles) — display name, role,
 // language, active flag; the e-mail is read from Supabase Auth through app.user_email().
 // Only the admin may see or change other people's profiles (default levels: none for every
-// other role), and access keys never carry it (DIRECTRICES 2.6). Users are created through the
-// Auth admin API (2.6) and deactivated, never deleted, so create and delete are off here.
+// other role), and access keys never carry it (DIRECTRICES 2.6). Write on it is
+// admin-equivalent: it sets anyone's role, its own holder's included (the form says so). Users
+// are created through the Auth admin API (core/users) and deactivated, never deleted, so the
+// generic create and delete are off here.
 import { roles } from "../permissions/types";
 
 import { defineModel } from "./define";
@@ -26,6 +28,7 @@ export const userModel = defineModel({
     role: {
       type: "choice",
       label: k("fields.role"),
+      help: k("help.role"),
       required: true,
       options: roles.map((role) => ({ value: role, label: k(`roles.${role}`) })),
     },

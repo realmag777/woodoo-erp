@@ -34,8 +34,10 @@ import {
   fixtureTableName,
   observeCustomFields,
   observeDatabase,
+  formChangesTitle,
   prepareModel,
   sampleValues,
+  updatePatch,
   type Action,
   type ModelFixture,
   type Outcome,
@@ -171,13 +173,13 @@ describe.skipIf(skipDb)("generated access-control suite", () => {
         ),
       ),
     );
-    const titlePatch = { [definition.titleField]: `Cambio ${role}` };
+    const patch = updatePatch(definition, role);
     results.push(
       record(
         "service",
         "update",
         await succeeds(() =>
-          engine.records.save(user.actor, subject, { id: fixture.targetId, values: titlePatch }),
+          engine.records.save(user.actor, subject, { id: fixture.targetId, values: patch }),
         ),
       ),
     );
@@ -231,7 +233,16 @@ describe.skipIf(skipDb)("generated access-control suite", () => {
         form.set(field.key, formatInput(field, value, { locale: "es", timeZone: "Europe/Madrid" }));
       }
     }
-    form.set(definition.titleField, `Formulario ${role}`);
+    if (formChangesTitle(definition)) {
+      form.set(definition.titleField, `Formulario ${role}`);
+    } else {
+      for (const [key, value] of Object.entries(patch)) {
+        if (typeof value === "boolean") {
+          if (value) form.set(key, "on");
+          else form.delete(key);
+        } else form.set(key, String(value));
+      }
+    }
     const state = await saveRecordAction({ status: "idle" }, form);
     results.push(
       record("http", "update", state.status === "saved" || state.status === "unchanged"),
@@ -249,7 +260,13 @@ describe.skipIf(skipDb)("generated access-control suite", () => {
 
   it("covers every registered model, the core's included", () => {
     expect(definitions.map((d) => d.subject)).toEqual(
-      expect.arrayContaining(["core.user", "core.settings", fixtureModel.subject]),
+      expect.arrayContaining([
+        "core.user",
+        "core.settings",
+        "core.module_state",
+        "core.role_permission",
+        fixtureModel.subject,
+      ]),
     );
     expect(actions).toHaveLength(6);
   });

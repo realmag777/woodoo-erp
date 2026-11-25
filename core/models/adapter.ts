@@ -280,6 +280,7 @@ export function createModelAdapter(
     subject: definition.subject,
     validate,
     ...(definition.selfEdit ? { selfFields: definition.selfEdit.fields } : {}),
+    ...(definition.serviceWrites ? { internalOnly: true } : {}),
     ...(loadCustomFields
       ? { prepare: async (tx: Tx) => ({ customFields: await loadCustomFields(tx) }) }
       : {}),
@@ -293,30 +294,34 @@ export function createModelAdapter(
       );
       return rows.map(toRecord);
     },
-    async insert(tx, values) {
-      if (!canCreate(definition)) throw unsupported();
+    async insert(tx, values, insertOptions) {
+      if (!canCreate(definition) && !insertOptions?.internal) throw unsupported();
       checkOwned(values);
+      // The id of a record born elsewhere (a profile's Auth account): internal inserts only.
+      const fixedId = insertOptions?.internal ? insertOptions.id : undefined;
       const columns = Object.keys(values);
-      if (columns.length === 0) {
+      if (columns.length === 0 && fixedId === undefined) {
         return (await one(
           tx,
           sql`insert into ${table} as ${alias} default values returning ${returning}`,
         )) as AdapterRecord;
       }
+      const names = [
+        ...(fixedId === undefined ? [] : [sql`${ident(idColumn)}`]),
+        ...columns.map((c) => sql`${ident(c)}`),
+      ];
+      const params = [
+        ...(fixedId === undefined ? [] : [sql`${fixedId}::uuid`]),
+        ...columns.map((column) =>
+          column === CUSTOM_COLUMN
+            ? sql`${JSON.stringify(customObject(values[column]))}::text::jsonb`
+            : columnValue(column, values[column]),
+        ),
+      ];
       const record = await one(
         tx,
-        sql`insert into ${table} as ${alias} (${join(
-          columns.map((c) => sql`${ident(c)}`),
-          ", ",
-        )})
-          values (${join(
-            columns.map((column) =>
-              column === CUSTOM_COLUMN
-                ? sql`${JSON.stringify(customObject(values[column]))}::text::jsonb`
-                : columnValue(column, values[column]),
-            ),
-            ", ",
-          )})
+        sql`insert into ${table} as ${alias} (${join(names, ", ")})
+          values (${join(params, ", ")})
           returning ${returning}`,
       );
       return record as AdapterRecord;
@@ -360,6 +365,14 @@ export function createModelAdapter(
       // Undo of a create: soft delete even where people may not delete (3.6).
       return markDeleted(tx, id);
     },
+    cancelsCreate:
+      definition.softDelete ||
+      (() => {
+        const status = definition.statusField
+          ? definition.fields[definition.statusField]
+          : undefined;
+        return status?.type === "choice" && status.options.some((o) => o.value === "cancelled");
+      })(),
     ...(definition.lockedReason ? { lockedReason: definition.lockedReason } : {}),
     ...(definition.undoStrategy ? { undoStrategy: definition.undoStrategy } : {}),
   };

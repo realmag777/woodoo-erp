@@ -56,6 +56,21 @@ Tables and writes (DIRECTRICES 2.3, 3.3, 3.4, 3.6):
   (`restore`, `{ compensate }` for stock moves, `{ refuse }`). Events
   `record.<model>.saved` and the filter `changes.preview.side_effects` run inside the write.
 
+UI slots (DIRECTRICES 1.5):
+
+- `ctx.registerSlot(slot, component, { priority, permission, i18nKeys })` — only slots the manifest
+  lists in `slots`. Entries of `settings.sections` (a module's own Settings section, next to the
+  core's Company, Users, Modules…) must pass `i18nKeys`: every key the entry renders (its label,
+  its description), written `<module id>.<key>` — a key of the module's own catalog
+  (`modules/<id>/i18n/*.json`). `tests/i18n/slot-keys.test.ts` checks every registered entry and
+  fails when a key is missing in any language. Give the entry the `permission` of the page it
+  opens; the page checks it again.
+
+Turning modules on and off (DIRECTRICES 1.7): Settings > Modules lists the installed modules from
+the registry, with their dependencies and dependents. A module is disabled only after the enabled
+modules that need it, enabled only after its dependencies; each change is one operation (audited,
+undoable). A disabled module keeps its data and registers nothing at dispatch.
+
 Adding a module: create the folder and add its manifest to the list in `modules/index.ts`.
 Nothing in the core changes. Examples: the fixture modules in `tests/fixtures/modules/`.
 

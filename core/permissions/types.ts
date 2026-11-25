@@ -31,13 +31,16 @@ export const keyForbiddenCapabilities = ["users", "settings", "modules", "audit"
 
 /**
  * Every subject no access key may carry: the admin capabilities, the user records (`core.user`:
- * write on it sets roles) and the company settings (`core.settings`). Mirrored by name in
+ * write on it sets roles), the company settings (`core.settings`), the module states
+ * (`core.module_state`) and the role permissions (`core.role_permission`). Mirrored by name in
  * app.can and in the same check constraint.
  */
 export const keyForbiddenSubjects = [
   ...keyForbiddenCapabilities,
   "core.user",
   "core.settings",
+  "core.module_state",
+  "core.role_permission",
 ] as const;
 
 /**

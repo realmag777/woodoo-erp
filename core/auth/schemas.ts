@@ -57,12 +57,20 @@ export const forgotPasswordSchema = z.object({
   email: emailSchema,
 });
 
+/**
+ * The e-mail links that lead to /reset-password: a password reset ("recovery") and the
+ * password-setup e-mail of a user an administrator created ("invite", core/users).
+ */
+export const passwordLinkTypes = ["recovery", "invite"] as const;
+export type PasswordLinkType = (typeof passwordLinkTypes)[number];
+
 export const resetPasswordSchema = z
   .object({
     // The token_hash from the e-mail link (hex, "pkce_" prefixed for PKCE flows).
     tokenHash: z
       .string(issue("invalid"))
       .check(z.regex(/^[A-Za-z0-9_-]{8,512}$/, issue("invalid"))),
+    kind: z.optional(z.enum(passwordLinkTypes, issue("invalid"))),
     password: newPasswordSchema,
     confirm: z.string(issue("passwordRequired")).check(z.minLength(1, issue("passwordRequired"))),
   })

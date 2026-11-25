@@ -15,7 +15,13 @@ import { authenticate, type SessionRecord } from "./authenticate";
 import type { AuthErrorKey, AuthFormState } from "./form-state";
 import { resetConfirmBuckets, resetRequestBuckets, signInBuckets, type BucketHit } from "./limits";
 import { safeNextPath } from "./next-path";
-import { fieldErrorsOf, forgotPasswordSchema, resetPasswordSchema, signInSchema } from "./schemas";
+import {
+  fieldErrorsOf,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  signInSchema,
+  type PasswordLinkType,
+} from "./schemas";
 
 export type { AuthErrorKey, AuthFormState } from "./form-state";
 
@@ -33,8 +39,8 @@ export interface AuthGateway {
   /** "local" ends this session, "global" every session of the user. Clears the cookies. */
   signOut(scope: "local" | "global"): Promise<void>;
   requestPasswordReset(email: string, redirectTo: string | null): Promise<GatewayResult>;
-  /** Exchanges the e-mail link's token for a short recovery session. */
-  verifyRecovery(tokenHash: string): Promise<GatewayResult>;
+  /** Exchanges the e-mail link's token for a short session (reset or password-setup link). */
+  verifyRecovery(tokenHash: string, kind: PasswordLinkType): Promise<GatewayResult>;
   updatePassword(password: string): Promise<GatewayResult>;
 }
 
@@ -194,8 +200,8 @@ export async function resetPasswordFlow(
   const parsed = resetPasswordSchema.safeParse(raw);
   if (!parsed.success) {
     const fieldErrors = fieldErrorsOf(parsed.error);
-    // A broken token is not something the user can fix in the form.
-    if (fieldErrors.tokenHash) return formError("linkInvalid");
+    // A broken token or link type is not something the user can fix in the form.
+    if (fieldErrors.tokenHash || fieldErrors.kind) return formError("linkInvalid");
     return stay({ status: "error", fieldErrors });
   }
 
@@ -204,7 +210,10 @@ export async function resetPasswordFlow(
     return formError("rateLimited");
   }
 
-  const verified = await deps.auth.verifyRecovery(parsed.data.tokenHash);
+  const verified = await deps.auth.verifyRecovery(
+    parsed.data.tokenHash,
+    parsed.data.kind ?? "recovery",
+  );
   if (!verified.ok) {
     deps.log.info("password change refused", { reason: verified.code ?? "unknown" });
     return formError(isAuthRateLimit(verified) ? "rateLimited" : "linkInvalid");

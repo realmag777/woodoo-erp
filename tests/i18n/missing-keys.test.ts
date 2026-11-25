@@ -100,9 +100,9 @@ const translatorCall = new RegExp(
   String.raw`\b(?:t|translate|tf|tc)\(\s*["'\`](${keyChars})["'\`]`,
   "g",
 );
-/** messageKey: "a.b" and the error key maps ({ code: "errors.x.y" }). */
+/** messageKey: "a.b", the error key maps ({ code: "errors.x.y" }) and named refusals. */
 const keyLiteral = new RegExp(
-  String.raw`(?:messageKey:\s*|:\s*)["'](errors\.[\w.]+|validation\.[\w.]+|settings\.errors\.[\w.]+|operations\.summary\.[\w.]+)["']`,
+  String.raw`(?:messageKey:\s*|:\s*)["'](errors\.[\w.]+|validation\.[\w.]+|settings\.errors\.[\w.]+|settings\.modules\.[\w.]+|users\.(?:errors|undo)\.[\w.]+|operations\.summary\.[\w.]+)["']`,
   "g",
 );
 /** Namespaces a file binds translators to. */

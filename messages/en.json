@@ -127,7 +127,9 @@
       "hint": "At least {min} characters, with letters and numbers.",
       "submit": "Save password",
       "linkInvalid": "The link is not valid or has expired. Ask for a new one.",
-      "requestNew": "Ask for a new link"
+      "requestNew": "Ask for a new link",
+      "setupTitle": "Choose your password",
+      "setupDescription": "Choose the password you will sign in to WooDoo with."
     },
     "home": {
       "greeting": "Hello, {name}",
@@ -177,6 +179,12 @@
       "intro": "You asked to reset your WooDoo password. Open the link to create a new password. It expires in one hour.",
       "action": "Create a new password",
       "ignore": "If you did not ask for this, ignore this email: your password does not change."
+    },
+    "invite": {
+      "subject": "Your WooDoo access",
+      "intro": "You have been given access to WooDoo. Open the link to choose your password. It expires in one hour.",
+      "action": "Choose my password",
+      "ignore": "If you did not expect this email, ignore it: without a password nobody can sign in with your account."
     }
   },
   "changes": {
@@ -213,7 +221,14 @@
         "moved": "Field “{field}” moved",
         "deleted": "Field “{field}” deleted"
       },
-      "ownProfile": "Own profile updated"
+      "ownProfile": "Own profile updated",
+      "userCreated": "User created",
+      "userDeactivated": "User deactivated",
+      "userReactivated": "User reactivated",
+      "moduleEnabled": "Module {module} turned on",
+      "moduleDisabled": "Module {module} turned off",
+      "moduleRegistered": "Module {module} registered",
+      "roleOverride": "Permission {permission} of role {role} changed"
     }
   },
   "models": {
@@ -230,7 +245,8 @@
         "updated_at": "Updated"
       },
       "help": {
-        "is_active": "An inactive user cannot sign in."
+        "is_active": "An inactive user cannot sign in. Deactivating ends their sessions and disables their access keys.",
+        "role": "Who can edit users can change any role, their own included: it is an administrator's right."
       },
       "roles": {
         "admin": "Administration",
@@ -284,6 +300,47 @@
         "logo_path": "Logo",
         "inactive": "inactive",
         "logoSet": "Logo uploaded"
+      }
+    },
+    "core_module_state": {
+      "singular": "Module state",
+      "plural": "Module states",
+      "fields": {
+        "module_id": "Module",
+        "enabled": "On",
+        "updated_at": "Updated"
+      },
+      "sections": {
+        "state": "State"
+      }
+    },
+    "core_role_permission": {
+      "singular": "Role permission",
+      "plural": "Role permissions",
+      "fields": {
+        "role": "Role",
+        "subject": "Permission",
+        "kind": "Kind",
+        "level": "Level",
+        "source": "Source",
+        "updated_at": "Updated"
+      },
+      "kinds": {
+        "model": "Records",
+        "capability": "Capability"
+      },
+      "levels": {
+        "none": "None",
+        "read": "Read",
+        "write": "Edit",
+        "delete": "Delete"
+      },
+      "sources": {
+        "default": "Default",
+        "override": "Changed by an administrator"
+      },
+      "sections": {
+        "permission": "Permission"
       }
     }
   },
@@ -616,8 +673,27 @@
     },
     "modules": {
       "description": "Turn installed modules on or off.",
-      "pendingTitle": "Module manager in preparation",
-      "pendingText": "This is where you will turn modules on and off."
+      "emptyTitle": "No modules installed",
+      "emptyText": "Modules add pages and tools (contacts, products, sales…). Installed modules appear here.",
+      "version": "version {version}",
+      "dependencies": "Needs:",
+      "dependents": "Needed by:",
+      "none": "none",
+      "on": "On",
+      "off": "Off",
+      "switch": "{name} enabled",
+      "enableTitle": "Turn on {name}?",
+      "disableTitle": "Turn off {name}?",
+      "needsDependencies": "Turn on first the modules it needs: {modules}.",
+      "hasDependents": "These modules need it and are on: {modules}. Turn them off first.",
+      "disableText": "Its pages, menu items, tools and automations stop at once. Its data is kept, and you can turn it on again.",
+      "cancel": "Cancel",
+      "disableConfirm": "Turn off {name}",
+      "enabledDone": "Module turned on.",
+      "disabledDone": "Module turned off.",
+      "undoRefused": "This cannot be undone now: other modules depend on this change. Turn them on or off first.",
+      "undoEnables": "Turns on the module {module}.",
+      "undoDisables": "Turns off the module {module}."
     },
     "errors": {
       "invalid": "Check the values of this list.",
@@ -638,7 +714,61 @@
       "seriesNumbered": "Series {code} has numbered invoices and cannot be removed.",
       "seriesCounters": "A series that has numbered invoices cannot be removed, nor can its numbering go back.",
       "labelTooManyLanguages": "Write the name in at most {max} languages.",
-      "countersFixed": "Only invoicing moves the numbering of a series; it cannot be changed here."
+      "countersFixed": "Only invoicing moves the numbering of a series; it cannot be changed here.",
+      "seriesReloaded": "Invoices were numbered while you were editing: the series were reloaded. Check them and save again."
+    }
+  },
+  "users": {
+    "adminNote": "Editing users is an administrator's right: whoever can edit users can give anyone, themselves included, any role.",
+    "create": {
+      "button": "Create user",
+      "title": "Create user",
+      "description": "The person gets access with this email. There is no sign-up: users are created here.",
+      "email": "Email",
+      "displayName": "Name",
+      "role": "Role",
+      "roleHelp": "What the person may see and do.",
+      "locale": "Language",
+      "access": "Access",
+      "accessInvite": "Send a password-setup email",
+      "accessPassword": "Set a password now",
+      "accessInviteHelp": "The person gets an email with a link to choose their own password. It expires in one hour.",
+      "accessPasswordHelp": "Give the password to the person in a safe way.",
+      "password": "Password",
+      "passwordHelp": "At least {min} characters, with letters and numbers.",
+      "cancel": "Cancel",
+      "submit": "Create user",
+      "created": "User created. They can sign in now.",
+      "invited": "User created. We sent them an email to choose their password."
+    },
+    "actions": {
+      "sendReset": "Reset password",
+      "resetSent": "Password reset email sent.",
+      "deactivate": "Deactivate",
+      "reactivate": "Reactivate",
+      "deactivateTitle": "Deactivate {name}?",
+      "deactivateText": "Every session of this person ends at once and they cannot sign in; their access keys stop working. You can reactivate them later, but ended sessions do not come back and their keys stay disabled until they re-enable them.",
+      "deactivateConfirm": "Deactivate user",
+      "reactivateTitle": "Reactivate {name}?",
+      "reactivateText": "The person can sign in again. Sessions that ended do not come back, and their access keys stay disabled until they re-enable them.",
+      "reactivateConfirm": "Reactivate user",
+      "cancel": "Cancel",
+      "deactivated": "User deactivated. Their sessions have ended.",
+      "reactivated": "User reactivated."
+    },
+    "errors": {
+      "emailTaken": "There is already a user with this email.",
+      "weakPassword": "This password is too weak. Use a longer one with letters and numbers.",
+      "lastAdmin": "This is the last active administrator: it cannot be deactivated or get another role. Make someone else an administrator first.",
+      "adminRoleKept": "The administrator role always keeps user administration, so there is always someone who can manage users.",
+      "rateLimited": "Too many changes in a short time. Wait a few minutes and try again.",
+      "accountFailed": "We could not create the account. Try again in a moment.",
+      "emailFailed": "We could not send the email. Try again in a moment.",
+      "inactive": "This user is deactivated. Reactivate them first."
+    },
+    "undo": {
+      "reactivates": "The user can sign in again. Sessions that ended do not come back, and their access keys stay disabled until they re-enable them.",
+      "deactivates": "The user is signed out of every session at once and their access keys are disabled."
     }
   }
 }

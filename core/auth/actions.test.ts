@@ -160,7 +160,7 @@ describe("resetPasswordAction", () => {
     expect(await redirectOf(resetPasswordAction(initialFormState, data))).toBe(
       "/login?notice=reset-done",
     );
-    expect(auth.verifyRecovery).toHaveBeenCalledWith(linkHash);
+    expect(auth.verifyRecovery).toHaveBeenCalledWith(linkHash, "recovery");
     expect(auth.updatePassword).toHaveBeenCalledWith(strongValue);
     expect(auth.signOut).toHaveBeenCalledWith("global");
   });
