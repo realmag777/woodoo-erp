@@ -10,7 +10,7 @@ import es from "../messages/es.json";
 import crmEs from "../modules/crm/i18n/es.json";
 
 import { closeHelpers, demoUser, field, signIn } from "./helpers/auth";
-import { closeCrmDb, removeCrmRows, seeded } from "./helpers/crm";
+import { closeCrmDb, dealState, removeCrmRows, seedDeals, seeded } from "./helpers/crm";
 import { runTag } from "./helpers/users";
 
 const v = es.views;
@@ -92,6 +92,34 @@ test("the crm pages raise no CSP violation and no console error", async ({ page 
   const undo = page.getByRole("dialog", { name: v.undo.title });
   await expect(undo.getByText(v.undo.overwriteWarning)).toBeVisible();
   await undo.getByRole("button", { name: v.undo.cancel }).click();
+
+  // The pipeline: a card dragged to the next column (dnd-kit's style attributes and live region),
+  // its toast; My activities; the dashboard with the CRM widgets.
+  const [dealId] = (await seedDeals([`${tag} CSP tablero`], "Nuevo")) as [string];
+  await page.goto("/crm/pipeline");
+  const from = page.locator(`li[data-card="${tag} CSP tablero"]`);
+  const target = page.locator('section[data-stage="Calificado"]');
+  await expect(from).toBeVisible();
+  await expect(target).toBeVisible();
+  const start = await from.boundingBox();
+  const end = await target.boundingBox();
+  if (!start || !end) throw new Error("no boxes");
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  for (let step = 1; step <= 10; step++) {
+    await page.mouse.move(
+      start.x + ((end.x + 60 - start.x) * step) / 10,
+      start.y + ((end.y + 80 - start.y) * step) / 10,
+    );
+  }
+  await page.mouse.up();
+  await expect.poll(async () => (await dealState(dealId))?.stage).toBe("Calificado");
+  await page.goto("/crm/activities/mine");
+  await expect(page.getByRole("heading", { level: 1, name: crmEs.mine.title })).toBeVisible();
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { level: 2, name: crmEs.widgets.openDeals.title }),
+  ).toBeVisible();
 
   expect(problems).toEqual([]);
 });

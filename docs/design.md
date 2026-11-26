@@ -244,7 +244,7 @@ Our policy (`core/security/headers.ts`): scripts only with the per-request nonce
 | zod 4 (in the browser) | Probes `new Function` on first object parse (JIT); the blocked probe is reported as a CSP violation | OK with `jitless` in the browser (`core/lib/zod.ts`); found by the prod CSP test in 2.2b |
 | @supabase/ssr, supabase-js | Server only; never in a client bundle | OK (`e2e/client-bundle.spec.ts`) |
 | react-day-picker 10 (+ date-fns 4, @date-fns/tz) | None (MIT, peer `react >= 16.8`; no runtime style, script, `eval` or `new Function` — checked in 2.7b); `style` attributes only (a visually hidden live region; month animation, which we do not enable, sets `element.style`). We style it with Tailwind and never import its CSS | OK — prod CSP test with the calendar open (`e2e/audit-csp.spec.ts`, 2.7b) |
-| @dnd-kit/core 6 | `style` attributes on drag; hidden live region with `style` attributes | OK — confirm in stage 3 with the CSP test |
+| @dnd-kit/core 6.3 (+ accessibility 3.1, utilities 3.2) | `style` attributes on drag; hidden live region and instructions as React elements with `style` attributes; no `<style>`, `<script>`, `eval` or `new Function` in its builds (checked in 3b) | OK — prod CSP test drags a card on the pipeline (`e2e/crm-csp.spec.ts`, 3b) |
 | Sonner | Toaster injects its stylesheet at runtime without a nonce (sonner issue #394; the fix only ships a static CSS copy) | **Rejected** → Base UI Toast |
 | cmdk `Command.Dialog` / Radix Dialog | `react-remove-scroll` injects `<style>` with a nonce read from a client global | **Not used** → Base UI Dialog + Autocomplete |
 | vaul | Runtime style injection, superseded | **Not used** → Base UI Drawer |

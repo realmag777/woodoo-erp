@@ -10,10 +10,16 @@ import { requireUser } from "@/core/auth/session";
 import { viewContext } from "@/core/views/format";
 import {
   applyUndoForView,
+  deleteRecordFromView,
   previewUndoForView,
   saveRecordFromForm,
 } from "@/core/views/record-actions";
-import type { ApplyUndoState, SaveFormState, UndoPreviewView } from "@/core/views/save-state";
+import type {
+  ApplyUndoState,
+  DeleteState,
+  SaveFormState,
+  UndoPreviewView,
+} from "@/core/views/save-state";
 
 import { getEngine } from "./engine";
 
@@ -30,6 +36,16 @@ export async function saveRecordAction(
   if (!(await sameOrigin()))
     return { status: "error", formError: context.t("views.errors.generic") };
   return saveRecordFromForm(await getEngine(), actor, formData, context);
+}
+
+export async function deleteRecordAction(input: {
+  subject: string;
+  id: string;
+}): Promise<DeleteState> {
+  const { actor } = await requireUser();
+  const context = await viewContext();
+  if (!(await sameOrigin())) return { status: "error", message: context.t("views.errors.generic") };
+  return deleteRecordFromView(await getEngine(), actor, input, context);
 }
 
 export async function previewUndoAction(operationId: string): Promise<UndoPreviewView> {

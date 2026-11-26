@@ -10,6 +10,7 @@ import { resolveModuleRoute } from "../modules/routes";
 
 import {
   corePages,
+  moduleRouteFiles,
   isMalformedRecordPath,
   isProtectedPage,
   isPublicPath,
@@ -227,11 +228,16 @@ describe("malformed record URLs", () => {
             .filter((segment) => !/^\(.*\)$/.test(segment))
             .join("/")}`,
       )
-      .filter((path) => !path.includes("[..."))
       .filter((path) => !(publicPages as readonly string[]).includes(path))
       // A core record page (`<recordPath>/[id]`) is its record path's.
       .map((path) => path.replace(/\/\[id\]$/, ""))
       .sort();
-    expect([...new Set(pages)]).toEqual([...corePages].sort());
+    // The catch-alls are the generic module routes, listed; everything else is a core page.
+    expect(pages.filter((path) => path.includes("[...")).sort()).toEqual(
+      [...moduleRouteFiles].sort(),
+    );
+    expect([...new Set(pages.filter((path) => !path.includes("[...")))]).toEqual(
+      [...corePages].sort(),
+    );
   });
 });

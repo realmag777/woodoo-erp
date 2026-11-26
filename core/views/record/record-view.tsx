@@ -24,8 +24,10 @@ import type { ViewContext } from "../format";
 import { componentOf, SlotOutlet } from "../slot-outlet";
 import { PermissionDenied } from "../states";
 
-import { CreatedNotice } from "./created-notice";
+import { DeleteRecordMenu, type DeleteAction } from "./delete-record";
 import { buildFormData } from "./form-data";
+import { operationParam } from "../operation-param";
+import { OperationNotice } from "./operation-notice";
 import { FormView, type SaveAction } from "./form-view";
 import type { ApplyUndoAction, PreviewUndoAction } from "./undo-dialog";
 
@@ -53,8 +55,13 @@ export interface RecordViewProps {
    * `record.<subject>.tabs` entry shows that tab's content.
    */
   readonly tab?: string;
-  /** The `created` query parameter: the operation that created the record (CreatedNotice). */
+  /** The `created` query parameter: the operation that created the record (OperationNotice). */
   readonly created?: string;
+  /**
+   * Deletes the record (a soft delete through the record service, undoable): offered in the
+   * header's "More actions" menu to people with the delete level on a model that deletes.
+   */
+  readonly remove?: DeleteAction;
 }
 
 /** What a `record.<subject>.tabs` component receives to render its tab's content. */
@@ -65,8 +72,6 @@ export interface RecordTabProps {
   readonly recordId: string;
   readonly context: ViewContext;
 }
-
-const operationIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const tabClass =
   "-mb-px border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
@@ -158,6 +163,15 @@ export async function RecordView(props: RecordViewProps) {
             props={{ subject, recordId: id }}
           />
           {props.actions}
+          {props.remove && schema.access.delete ? (
+            <DeleteRecordMenu
+              subject={subject}
+              recordId={id}
+              title={record.title || t("views.record.untitled")}
+              listPath={basePath}
+              remove={props.remove}
+            />
+          ) : null}
         </div>
       </header>
       <nav
@@ -232,9 +246,10 @@ export async function RecordView(props: RecordViewProps) {
           />
         </div>
       ) : null}
-      <CreatedNotice
-        operationId={props.created && operationIdPattern.test(props.created) ? props.created : null}
-        listPath={basePath}
+      <OperationNotice
+        operationId={operationParam(props.created)}
+        param="created"
+        afterUndo={basePath}
         previewUndo={props.previewUndo}
         applyUndo={props.applyUndo}
       />

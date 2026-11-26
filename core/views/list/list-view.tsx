@@ -27,6 +27,9 @@ import { buttonVariants } from "@/core/ui/button";
 
 import type { ViewContext } from "../format";
 import { SlotOutlet } from "../slot-outlet";
+import { operationParam } from "../operation-param";
+import { OperationNotice } from "../record/operation-notice";
+import type { ApplyUndoAction, PreviewUndoAction } from "../record/undo-dialog";
 import { EmptyState, NoResultsState, PermissionDenied } from "../states";
 
 import { FilterPanel, type FilterDescriptor, type FilterKind } from "./filter-panel";
@@ -179,6 +182,11 @@ export interface ListViewProps {
   readonly notice?: React.ReactNode;
   /** The model's create page (`<basePath>/new`): a "New" button for those who may create. */
   readonly createHref?: string;
+  /**
+   * The undo actions, for the toast after a record was deleted from its page (the address
+   * carries `?deleted=<operation id>`, OperationNotice).
+   */
+  readonly undo?: { readonly previewUndo: PreviewUndoAction; readonly applyUndo: ApplyUndoAction };
 }
 
 export async function ListView({
@@ -192,6 +200,7 @@ export async function ListView({
   actions,
   notice,
   createHref,
+  undo,
 }: ListViewProps) {
   const { t } = context;
   const schema = await engine.resolver.getModelSchema(subject, actor);
@@ -282,6 +291,14 @@ export async function ListView({
         </div>
       </div>
       {notice}
+      {undo ? (
+        <OperationNotice
+          operationId={operationParam(searchParams.deleted)}
+          param="deleted"
+          previewUndo={undo.previewUndo}
+          applyUndo={undo.applyUndo}
+        />
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
         <SearchBox

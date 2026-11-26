@@ -1,11 +1,12 @@
 "use client";
 
-// After a record is created on its own page (the create form goes to the new record with
-// `?created=<operation id>`): the "Created" toast with "Undo" (docs/design.md 13.4), which opens
-// the undo preview of that operation (13.3). The parameter leaves the address at once, so a
-// reload or a shared link does not repeat it. An applied undo cancels the record: back to the list.
-// The record page always renders it (operation or not), so it stays mounted — with its dialog —
-// after the address loses the parameter.
+// After a write that took the person to another page — a record created on its own page (the
+// create form goes to the new record with `?created=<operation id>`), a record deleted from its
+// page (back to the list with `?deleted=<operation id>`): the toast ("Created", "Deleted") with
+// "Undo" (docs/design.md 13.4), which opens the undo preview of that operation (13.3). The
+// parameter leaves the address at once, so a reload or a shared link does not repeat it. The page
+// always renders the notice (operation or not), so it stays mounted — with its dialog — after the
+// address loses the parameter.
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -16,14 +17,18 @@ import { UndoDialog, type ApplyUndoAction, type PreviewUndoAction } from "./undo
 
 const TOAST_WITH_ACTION_MS = 10_000;
 
-export function CreatedNotice({
+export function OperationNotice({
   operationId,
-  listPath,
+  param,
+  afterUndo,
   previewUndo,
   applyUndo,
 }: {
   operationId: string | null;
-  listPath: string;
+  /** The address parameter that carried it, and the toast's text: "created" or "deleted". */
+  param: "created" | "deleted";
+  /** Where to go once the undo is applied (a created record cancelled: its list); else stay. */
+  afterUndo?: string;
   previewUndo: PreviewUndoAction;
   applyUndo: ApplyUndoAction;
 }) {
@@ -37,7 +42,7 @@ export function CreatedNotice({
     if (!operationId || shown.current === operationId) return;
     shown.current = operationId;
     const toastId: string = toast.add({
-      title: t("created"),
+      title: t(param),
       type: "success",
       timeout: TOAST_WITH_ACTION_MS,
       actionProps: {
@@ -49,10 +54,10 @@ export function CreatedNotice({
       },
     });
     const rest = new URLSearchParams(window.location.search);
-    rest.delete("created");
+    rest.delete(param);
     const query = rest.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-  }, [operationId, pathname, router, t]);
+  }, [operationId, param, pathname, router, t]);
 
   return (
     <UndoDialog
@@ -60,7 +65,7 @@ export function CreatedNotice({
       onClose={() => setUndoOf(null)}
       previewUndo={previewUndo}
       applyUndo={applyUndo}
-      onApplied={() => router.push(listPath)}
+      {...(afterUndo ? { onApplied: () => router.push(afterUndo) } : {})}
     />
   );
 }

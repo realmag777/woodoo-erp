@@ -31,6 +31,7 @@ export function UndoDialog({
   previewUndo,
   applyUndo,
   onApplied,
+  returnFocus,
 }: {
   /** The operation to undo; the dialog is open while set. */
   operationId: string | null;
@@ -38,6 +39,11 @@ export function UndoDialog({
   previewUndo: PreviewUndoAction;
   applyUndo: ApplyUndoAction;
   onApplied?: () => void;
+  /**
+   * Where the focus goes when the dialog closes, for a dialog opened from a menu item (whose
+   * trigger Base UI no longer knows): the element, or null to let the dialog decide.
+   */
+  returnFocus?: () => HTMLElement | null;
 }) {
   const t = useTranslations("views.undo");
   const tc = useTranslations("common");
@@ -93,7 +99,11 @@ export function UndoDialog({
 
   return (
     <Dialog open={operationId !== null} onOpenChange={(open) => (open ? undefined : close())}>
-      <DialogContent closeLabel={tc("close")} aria-busy={view === null}>
+      <DialogContent
+        closeLabel={tc("close")}
+        aria-busy={view === null}
+        {...(returnFocus ? { finalFocus: () => returnFocus() ?? true } : {})}
+      >
         <DialogTitle>{t("title")}</DialogTitle>
         {view === null ? (
           <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">

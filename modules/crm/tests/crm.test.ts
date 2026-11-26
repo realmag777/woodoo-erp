@@ -14,7 +14,7 @@ import { createMemoryModuleStateStore } from "@/core/modules";
 import { PermissionError } from "@/core/permissions";
 import { RecordError } from "@/core/records";
 import { createViewContext } from "@/core/views/format";
-import { saveRecordFromForm } from "@/core/views/record-actions";
+import { deleteRecordFromView, saveRecordFromForm } from "@/core/views/record-actions";
 import {
   asSystem,
   closeFixtureDb,
@@ -28,6 +28,7 @@ import {
 import { crmApi } from "../api";
 import { winsDeal } from "../events";
 import { crm } from "../manifest";
+import { myOverdueActivities, openDeals } from "../widgets";
 
 const stages = {
   nuevo: "6a1f0000-0000-4000-8000-000000000001",
@@ -608,6 +609,90 @@ describe.skipIf(skipDb)("crm module", () => {
           (tx) => tx`select app.crm_person_allowed('crm.contact', ${sales.userId}::uuid)`,
         ),
       ).rejects.toMatchObject({ code: "42501" });
+    });
+  });
+
+  describe("dashboard widgets", () => {
+    it("sum the open deals only (not won, lost or deleted), for readers of deals", async () => {
+      const before = (await openDeals(sales.actor)) ?? { count: 0, value: 0 };
+      const company = await contact(sales.actor, {});
+      await deal(sales.actor, { contact: company.record.id, expected_value: 1_000_00 });
+      await deal(sales.actor, { contact: company.record.id, stage: stages.propuesta });
+      await deal(sales.actor, {
+        contact: company.record.id,
+        stage: stages.ganado,
+        expected_value: 5_000_00,
+      });
+      const gone = await deal(sales.actor, { contact: company.record.id, expected_value: 7_00 });
+      await engine.records.remove(manager.actor, "crm.deal", gone.record.id);
+      // The same sums straight from the tables (other test files may add deals meanwhile, so
+      // both are read now rather than compared with `before` alone).
+      const widget = await openDeals(sales.actor);
+      const [direct] = await asSystem(
+        (tx) => tx<{ count: number; value: string }[]>`
+          select count(*)::int as count, coalesce(sum(d.expected_value), 0)::text as value
+          from app.crm_deals d join app.crm_stages s on s.id = d.stage_id
+          where d.deleted_at is null and s.kind = 'open'
+        `,
+      );
+      expect(widget).toEqual({ count: direct?.count, value: Number(direct?.value) });
+      expect(widget?.count).toBeGreaterThanOrEqual(before.count + 2);
+      expect(widget?.value).toBeGreaterThanOrEqual(before.value + 1_000_00);
+      // Warehouse may not read deals: no widget data at all.
+      expect(await openDeals(warehouse.actor)).toBeNull();
+    });
+
+    it("list the person's own overdue activities, oldest first, not done ones only", async () => {
+      const now = new Date("2026-06-01T10:00:00Z");
+      const activity = async (assignee: TestUser, title: string, due: string, done = false) => {
+        const result = await engine.records.save(sales.actor, "crm.activity", {
+          values: {
+            kind: "task",
+            title: `${tag} ${title}`,
+            due_at: due,
+            assigned_to: assignee.userId,
+            done,
+          },
+        });
+        created.activities.push(result.record.id);
+      };
+      await activity(manager, "más antigua", "2026-05-01T08:00:00Z");
+      await activity(manager, "reciente", "2026-05-30T08:00:00Z");
+      await activity(manager, "hecha", "2026-05-02T08:00:00Z", true);
+      await activity(manager, "futura", "2026-06-02T08:00:00Z");
+      await activity(sales, "de otra persona", "2026-05-01T08:00:00Z");
+      const mine = await myOverdueActivities(manager.actor, now, 5);
+      expect(mine?.items.map((item) => item.title)).toEqual([
+        `${tag} más antigua`,
+        `${tag} reciente`,
+      ]);
+      expect(mine?.count).toBe(2);
+      expect((await myOverdueActivities(manager.actor, now, 1))?.items).toHaveLength(1);
+      expect(await myOverdueActivities(warehouse.actor, now)).toBeNull();
+    });
+  });
+
+  describe("delete from a record page", () => {
+    const context = createViewContext("es", (key) => key);
+
+    it("needs the delete level, soft-deletes in one operation, and is undone", async () => {
+      const company = await contact(sales.actor, { name: `${tag} para eliminar` });
+      const input = { subject: "crm.contact", id: company.record.id };
+      expect(await deleteRecordFromView(engine, sales.actor, input, context)).toEqual({
+        status: "error",
+        message: "errors.permissions.forbidden",
+      });
+      expect(await deleteRecordFromView(engine, manager.actor, { subject: "x" }, context)).toEqual({
+        status: "error",
+        message: "views.errors.generic",
+      });
+      const deleted = await deleteRecordFromView(engine, manager.actor, input, context);
+      expect(deleted).toMatchObject({ status: "deleted", operationId: expect.any(String) });
+      expect(await engine.data.get(manager.actor, "crm.contact", company.record.id)).toBeNull();
+      const operationId = (deleted as { operationId: string }).operationId;
+      const preview = await engine.changes.previewUndo(manager.actor, operationId);
+      await engine.changes.apply(manager.actor, preview.token as string, preview.count);
+      expect(await engine.data.get(manager.actor, "crm.contact", company.record.id)).not.toBeNull();
     });
   });
 

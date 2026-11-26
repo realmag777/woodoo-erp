@@ -399,6 +399,19 @@ Generic extension points added with the first module (crm), none of them module-
 - `shell/early-shortcut.ts`: a Ctrl/Cmd+K pressed before the shell hydrates is kept by a tiny async
   script (served at `/api/shell/early-shortcut`, loaded with the CSP nonce) and opens the palette
   on hydration.
+- Delete from a record page (3b): `RecordView` `remove` — the header's "More actions" menu, shown
+  with the delete level on a model that deletes, asks first (`views/record/delete-record.tsx`), then
+  `deleteRecordFromView` (a soft delete through the record service, one operation) and the list
+  with `?deleted=<operation>`, whose `OperationNotice` (`views/record/operation-notice.tsx`, also
+  `?created=` on a record page) offers "Undo". `ListView` `undo` passes the undo actions.
+- `ModulePageProps.actions` (`views/module-page.ts`): the app's record save (a partial form names its
+  fields in `__fields`), undo preview and apply, and delete, for a module's own pages.
+- `modules/validate.ts` `checkUniqueness`: page addresses (`modulePaths`: record paths, their
+  `/new`, manifest `pages`) are unique across modules and never the core's (`isReservedPath`:
+  core pages, public pages and prefixes, core record pages) — `module_conflict` (kind `path`) and
+  `module_path_reserved`.
+- `modules/proxy-states.ts`: the proxy's cached view of the enabled modules; a failed read is
+  logged as a warning (`log-core.ts`, the logger without the server-only marker, for proxy.ts).
 - The timeline's tab and panel are "Historial" / "History", so a module's "Activities" tab never
   reads like it.
 - `i18n/module-messages.ts` + `i18n/request.ts` `createRequestConfig(manifests)`: each module's

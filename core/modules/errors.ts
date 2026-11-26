@@ -5,6 +5,7 @@ export const moduleErrorMessageKeys = {
   module_manifest_invalid: "errors.modules.manifestInvalid",
   module_duplicate_id: "errors.modules.duplicateId",
   module_conflict: "errors.modules.conflict",
+  module_path_reserved: "errors.modules.pathReserved",
   module_dependency_missing: "errors.modules.dependencyMissing",
   module_dependency_cycle: "errors.modules.dependencyCycle",
   module_dependency_disabled: "errors.modules.dependencyDisabled",

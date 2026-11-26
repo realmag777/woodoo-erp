@@ -1,7 +1,9 @@
 // Manifest validation at registry build time (DIRECTRICES 1.2, 2.5).
 import { z } from "zod";
 
+import { corePages, publicPages, publicPrefixes } from "../auth/proxy-routes";
 import { CORE_OWNER, httpMethods } from "../hooks/registry";
+import { coreModels } from "../models/core";
 import { isModelSubject } from "../models/subject";
 import type { ModelDefinition } from "../models/types";
 import { permissionLevels } from "../permissions/types";
@@ -138,10 +140,38 @@ export function validateManifest(manifest: unknown, index: number): ModuleManife
 }
 
 /** What two modules may not both declare; each kind has a translated label in the message. */
-export const conflictKinds = ["model", "mcpTool", "restRoute"] as const;
+export const conflictKinds = ["model", "mcpTool", "restRoute", "path"] as const;
 type ConflictKind = (typeof conflictKinds)[number];
 
-/** Checks what must be unique across modules: ids, models, MCP tool names and REST routes. */
+/** The page addresses a module serves: its models' lists and new-record pages, its own pages. */
+export function modulePaths(manifest: ModuleManifest): string[] {
+  return [
+    ...(manifest.models ?? []).flatMap((model) =>
+      model.recordPath ? [model.recordPath, `${model.recordPath}/new`] : [],
+    ),
+    ...(manifest.pages ?? []).map((page) => page.path),
+  ];
+}
+
+/**
+ * Whether a module path belongs to the core: one of its pages, a public page or prefix, or under
+ * a core model's record pages (`/settings/users/…`), whose routes win over the modules'.
+ */
+export function isReservedPath(path: string): boolean {
+  const coreRecords = coreModels.flatMap((model) => (model.recordPath ? [model.recordPath] : []));
+  return (
+    corePages.includes(path) ||
+    publicPages.includes(path) ||
+    path === "/api" ||
+    publicPrefixes.some((prefix) => path.startsWith(prefix)) ||
+    coreRecords.some((base) => path === base || path.startsWith(`${base}/`))
+  );
+}
+
+/**
+ * Checks what must be unique across modules: ids, models, MCP tool names, REST routes and page
+ * addresses — and that no module address belongs to the core.
+ */
 export function checkUniqueness(manifests: readonly ModuleManifest[]): void {
   const seenIds = new Set<string>();
   for (const { id: moduleId } of manifests) {
@@ -164,6 +194,12 @@ export function checkUniqueness(manifests: readonly ModuleManifest[]): void {
     for (const tool of manifest.mcpTools ?? []) claim("mcpTool", tool, manifest.id);
     for (const route of manifest.restRoutes ?? []) {
       claim("restRoute", `${route.method} ${route.path}`, manifest.id);
+    }
+    for (const path of modulePaths(manifest)) {
+      if (isReservedPath(path)) {
+        throw new ModuleError("module_path_reserved", { module: manifest.id, path });
+      }
+      claim("path", path, manifest.id);
     }
   }
 }

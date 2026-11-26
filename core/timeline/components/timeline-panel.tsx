@@ -87,6 +87,8 @@ export function TimelinePanel({
   const [deleteError, setDeleteError] = React.useState<string | null>(null);
   const [removing, startRemoving] = React.useTransition();
   const [undoOf, setUndoOf] = React.useState<string | null>(null);
+  // The entry whose menu started the undo (docs/design.md 13.6: focus back to the trigger).
+  const undoFrom = React.useRef<string | null>(null);
   const request = React.useRef(0);
 
   const reload = React.useCallback(
@@ -254,7 +256,10 @@ export function TimelinePanel({
                 <TimelineEntry
                   key={entry.key}
                   entry={entry}
-                  onUndo={setUndoOf}
+                  onUndo={(operationId, entryKey) => {
+                    undoFrom.current = entryKey;
+                    setUndoOf(operationId);
+                  }}
                   onEdit={(target) => setEditing(target.key)}
                   onDelete={(target) => {
                     setDeleteError(null);
@@ -310,6 +315,15 @@ export function TimelinePanel({
         onClose={() => setUndoOf(null)}
         previewUndo={previewUndo}
         applyUndo={applyUndo}
+        returnFocus={() => {
+          // The menu's trigger of that entry, or the entry itself, or (gone) the panel decides.
+          const key = undoFrom.current;
+          if (!key) return null;
+          const entry = document.querySelector<HTMLElement>(
+            `[data-entry-key="${CSS.escape(key)}"]`,
+          );
+          return entry?.querySelector<HTMLElement>("[data-entry-menu]") ?? entry ?? null;
+        }}
       />
       {dialog}
     </div>

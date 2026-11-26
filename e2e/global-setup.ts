@@ -3,7 +3,7 @@
 // and custom fields tagged with a run tag (helpers/users.ts runTag — e.g. the second admin of the
 // timeline spec, which would make the demo admin not the only one), and the notes left on user
 // records that no longer exist. Demo users carry no run tag and are never touched. What the serial
-// spec e2e/crm-modules.spec.ts changes for everyone — a module turned off, the levels it lowers —
+// specs change for everyone (a module turned off, a level lowered), as their journal lists it,
 // is put back (helpers/crm.ts restoreSharedState); other role permissions and admin overrides are
 // left as they are. Inside specs the one-hour rule stays (helpers/cleanup.ts),
 // since another run may be going. Local stack only, like every e2e helper.

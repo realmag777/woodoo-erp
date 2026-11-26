@@ -109,7 +109,8 @@ for (const theme of ["light", "dark"] as const) {
     );
     await nav.getByRole("link", { name: sh.menu.dashboard }).click();
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByText(sh.dashboard.emptyTitle)).toBeVisible();
+    // The dashboard's widgets (the crm module's, since stage 3b).
+    await expect(page.getByRole("region", { name: sh.dashboard.widgets })).toBeVisible();
     await noHorizontalScroll(page);
   });
 }
@@ -249,7 +250,7 @@ test("shows a sales user only what they may open, and no users in the palette", 
   await expect(nav.getByRole("link")).toHaveText([
     sh.menu.dashboard,
     crmEs.menu.contacts,
-    crmEs.menu.deals,
+    crmEs.menu.pipeline,
     crmEs.menu.activities,
     sh.menu.settings,
   ]);
@@ -323,7 +324,8 @@ test("works with the keyboard alone: skip link, tab order, visible focus, Escape
 }) => {
   await signIn(page, demoUser("admin"));
   await page.goto("/");
-  await expect(page.getByText(sh.dashboard.emptyTitle)).toBeVisible();
+  // The dashboard's widgets (the crm module's, since stage 3b).
+  await expect(page.getByRole("region", { name: sh.dashboard.widgets })).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: es.common.skipToContent })).toBeFocused();
 
@@ -334,7 +336,7 @@ test("works with the keyboard alone: skip link, tab order, visible focus, Escape
         es.common.appName,
         sh.menu.dashboard,
         crmEs.menu.contacts,
-        crmEs.menu.deals,
+        crmEs.menu.pipeline,
         crmEs.menu.activities,
         sh.menu.settings,
         sh.nav.collapse,

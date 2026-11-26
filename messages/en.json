@@ -22,7 +22,8 @@
     "modules": {
       "manifestInvalid": "The manifest of module \"{module}\" is invalid: {issues}.",
       "duplicateId": "Two modules use the id \"{module}\".",
-      "conflict": "Modules {modules} both declare the same {kind, select, model {model} mcpTool {MCP tool} restRoute {REST route} other {item}} \"{name}\".",
+      "conflict": "Modules {modules} both declare the same {kind, select, model {model} mcpTool {MCP tool} restRoute {REST route} path {page address} other {item}} \"{name}\".",
+      "pathReserved": "Module \"{module}\" declares the address \"{path}\", which belongs to the core.",
       "dependencyMissing": "Module \"{module}\" needs module \"{dependency}\", which is not installed.",
       "dependencyCycle": "Modules depend on each other in a cycle: {cycle}.",
       "dependencyDisabled": "Module \"{module}\" cannot be enabled while these modules it needs are disabled: {dependencies}.",
@@ -428,7 +429,8 @@
         "title": "{count, plural, one {# field needs your attention} other {# fields need your attention}}",
         "item": "{field}: {message}"
       },
-      "created": "Created"
+      "created": "Created",
+      "deleted": "Deleted"
     },
     "undo": {
       "title": "Undo changes",
@@ -473,6 +475,15 @@
       "viewAll": "View all",
       "emptyTitle": "Nothing here yet",
       "emptyText": "Related records will show up here."
+    },
+    "delete": {
+      "more": "More actions",
+      "action": "Delete",
+      "title": "Delete \"{title}\"?",
+      "text": "It leaves the lists and searches. You can undo it from the notice or from the history.",
+      "cancel": "Cancel",
+      "confirm": "Delete",
+      "failed": "It could not be deleted. Try again."
     }
   },
   "customFields": {

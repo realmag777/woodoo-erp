@@ -159,6 +159,7 @@ describe("uniqueness across modules", () => {
     ["model", { models: [{ subject: "shared.contact" }] }],
     ["mcpTool", { mcpTools: ["contacts_merge"] }],
     ["restRoute", { restRoutes: [{ method: "GET", path: "/x" }] }],
+    ["path", { pages: [{ path: "/shop/board" }] }],
   ] as const)("rejects two modules declaring the same %s", (kind, declaration) => {
     const first = { ...base, ...declaration };
     const second = { ...base, id: "crm", ...declaration };
@@ -168,6 +169,55 @@ describe("uniqueness across modules", () => {
         code: "module_conflict",
         params: expect.objectContaining({ kind, modules: ["contacts", "crm"] }),
       }),
+    );
+  });
+
+  it("rejects a page address another module serves with a model, or a model's new-record page", () => {
+    const shop = {
+      ...base,
+      id: "shop",
+      models: [{ subject: "shop.item", recordPath: "/shop/items" }],
+    };
+    const board = (path: string) => ({ ...base, id: "board", pages: [{ path }] });
+    for (const path of ["/shop/items", "/shop/items/new"]) {
+      expect(
+        () => checkUniqueness([shop, board(path)] as unknown as ModuleManifest[]),
+        path,
+      ).toThrow(
+        expect.objectContaining({
+          code: "module_conflict",
+          params: expect.objectContaining({ kind: "path", name: path }),
+        }),
+      );
+    }
+    // A page next to a model's pages is fine (e.g. /shop/items/mine).
+    expect(() =>
+      checkUniqueness([shop, board("/shop/items/mine")] as unknown as ModuleManifest[]),
+    ).not.toThrow();
+  });
+
+  it("rejects a module address that belongs to the core", () => {
+    for (const path of [
+      "/settings/company",
+      "/settings/users",
+      "/settings/users/team",
+      "/login",
+      "/api/things",
+    ]) {
+      const manifest = { ...base, pages: [{ path }] } as unknown as ModuleManifest;
+      expect(() => checkUniqueness([manifest]), path).toThrow(
+        expect.objectContaining({
+          code: "module_path_reserved",
+          params: { module: "contacts", path },
+        }),
+      );
+    }
+    const settingsModel = {
+      ...base,
+      models: [{ subject: "contacts.thing", recordPath: "/settings/modules" }],
+    } as unknown as ModuleManifest;
+    expect(() => checkUniqueness([settingsModel])).toThrow(
+      expect.objectContaining({ code: "module_path_reserved" }),
     );
   });
 });

@@ -42,6 +42,11 @@ export interface UndoPreviewView {
   readonly notes?: readonly string[];
 }
 
+/** What deleting a record from its page answers: its operation (for the Undo), or why not. */
+export type DeleteState =
+  | { readonly status: "deleted"; readonly operationId: string }
+  | { readonly status: "error"; readonly message: string };
+
 export interface ApplyUndoState {
   readonly status: "applied" | "error";
   readonly message: string;

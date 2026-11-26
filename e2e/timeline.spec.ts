@@ -162,6 +162,16 @@ test("an edit shows on the timeline as old → new, with the agent and integrati
   await expect(change).toContainText(`${u.fields.display_name}: ${tag} Persona Actividad`);
   await expect(change.getByText("→")).toBeVisible();
 
+  // Its menu's "Undo" opens the preview; closing the dialog gives the focus back to the menu's
+  // trigger, not to the page (docs/design.md 13.6).
+  const menu = change.getByRole("button", { name: tl.entry.menu });
+  await menu.click();
+  await page.getByRole("menuitem", { name: tl.entry.undo }).click();
+  await expect(page.getByRole("dialog", { name: v.undo.title })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: v.undo.title })).toBeHidden();
+  await expect(menu).toBeFocused();
+
   // Seeded entries of keys: the key's name with its owner, and the kind of actor.
   const agent = panel(page)
     .locator("li[data-entry=change]")

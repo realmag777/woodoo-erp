@@ -8,8 +8,9 @@ import {
 } from "@/core/auth/proxy-routes";
 import { REQUEST_PATH_HEADER, refreshSession } from "@/core/auth/proxy-session";
 import { readModuleStates } from "@/core/db/proxy-reads";
+import { logger } from "@/core/log-core";
 import { coreModels } from "@/core/models/core";
-import { effectiveEnabled } from "@/core/modules/enabled";
+import { createProxyModuleStates } from "@/core/modules/proxy-states";
 import { resolveModuleRoute } from "@/core/modules/routes";
 import { contentSecurityPolicy, createNonce, runtimeMode } from "@/core/security/headers";
 import { modules } from "@/modules";
@@ -19,22 +20,14 @@ const recordPaths = coreModels
   .map((model) => model.recordPath)
   .filter((path): path is string => typeof path === "string");
 
-// Module states, read as `anon` with the same short cache as the app's registry (10 s), so a
-// module turned off answers 404 here within seconds in every process. A failed read lets the
-// request through (the proxy bundle has no server logger): the page itself checks again —
-// getEngine refreshes the registry — and answers with its not-found state.
-const STATES_CACHE_MS = 10_000;
-let states: { readonly at: number; readonly enabled: ReadonlySet<string> } | undefined;
-
-async function enabledModules(): Promise<ReadonlySet<string> | null> {
-  if (states && Date.now() - states.at < STATES_CACHE_MS) return states.enabled;
-  try {
-    states = { at: Date.now(), enabled: effectiveEnabled(modules, await readModuleStates()) };
-    return states.enabled;
-  } catch {
-    return null;
-  }
-}
+// Module states, read as `anon` with the registry's short cache (10 s), so a module turned off
+// answers 404 here within seconds in every process (core/modules/proxy-states.ts: a failed read
+// is logged and lets the request through; the page checks again).
+const enabledModules = createProxyModuleStates({
+  manifests: modules,
+  read: readModuleStates,
+  log: logger,
+});
 
 /** The module serving a GET path, as the route table needs it. */
 function moduleOf(pathname: string): string | null {

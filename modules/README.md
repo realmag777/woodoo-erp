@@ -160,11 +160,13 @@ Pages — no file under `app/` per module: a model with `recordPath` (two segmen
 "my activities") are manifest entries: `pages: [{ path: "/crm/pipeline", title:
 "crm.pipeline.title", permission?, component: () => import("./ui/pipeline-page") }]` — a static
 path of two segments or more, a title key of the module's catalog, a component receiving
-`ModulePageProps` (`@/core/views/module-page`: engine, actor, view context, query). The app's
+`ModulePageProps` (`@/core/views/module-page`: engine, actor, view context, query, and the app's record actions: save — a partial form names its fields in `__fields` —, undo, delete). The app's
 generic routes (`app/(app)/[module]/[...path]`, and `app/(app)/settings/[...path]` inside the
 Settings layout) render them (`app/_server/model-pages.tsx`), and proxy.ts answers before
 anything streams: a real 404 for a path no enabled module serves (`core/modules/routes.ts`) —
-every page of a disabled module included — and a 307 to sign in for a guest.
+every page of a disabled module included — and a 307 to sign in for a guest. A module's addresses must not
+be another module's or the core's (pages, public pages, `/api`, core record pages): the registry refuses
+them when it is built (`module_conflict`, `module_path_reserved`).
 
 Turning modules on and off (DIRECTRICES 1.7): Settings > Modules lists the installed modules from
 the registry, with their dependencies and dependents. A module is disabled only after the enabled

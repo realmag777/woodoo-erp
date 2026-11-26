@@ -4,7 +4,7 @@
   },
   "menu": {
     "contacts": "Contacts",
-    "deals": "Deals",
+    "pipeline": "Pipeline",
     "activities": "Activities"
   },
   "palette": {
@@ -149,5 +149,67 @@
     "dealInactive": "Choose an active deal.",
     "assigneeInvalid": "Choose an active person who can see activities.",
     "stageInUse": "This stage holds deals. Move them to another stage before deleting it."
+  },
+  "pipeline": {
+    "title": "Sales pipeline",
+    "list": "View list",
+    "newDeal": "New deal",
+    "limited": "Showing {shown} of {total} deals.",
+    "board": "Pipeline stages",
+    "count": "{count, plural, one {# deal} other {# deals}}",
+    "total": "Expected value: {total}",
+    "empty": "No deals",
+    "drag": "Drag \"{title}\"",
+    "menu": "Actions of \"{title}\"",
+    "moveTo": "Move to…",
+    "overdue": "Close date passed:",
+    "owner": "Owner: {name}",
+    "moved": "Moved to {stage}",
+    "saving": "Saving…",
+    "failed": "The deal could not be moved. Try again.",
+    "instructions": "To move a deal with the keyboard, press space on its handle, change stage with the left and right arrows, and press space to drop it or Escape to cancel. You can also use its \"Move to…\" menu.",
+    "announce": {
+      "start": "Picked up \"{title}\".",
+      "over": "\"{title}\" over stage {stage}.",
+      "away": "\"{title}\" is outside the stages.",
+      "end": "\"{title}\" dropped in {stage}.",
+      "cancel": "Move of \"{title}\" cancelled."
+    },
+    "lost": {
+      "title": "Move to {stage}",
+      "text": "\"{title}\" goes to a stage of lost deals: say why.",
+      "label": "Lost reason",
+      "required": "Give the lost reason.",
+      "cancel": "Cancel",
+      "confirm": "Move to {stage}"
+    }
+  },
+  "mine": {
+    "title": "My activities",
+    "all": "All activities",
+    "new": "New activity",
+    "emptyTitle": "You have no activities",
+    "emptyText": "Tasks, calls and meetings assigned to you will show up here.",
+    "groups": {
+      "overdue": "Overdue",
+      "today": "Today",
+      "upcoming": "Upcoming",
+      "done": "Done"
+    },
+    "markDone": "Done",
+    "markDoneOf": "Mark \"{title}\" as done",
+    "doneToast": "\"{title}\" marked as done",
+    "failed": "It could not be saved. Try again."
+  },
+  "widgets": {
+    "viewAll": "View all",
+    "openDeals": {
+      "title": "Open deals",
+      "count": "{count, plural, =0 {None open} one {# open deal} other {# open deals}}"
+    },
+    "myOverdue": {
+      "title": "My overdue activities",
+      "none": "Nothing overdue."
+    }
   }
 }

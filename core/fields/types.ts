@@ -41,6 +41,10 @@ export const statusTones = [
 ] as const;
 export type StatusTone = (typeof statusTones)[number];
 
+export function isStatusTone(value: unknown): value is StatusTone {
+  return typeof value === "string" && (statusTones as readonly string[]).includes(value);
+}
+
 export interface ChoiceOption {
   /** Stored value: ^[A-Za-z0-9_-]{1,40}$ (custom fields: lower case only). */
   readonly value: string;

@@ -103,6 +103,13 @@ export const corePages: readonly string[] = [
  */
 export const NOT_FOUND_PATH = "/_woodoo-not-found";
 
+/**
+ * The app's generic module routes (catch-alls; app/_server/model-pages.tsx): every path they
+ * serve comes from the manifests (core/modules/routes.ts). The same test checks this list against
+ * the app's route files, so a new catch-all cannot appear unnoticed.
+ */
+export const moduleRouteFiles: readonly string[] = ["/[module]/[...path]", "/settings/[...path]"];
+
 /** What the proxy knows about the pages besides the public ones. */
 export interface RouteTable {
   /** Base paths of the core models' record pages (`<path>/<uuid>`). */

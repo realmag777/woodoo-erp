@@ -1,8 +1,9 @@
 // Module crm (Contactos / CRM, SPEC): contacts (companies and people), pipeline stages, deals and
 // activities. Everything plugs into the core through this manifest (DIRECTRICES 1.2, 1.8): the
 // models (pages, filters, CSV, palette search, timeline and the generated access suite come from
-// them), the menu, palette commands, record tabs, the Settings section of the pipeline stages,
-// the domain events and the public API. The manifest is also read by the proxy (record paths), so
+// them), its own pages (the pipeline board, My activities), the menu, palette commands, record
+// tabs, the dashboard widgets, the Settings section of the pipeline stages, the domain events and
+// the public API. The manifest is also read by the proxy (record paths), so
 // whatever needs the database or React loads on first use.
 import { defineModule } from "@/core/modules";
 
@@ -14,7 +15,8 @@ import { crmModels } from "./models";
 
 const events = () => import("./events");
 const tabs = () => import("./ui/tabs");
-const icon = (component: "Users" | "Handshake" | "CalendarCheck") => ({
+const widgets = () => import("./ui/widgets");
+const icon = (component: "Users" | "SquareKanban" | "CalendarCheck") => ({
   lazy: async () => ({ default: (await import("lucide-react"))[component] }),
 });
 
@@ -24,8 +26,29 @@ export const crm = defineModule({
   version: "1.0.0",
   messages: { es, en },
   models: crmModels,
+  // Pages of its own (served by the app's generic module routes; 404 while the module is off).
+  pages: [
+    {
+      path: "/crm/pipeline",
+      title: "crm.pipeline.title",
+      permission: { subject: "crm.deal", level: "read" },
+      component: () => import("./ui/pipeline-page"),
+    },
+    {
+      path: "/crm/activities/mine",
+      title: "crm.mine.title",
+      permission: { subject: "crm.activity", level: "read" },
+      component: () => import("./ui/my-activities-page"),
+    },
+  ],
   hooks: ["palette.commands", "record.crm.contact.saved", "record.crm.deal.saved", ...crmEvents],
-  slots: ["app.menu", "settings.sections", "record.crm.contact.tabs", "record.crm.deal.tabs"],
+  slots: [
+    "app.menu",
+    "dashboard.widgets",
+    "settings.sections",
+    "record.crm.contact.tabs",
+    "record.crm.deal.tabs",
+  ],
   webhookEvents: [...crmEvents],
   permissions: {
     // Managing the pipeline's stages (Settings > Pipeline stages), with write on crm.stage.
@@ -43,9 +66,16 @@ export const crm = defineModule({
 
     const menu = [
       { href: "/crm/contacts", label: "crm.menu.contacts", subject: "crm.contact", icon: "Users" },
-      { href: "/crm/deals", label: "crm.menu.deals", subject: "crm.deal", icon: "Handshake" },
+      // The board; the deals' list is a link on it.
       {
-        href: "/crm/activities",
+        href: "/crm/pipeline",
+        label: "crm.menu.pipeline",
+        subject: "crm.deal",
+        icon: "SquareKanban",
+      },
+      // The person's own activities; the list of all is a link there.
+      {
+        href: "/crm/activities/mine",
         label: "crm.menu.activities",
         subject: "crm.activity",
         icon: "CalendarCheck",
@@ -58,6 +88,17 @@ export const crm = defineModule({
         i18nKeys: [item.label],
         link: { href: item.href, label: item.label },
       }),
+    );
+
+    ctx.registerSlot(
+      "dashboard.widgets",
+      { lazy: async () => ({ default: (await widgets()).OpenDealsWidget }) },
+      { priority: 20, permission: { subject: "crm.deal", level: "read" }, span: 3 },
+    );
+    ctx.registerSlot(
+      "dashboard.widgets",
+      { lazy: async () => ({ default: (await widgets()).MyOverdueWidget }) },
+      { priority: 21, permission: { subject: "crm.activity", level: "read" }, span: 6 },
     );
 
     ctx.addFilter("palette.commands", (commands) => [

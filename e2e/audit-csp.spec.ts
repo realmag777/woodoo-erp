@@ -55,12 +55,15 @@ test("the audit page, its date picker and its drawer raise no CSP violation", as
     .first()
     .click();
   const filters = page.getByRole("dialog", { name: v.filters.title });
-  await filters
-    .getByRole("button", {
-      name: v.datePicker.open.replace("{field}", `${a.filters.time} (${v.filters.from})`),
-    })
-    .click();
-  await expect(page.getByRole("grid")).toBeVisible();
+  const calendarButton = filters.getByRole("button", {
+    name: v.datePicker.open.replace("{field}", `${a.filters.time} (${v.filters.from})`),
+  });
+  // On a busy machine the popover may not be interactive yet on the first click: retried until
+  // the calendar shows (a second click on an open one closes it, so each try checks first).
+  await expect(async () => {
+    if (!(await page.getByRole("grid").isVisible())) await calendarButton.click();
+    await expect(page.getByRole("grid")).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("grid")).toBeHidden();

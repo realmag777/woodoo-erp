@@ -10,7 +10,13 @@ import es from "../messages/es.json";
 import crmEs from "../modules/crm/i18n/es.json";
 
 import { closeHelpers, demoUser, signIn } from "./helpers/auth";
-import { closeCrmDb, seeded, setModuleState, setRoleLevel } from "./helpers/crm";
+import {
+  closeCrmDb,
+  lowerLevelForSpec,
+  recordSharedChange,
+  restoreSharedState,
+  seeded,
+} from "./helpers/crm";
 
 test.describe.configure({ mode: "serial", timeout: 180_000 });
 
@@ -67,9 +73,8 @@ async function paletteShows(
 }
 
 test.afterAll(async () => {
-  // Whatever happened, the module is on and the warehouse reads contacts again.
-  await setModuleState("crm", true);
-  await setRoleLevel("warehouse", "crm.contact", "read");
+  // Whatever happened, what this spec changed is put back (and only that: helpers/crm.ts).
+  await restoreSharedState();
   await closeCrmDb();
   await closeHelpers();
 });
@@ -84,12 +89,18 @@ test("disabling the module hides it everywhere; enabling it brings it back", asy
     "/crm/contacts/new",
     "/settings/crm-stages",
     "/settings/crm-stages/new",
+    "/crm/pipeline",
+    "/crm/activities/mine",
   ];
+  const widget = (title: string) => page.getByRole("heading", { level: 2, name: title });
 
   // On: menu, list, palette command and record, Settings section, card tabs.
   await expect(sidebar(page).getByRole("link", { name: crmEs.menu.contacts })).toBeVisible();
   await paletteShows(page, "Construcciones", new RegExp(seededCompany), true);
+  await expect(widget(crmEs.widgets.openDeals.title)).toBeVisible();
 
+  // Noted first: a run that dies before the switch back leaves it for the next global setup.
+  recordSharedChange({ kind: "module", module: "crm" });
   await toggle(page, false);
   // Every page of the module answers a real 404 (the proxy's short cache may take a moment).
   await eventually(async () => {
@@ -107,7 +118,11 @@ test("disabling the module hides it everywhere; enabling it brings it back", asy
   await page.goto("/");
   await expect(sidebar(page).getByRole("link").first()).toBeVisible();
   await expect(sidebar(page).getByRole("link", { name: crmEs.menu.contacts })).toHaveCount(0);
-  await expect(sidebar(page).getByRole("link", { name: crmEs.menu.deals })).toHaveCount(0);
+  await expect(sidebar(page).getByRole("link", { name: crmEs.menu.pipeline })).toHaveCount(0);
+  await expect(sidebar(page).getByRole("link", { name: crmEs.menu.activities })).toHaveCount(0);
+  // No widget of the module on the dashboard.
+  await expect(widget(crmEs.widgets.openDeals.title)).toHaveCount(0);
+  await expect(widget(crmEs.widgets.myOverdue.title)).toHaveCount(0);
   await paletteShows(page, "Construcciones", new RegExp(seededCompany), false);
   await paletteShows(page, crmEs.palette.newContact, crmEs.palette.newContact, false);
   await page.goto("/settings");
@@ -134,6 +149,8 @@ test("disabling the module hides it everywhere; enabling it brings it back", asy
   await expect(sidebar(page).getByRole("link", { name: crmEs.menu.contacts })).toBeVisible();
   await paletteShows(page, "Construcciones", new RegExp(seededCompany), true);
   await paletteShows(page, crmEs.palette.newContact, crmEs.palette.newContact, true);
+  await page.goto("/");
+  await expect(widget(crmEs.widgets.openDeals.title)).toBeVisible();
   await page.goto("/settings");
   await expect(
     page.getByRole("link", { name: crmEs.settings.stages.title }).filter({ visible: true }).first(),
@@ -144,7 +161,7 @@ test("a role without read on contacts gets the denied state for a contact's addr
   page,
 }) => {
   test.skip((page.viewportSize()?.width ?? 1280) < 1024, "one screen size is enough here");
-  await setRoleLevel("warehouse", "crm.contact", "none");
+  await lowerLevelForSpec("warehouse", "crm.contact", "none");
   try {
     await signIn(page, demoUser("warehouse"));
     await page.goto(`/crm/contacts/${seeded.company}`);
@@ -152,6 +169,6 @@ test("a role without read on contacts gets the denied state for a contact's addr
     await expect(page.getByText(seededCompany)).toHaveCount(0);
     await expect(sidebar(page).getByRole("link", { name: crmEs.menu.contacts })).toHaveCount(0);
   } finally {
-    await setRoleLevel("warehouse", "crm.contact", "read");
+    await restoreSharedState();
   }
 });

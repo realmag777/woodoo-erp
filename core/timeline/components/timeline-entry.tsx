@@ -65,7 +65,8 @@ export function TimelineEntry({
   onDelete,
 }: {
   entry: TimelineEntryView;
-  onUndo: (operationId: string) => void;
+  /** The entry whose menu started the undo comes along, so the focus can return to it. */
+  onUndo: (operationId: string, entryKey: string) => void;
   onEdit: (entry: TimelineEntryView) => void;
   onDelete: (entry: TimelineEntryView) => void;
 }) {
@@ -79,6 +80,9 @@ export function TimelineEntry({
     <li
       id={note ? `note-${note.id}` : undefined}
       data-entry={entry.kind}
+      data-entry-key={entry.key}
+      // The focus comes back here when its menu's trigger is gone (an undo's dialog closing).
+      tabIndex={-1}
       className="flex scroll-mt-24 gap-3 py-3 target:rounded-md target:bg-accent/50"
     >
       <ActorMark entry={entry} />
@@ -101,6 +105,7 @@ export function TimelineEntry({
                   <Button
                     variant="ghost"
                     size="icon"
+                    data-entry-menu
                     className="ms-auto -my-1 size-8"
                     aria-label={note ? t("note.menu") : t("entry.menu")}
                   />
@@ -110,7 +115,7 @@ export function TimelineEntry({
               </MenuTrigger>
               <MenuContent align="end">
                 {entry.undoOperationId ? (
-                  <MenuItem onClick={() => onUndo(entry.undoOperationId as string)}>
+                  <MenuItem onClick={() => onUndo(entry.undoOperationId as string, entry.key)}>
                     {t("entry.undo")}
                   </MenuItem>
                 ) : null}

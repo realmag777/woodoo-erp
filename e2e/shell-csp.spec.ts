@@ -44,7 +44,8 @@ test("the shell raises no CSP violation and no console error", async ({ page }) 
   test.setTimeout(120_000);
   const problems = await watch(page);
   await signIn(page, demoUser("admin"));
-  await expect(page.getByText(sh.dashboard.emptyTitle)).toBeVisible();
+  // The dashboard's widgets (the crm module's, since stage 3b).
+  await expect(page.getByRole("region", { name: sh.dashboard.widgets })).toBeVisible();
 
   // Top bar menus and the notifications popover.
   await page.getByRole("button", { name: es.common.language }).click();

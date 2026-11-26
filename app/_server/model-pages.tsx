@@ -30,7 +30,12 @@ import { PermissionDenied } from "@/core/views/states";
 import { modules } from "@/modules";
 
 import { getEngine } from "./engine";
-import { applyUndoAction, previewUndoAction, saveRecordAction } from "./record-actions";
+import {
+  applyUndoAction,
+  deleteRecordAction,
+  previewUndoAction,
+  saveRecordAction,
+} from "./record-actions";
 import {
   createNoteAction,
   deleteNoteAction,
@@ -38,6 +43,15 @@ import {
   searchMentionsAction,
   updateNoteAction,
 } from "./timeline-actions";
+
+// What a module's own page may call: the generic record save (a partial form names its fields),
+// the undo preview and apply, and the delete.
+const recordActions = {
+  save: saveRecordAction,
+  previewUndo: previewUndoAction,
+  applyUndo: applyUndoAction,
+  remove: deleteRecordAction,
+};
 
 const timelineActions = {
   load: loadTimelineAction,
@@ -114,7 +128,15 @@ export async function ModuleRoutePage({ segments, searchParams }: RouteProps) {
       return <Denied context={context} />;
     }
     const Page = (await route.page.component()).default as React.ComponentType<ModulePageProps>;
-    return <Page engine={engine} actor={actor} context={context} searchParams={query} />;
+    return (
+      <Page
+        engine={engine}
+        actor={actor}
+        context={context}
+        searchParams={query}
+        actions={recordActions}
+      />
+    );
   }
   const subject = route.model.subject;
   const basePath = route.model.recordPath as string;
@@ -129,6 +151,7 @@ export async function ModuleRoutePage({ segments, searchParams }: RouteProps) {
         exportPath={`/api/models/${subject}/export`}
         context={context}
         createHref={`${basePath}/new`}
+        undo={{ previewUndo: previewUndoAction, applyUndo: applyUndoAction }}
       />
     );
   }
@@ -162,6 +185,7 @@ export async function ModuleRoutePage({ segments, searchParams }: RouteProps) {
       timeline={timelineActions}
       tab={firstValue(query.tab)}
       created={firstValue(query.created)}
+      remove={deleteRecordAction}
     />
   );
 }

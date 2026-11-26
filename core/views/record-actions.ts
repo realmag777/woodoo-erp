@@ -27,7 +27,13 @@ import { describeNoteChanges } from "../timeline/describe-note";
 import { NOTE_SUBJECT } from "../timeline/types";
 
 import type { ViewContext } from "./format";
-import type { ApplyUndoState, SaveFormState, UndoChangeView, UndoPreviewView } from "./save-state";
+import type {
+  ApplyUndoState,
+  DeleteState,
+  SaveFormState,
+  UndoChangeView,
+  UndoPreviewView,
+} from "./save-state";
 
 const log = logger.child({ area: "views" });
 
@@ -182,6 +188,26 @@ export async function saveRecordFromForm(
     };
   } catch (error) {
     return saveErrorState(error, context);
+  }
+}
+
+/**
+ * Deletes one record from its page: a soft delete through the record service (the delete level,
+ * checked by the service and again by the database's soft-delete guard), one operation, undoable.
+ */
+export async function deleteRecordFromView(
+  engine: Engine,
+  actor: Actor,
+  input: unknown,
+  context: ViewContext,
+): Promise<DeleteState> {
+  const target = z.strictObject({ subject: z.string().max(64), id: z.uuid() }).safeParse(input);
+  if (!target.success) return { status: "error", message: context.t("views.errors.generic") };
+  try {
+    const result = await engine.records.remove(actor, target.data.subject, target.data.id);
+    return { status: "deleted", operationId: result.operationId };
+  } catch (error) {
+    return { status: "error", message: errorText(error, context) };
   }
 }
 

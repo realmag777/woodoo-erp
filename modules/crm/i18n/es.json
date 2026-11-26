@@ -4,7 +4,7 @@
   },
   "menu": {
     "contacts": "Contactos",
-    "deals": "Oportunidades",
+    "pipeline": "Embudo",
     "activities": "Actividades"
   },
   "palette": {
@@ -149,5 +149,67 @@
     "dealInactive": "Elige una oportunidad activa.",
     "assigneeInvalid": "Elige a una persona activa que pueda ver las actividades.",
     "stageInUse": "Esta etapa tiene oportunidades. Muévelas a otra etapa antes de eliminarla."
+  },
+  "pipeline": {
+    "title": "Embudo de ventas",
+    "list": "Ver lista",
+    "newDeal": "Nueva oportunidad",
+    "limited": "Se muestran {shown} de {total} oportunidades.",
+    "board": "Etapas del embudo",
+    "count": "{count, plural, one {# oportunidad} other {# oportunidades}}",
+    "total": "Importe previsto: {total}",
+    "empty": "Sin oportunidades",
+    "drag": "Arrastrar «{title}»",
+    "menu": "Acciones de «{title}»",
+    "moveTo": "Mover a…",
+    "overdue": "Cierre vencido:",
+    "owner": "Responsable: {name}",
+    "moved": "Movida a {stage}",
+    "saving": "Guardando…",
+    "failed": "No se pudo mover la oportunidad. Inténtalo de nuevo.",
+    "instructions": "Para mover una oportunidad con el teclado, pulsa espacio en su asa, cambia de etapa con las flechas izquierda y derecha, y pulsa espacio para soltarla o Escape para cancelar. También puedes usar su menú «Mover a…».",
+    "announce": {
+      "start": "Has cogido «{title}».",
+      "over": "«{title}» sobre la etapa {stage}.",
+      "away": "«{title}» fuera de las etapas.",
+      "end": "«{title}» soltada en {stage}.",
+      "cancel": "Movimiento de «{title}» cancelado."
+    },
+    "lost": {
+      "title": "Mover a {stage}",
+      "text": "«{title}» pasa a una etapa de oportunidades perdidas: indica por qué.",
+      "label": "Motivo de pérdida",
+      "required": "Indica el motivo de pérdida.",
+      "cancel": "Cancelar",
+      "confirm": "Mover a {stage}"
+    }
+  },
+  "mine": {
+    "title": "Mis actividades",
+    "all": "Todas las actividades",
+    "new": "Nueva actividad",
+    "emptyTitle": "No tienes actividades",
+    "emptyText": "Las tareas, llamadas y reuniones asignadas a ti aparecerán aquí.",
+    "groups": {
+      "overdue": "Vencidas",
+      "today": "Hoy",
+      "upcoming": "Próximas",
+      "done": "Hechas"
+    },
+    "markDone": "Hecha",
+    "markDoneOf": "Marcar como hecha «{title}»",
+    "doneToast": "«{title}» marcada como hecha",
+    "failed": "No se pudo guardar. Inténtalo de nuevo."
+  },
+  "widgets": {
+    "viewAll": "Ver todo",
+    "openDeals": {
+      "title": "Oportunidades abiertas",
+      "count": "{count, plural, =0 {Ninguna abierta} one {# oportunidad abierta} other {# oportunidades abiertas}}"
+    },
+    "myOverdue": {
+      "title": "Mis actividades vencidas",
+      "none": "Nada vencido."
+    }
   }
 }

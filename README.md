@@ -118,12 +118,13 @@ creates a second admin for its run, while other specs expect the demo admin to b
 Before any project starts, the e2e global setup (`e2e/global-setup.ts`) removes what runs that
 died before their cleanup left behind, whatever its age: users and custom fields tagged with a run
 tag (`e2e` + 6 hex digits, e.g. the timeline spec's second admin) and notes on user records that no
-longer exist. Demo users carry no tag and are never touched. It also puts back what the serial spec
-`e2e/crm-modules.spec.ts` (project `crm-modules`, last and alone) changes for everyone, in case a
-run died before that spec's own cleanup: every installed module is turned on again, and the role
-levels the spec lowers (`loweredLevels` in `e2e/helpers/crm.ts`: warehouse on `crm.contact`) go
-back to their defaults — only those pairs; other role permissions and admin overrides are left as
-they are (`tests/exclusive/e2e-shared-state.test.ts` breaks the state and checks the restore).
+longer exist. Demo users carry no tag and are never touched. It also puts back what a spec changes for everyone, in case a run died before that spec's own
+cleanup: the serial spec `e2e/crm-modules.spec.ts` (project `crm-modules`, last and alone) notes
+each such change — the crm module turned off, warehouse's level on `crm.contact` lowered — in a
+journal (`e2e/.state/shared-state.json`, git-ignored) before making it and removes the journal once
+it has put things back. The setup restores exactly what a left-over journal lists, and only where
+the state is still what the spec set: a module an admin turned off, or a level an admin changed,
+stay as they are (`tests/exclusive/e2e-shared-state.test.ts` checks both).
 Inside specs only tagged data older than an hour is removed, since another run may be going.
 
 The serial project `crm-modules` turns the crm module off and on and lowers a role's level; the

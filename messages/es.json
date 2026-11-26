@@ -22,7 +22,8 @@
     "modules": {
       "manifestInvalid": "El manifiesto del módulo \"{module}\" no es válido: {issues}.",
       "duplicateId": "Dos módulos usan el identificador \"{module}\".",
-      "conflict": "Los módulos {modules} declaran {kind, select, model {el mismo modelo} mcpTool {la misma herramienta MCP} restRoute {la misma ruta REST} other {el mismo elemento}} \"{name}\".",
+      "conflict": "Los módulos {modules} declaran {kind, select, model {el mismo modelo} mcpTool {la misma herramienta MCP} restRoute {la misma ruta REST} path {la misma dirección de página} other {el mismo elemento}} \"{name}\".",
+      "pathReserved": "El módulo \"{module}\" declara la dirección \"{path}\", que ya es del núcleo.",
       "dependencyMissing": "El módulo \"{module}\" necesita el módulo \"{dependency}\", que no está instalado.",
       "dependencyCycle": "Hay módulos que dependen unos de otros en ciclo: {cycle}.",
       "dependencyDisabled": "No se puede activar el módulo \"{module}\" mientras estén desactivados estos módulos que necesita: {dependencies}.",
@@ -428,7 +429,8 @@
         "title": "{count, plural, one {Hay # campo que revisar} other {Hay # campos que revisar}}",
         "item": "{field}: {message}"
       },
-      "created": "Creado"
+      "created": "Creado",
+      "deleted": "Eliminado"
     },
     "undo": {
       "title": "Deshacer cambios",
@@ -473,6 +475,15 @@
       "viewAll": "Ver todos",
       "emptyTitle": "Nada por aquí todavía",
       "emptyText": "Cuando haya registros relacionados, aparecerán aquí."
+    },
+    "delete": {
+      "more": "Más acciones",
+      "action": "Eliminar",
+      "title": "¿Eliminar «{title}»?",
+      "text": "Desaparece de las listas y búsquedas. Puedes deshacerlo desde el aviso o desde el historial.",
+      "cancel": "Cancelar",
+      "confirm": "Eliminar",
+      "failed": "No se pudo eliminar. Inténtalo de nuevo."
     }
   },
   "customFields": {

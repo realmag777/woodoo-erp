@@ -253,7 +253,9 @@ test.describe("as the salesperson", () => {
     await signIn(page, sales);
     await newContact(page, { kind: c.kinds.company, name });
     const toast = page.getByRole("dialog").filter({ hasText: v.form.created });
-    await toast.getByRole("button", { name: v.form.undo }).click();
+    // By keyboard: in development the framework's indicator may cover the toast at 360 px.
+    await toast.getByRole("button", { name: v.form.undo }).focus();
+    await page.keyboard.press("Enter");
     const undo = page.getByRole("dialog", { name: v.undo.title });
     await expect(undo.getByText(v.undo.overwriteWarning)).toBeVisible();
     await undo
@@ -282,6 +284,54 @@ test.describe("as the salesperson", () => {
     await expect(page.getByRole("link", { name: v.list.new })).toHaveCount(0);
     await page.goto("/crm/contacts/new");
     await expect(page.getByRole("alert").filter({ hasText: v.denied.title })).toBeVisible();
+  });
+});
+
+test.describe("delete from the record page", () => {
+  test.describe.configure({ timeout: 120_000 });
+
+  test("asks first, goes back to the list, and the toast's Undo brings it back", async ({
+    page,
+  }) => {
+    const name = `${tag} Eliminar S.L.`;
+    const d = es.views.delete;
+    // The salesperson creates it, and may not delete it: no "More actions" menu.
+    await signIn(page, sales);
+    const id = await newContact(page, { kind: c.kinds.company, name });
+    await expect(page.getByRole("button", { name: d.more })).toHaveCount(0);
+
+    await page.context().clearCookies();
+    await signIn(page, demoUser("manager"));
+    await page.goto(`/crm/contacts/${id}`);
+    const more = page.getByRole("button", { name: d.more });
+    await more.click();
+    await page.getByRole("menuitem", { name: d.action }).click();
+    const dialog = page.getByRole("dialog", { name: fill(d.title, { title: name }) });
+    await expect(dialog).toBeVisible();
+    // "Cancel" has the focus and keeps the record; the focus goes back to the menu's button.
+    await expect(dialog.getByRole("button", { name: d.cancel })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(dialog).toBeHidden();
+    await expect(more).toBeFocused();
+    expect(await contactIdByName(name)).toBe(id);
+
+    await more.click();
+    await page.getByRole("menuitem", { name: d.action }).click();
+    await dialog.getByRole("button", { name: d.confirm }).click();
+    await expect(page).toHaveURL(/\/crm\/contacts$/);
+    await expect(page.getByRole("heading", { level: 1, name: c.plural })).toBeVisible();
+    expect(await contactIdByName(name)).toBeUndefined();
+    const toast = page.getByRole("dialog").filter({ hasText: v.form.deleted });
+    // By keyboard: in development the framework's indicator may cover the toast at 360 px.
+    await toast.getByRole("button", { name: v.form.undo }).focus();
+    await page.keyboard.press("Enter");
+    const undo = page.getByRole("dialog", { name: v.undo.title });
+    await undo
+      .getByRole("button", {
+        name: (/one \{([^}]*)\}/.exec(v.undo.apply)?.[1] ?? "").replace("#", "1"),
+      })
+      .click();
+    await expect.poll(() => contactIdByName(name)).toBe(id);
   });
 });
 
