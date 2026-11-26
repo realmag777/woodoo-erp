@@ -81,6 +81,7 @@ Updated: 2026-11-25
 
 ## Next
 
+- **Resume point (2026-11-26):** 5a (sales orders) is being built by Develop; its work is uncommitted in the working tree on top of cbd571a. On resume: if the tree has 5a changes, send them to Testing (brief `docs/briefs/05-module-sales.md`, part 5a); if anything looks broken, `git stash` returns to the last accepted state (tag `stage-4` + docs). Then 5b, 6–10.
 - Chore: mobile/tablet e2e projects → layout + smoke (R9); make `bulk-editor.spec.ts:76` pick its own history row. Then stage 5 (`docs/briefs/05-module-sales.md`). From stage 3 on, Develop runs every check once before reporting; the two consecutive full e2e runs and the Linux run are done by Testing (saves time, same gate).
 
 ## Process change (2026-11-26)
