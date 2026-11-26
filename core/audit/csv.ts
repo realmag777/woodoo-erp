@@ -17,7 +17,13 @@ import type { ViewContext } from "../views/format";
 
 import type { AuditRow } from "./service";
 import { visibleChangedFields, type DescribeModel } from "./describe";
-import { actorText, describeModelOf, summaryText } from "./view";
+import {
+  actorText,
+  describeModelOf,
+  summaryText,
+  summaryFieldLabels,
+  type SummaryFieldLabel,
+} from "./view";
 
 const log = logger.child({ area: "audit-export" });
 
@@ -43,13 +49,14 @@ export function auditCsvCells(
   subjectLabel: string,
   fields: readonly string[],
   context: ViewContext,
+  fieldLabel?: SummaryFieldLabel,
 ): string[] {
   return [
     row.createdAt,
     context.t(`audit.actorTypes.${row.actorType}`),
     actorText(row, people, context),
     row.keyName ?? "",
-    summaryText(row, context),
+    summaryText(row, context, fieldLabel),
     subjectLabel,
     row.title ?? "",
     row.recordId,
@@ -84,7 +91,12 @@ export async function auditCsvResponse(
       // Per subject: its label, and what may be named of its changes (as the drawer).
       const subjects = new Map<
         string,
-        { label: string; model: DescribeModel | null; excluded: string[] }
+        {
+          label: string;
+          model: DescribeModel | null;
+          excluded: string[];
+          fieldLabel: SummaryFieldLabel;
+        }
       >();
       const subjectOf = async (subject: string) => {
         let found = subjects.get(subject);
@@ -95,6 +107,7 @@ export async function auditCsvResponse(
           found = {
             label: schema ? context.label(schema.label.singular) : subject,
             model: describeModelOf(engine, subject, schema),
+            fieldLabel: summaryFieldLabels(schema, context),
             excluded: await engine.audit.excludedColumns(actor, subject),
           };
           subjects.set(subject, found);
@@ -121,7 +134,10 @@ export async function auditCsvResponse(
         for (const row of rows) {
           const subject = await subjectOf(row.subject);
           const fields = visibleChangedFields(row.changedFields, subject.model, subject.excluded);
-          chunk += csvLine(auditCsvCells(row, people, subject.label, fields, context), textual);
+          chunk += csvLine(
+            auditCsvCells(row, people, subject.label, fields, context, subject.fieldLabel),
+            textual,
+          );
         }
         write(chunk);
       });

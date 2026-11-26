@@ -17,6 +17,7 @@ import {
   SHARED_STATE_FILE,
 } from "@/e2e/helpers/crm";
 import { asSystem, closeFixtureDb, skipDb } from "@/tests/helpers/db";
+import { noteSharedChange } from "@/tests/helpers/shared-state";
 
 async function level(role: string, subject: string): Promise<string | undefined> {
   const [row] = await asSystem(
@@ -45,6 +46,11 @@ async function set(role: string, subject: string, value: string): Promise<void> 
 }
 
 describe.skipIf(skipDb)("e2e shared state after a crashed run", () => {
+  // This file's own changes outside the e2e journal (the module an "admin" turns off) are noted
+  // in the unit-test journal (tests/helpers/shared-state.ts); the levels it sets are default rows,
+  // which the global setup's permission sync puts back.
+  const forget: (() => void)[] = [];
+
   afterAll(async () => {
     forgetSharedChanges();
     await asSystem(
@@ -52,6 +58,7 @@ describe.skipIf(skipDb)("e2e shared state after a crashed run", () => {
     );
     await set("sales", "crm.stage", "read");
     await set("warehouse", "crm.contact", "read");
+    for (const step of forget) step();
     await closeCrmDb();
     await closeFixtureDb();
   });
@@ -82,6 +89,7 @@ describe.skipIf(skipDb)("e2e shared state after a crashed run", () => {
 
     // A module an admin turned off, with no journal: stays off.
     await set("warehouse", "crm.contact", "read");
+    forget.push(noteSharedChange({ kind: "module", module: "crm" }));
     await asSystem(
       (tx) => tx`update app.core_module_state set enabled = false where module_id = 'crm'`,
     );

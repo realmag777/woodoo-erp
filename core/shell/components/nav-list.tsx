@@ -4,7 +4,7 @@
 // with --accent, its text --accent-foreground and a 2 px --primary bar (aria-current="page");
 // labels wrap to two lines rather than truncate (10). Collapsed (the 56 px rail): icons only, the
 // label stays the link's accessible name and shows as a tooltip on hover and focus.
-import Link from "next/link";
+import { LockableLink } from "@/core/ui/lockable-link";
 import { usePathname } from "next/navigation";
 
 import { cn } from "@/core/lib/utils";
@@ -29,7 +29,7 @@ function NavLink({
   onNavigate?: () => void;
 }) {
   const link = (
-    <Link
+    <LockableLink
       href={item.href}
       aria-current={current ? "page" : undefined}
       aria-label={collapsed ? item.label : undefined}
@@ -44,7 +44,7 @@ function NavLink({
     >
       {item.icon}
       {collapsed ? null : <span className="min-w-0 break-words">{item.label}</span>}
-    </Link>
+    </LockableLink>
   );
   return (
     <li>

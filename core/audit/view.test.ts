@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import type { Actor } from "../db";
 
-import { actorText, auditHref, kindLabel, statusLabel, summaryText, undoAvailable } from "./view";
+import {
+  actorText,
+  auditHref,
+  kindLabel,
+  statusLabel,
+  summaryFieldLabels,
+  summaryText,
+  undoAvailable,
+} from "./view";
 
 const catalog: Record<string, string> = {
   "operations.summary.updated": "Registro actualizado",
@@ -14,6 +22,8 @@ const catalog: Record<string, string> = {
   "audit.keyOf": "{key} (de {person})",
   "audit.kinds.save": "Guardado",
   "audit.statuses.undone": "deshecha",
+  "views.bulk.summary": "Cambio masivo: {fields}",
+  "operations.summary.hiddenFields": "campos que no puedes ver",
 };
 
 const context = {
@@ -32,6 +42,44 @@ describe("audit rows in words", () => {
         context,
       ),
     ).toBe("Módulo crm activado");
+  });
+
+  it("names the summary's fields in the viewer's language, only those the viewer sees", () => {
+    const schema = {
+      field: (key: string) =>
+        ({ price: { label: "inv.price" }, stock: { label: "inv.stock" } })[key] as never,
+    };
+    const labels = { en: { "inv.price": "Sale price", "inv.stock": "Minimum stock" } };
+    const viewer = {
+      label: (key: unknown) =>
+        typeof key === "string" ? (labels.en[key as keyof typeof labels.en] ?? key) : "",
+    };
+    const row = (fields: unknown) => ({
+      action: "update" as const,
+      summary: { key: "views.bulk.summary", fields },
+    });
+    const label = summaryFieldLabels(schema, viewer);
+    expect(summaryText(row(["price", "stock"]), context, label)).toBe(
+      "Cambio masivo: Sale price, Minimum stock",
+    );
+    // `cost` is not in the viewer's schema (visibleTo): never named.
+    expect(summaryText(row(["price", "cost"]), context, label)).toBe("Cambio masivo: Sale price");
+    expect(summaryText(row(["cost", 7]), context, label)).toBe(
+      "Cambio masivo: campos que no puedes ver",
+    );
+    // No model to read labels from (a disabled module): nothing is named.
+    expect(summaryText(row(["price"]), context, summaryFieldLabels(null, viewer))).toBe(
+      "Cambio masivo: campos que no puedes ver",
+    );
+    expect(summaryText(row(["price"]), context)).toBe("Cambio masivo: campos que no puedes ver");
+    // An older row with the labels as text keeps them.
+    expect(
+      summaryText(
+        { action: "update", summary: { key: "views.bulk.summary", params: { fields: "Coste" } } },
+        context,
+        label,
+      ),
+    ).toBe("Cambio masivo: Coste");
   });
 
   it("falls back to what happened when the summary is missing, unknown or malformed", () => {

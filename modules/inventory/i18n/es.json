@@ -6,7 +6,8 @@
     "products": "Productos",
     "categories": "Categorías",
     "moves": "Movimientos de stock",
-    "lowStock": "Stock bajo"
+    "lowStock": "Stock bajo",
+    "bulkEditor": "Editor masivo"
   },
   "palette": {
     "newProduct": "Nuevo producto",
@@ -186,5 +187,9 @@
       "item": "{available} / mín. {minimum}"
     },
     "viewAll": "Ver todo"
+  },
+  "bulk": {
+    "title": "Editor masivo de productos",
+    "historyTitle": "Historial de cambios masivos"
   }
 }

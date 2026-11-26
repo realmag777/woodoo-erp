@@ -348,6 +348,8 @@ test("works with the keyboard alone: skip link, tab order, visible focus, Escape
         invEs.menu.categories,
         invEs.menu.moves,
         invEs.menu.lowStock,
+        // The admin holds the bulk right (stage 4b).
+        invEs.menu.bulkEditor,
         sh.menu.settings,
         sh.nav.collapse,
       ];

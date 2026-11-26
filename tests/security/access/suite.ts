@@ -19,6 +19,7 @@ import { canCreate, canDelete, canUpdate, idColumnOf } from "@/core/models/regis
 import type { ModelDefinition } from "@/core/models/types";
 import { coreCapabilityDefaults, roles, type PermissionLevel, type Role } from "@/core/permissions";
 import { asSystem, createTestUser, type TestUser } from "@/tests/helpers/db";
+import { noteSharedChange } from "@/tests/helpers/shared-state";
 
 export const actions = ["list", "get", "create", "update", "delete", "export"] as const;
 export type Action = (typeof actions)[number];
@@ -281,7 +282,8 @@ const seeders: Readonly<Record<string, () => Promise<Seeded>>> = {
     return { id: user.userId, user };
   },
   // The single settings row exists from the migration: every case uses it, and the company
-  // name the update cases change is put back afterwards.
+  // name the update cases change is put back afterwards — noted first in the shared-state journal
+  // (tests/helpers/shared-state.ts), so a run killed meanwhile is put right by the next one.
   "core.settings": async () => {
     const [row] = await asSystem(
       (tx) => tx<{ id: string; company_name: string }[]>`
@@ -289,12 +291,14 @@ const seeders: Readonly<Record<string, () => Promise<Seeded>>> = {
       `,
     );
     const { id, company_name: name } = row as { id: string; company_name: string };
+    const forget = noteSharedChange({ kind: "settings", before: { company_name: name } });
     return {
       id,
       restore: async () => {
         await asSystem(
           (tx) => tx`update app.core_settings set company_name = ${name} where id = ${id}`,
         );
+        forget();
       },
     };
   },
@@ -344,13 +348,14 @@ export async function prepareModel(
   definition: ModelDefinition,
 ): Promise<ModelFixture> {
   const users: TestUser[] = [];
-  let restore: (() => Promise<void>) | undefined;
+  // Every seeding's restore runs (each forgets its own journal note), last seeded first.
+  const restores: (() => Promise<void>)[] = [];
   const seed = async (tag: string) => {
     const custom = seeders[definition.subject];
     if (custom) {
       const seeded = await custom();
       if (seeded.user) users.push(seeded.user);
-      restore ??= seeded.restore;
+      if (seeded.restore) restores.unshift(seeded.restore);
       return seeded.id;
     }
     return seedGeneric(engine, definition, tag);
@@ -358,7 +363,10 @@ export async function prepareModel(
   const targetId = await seed("objetivo");
   const deletable = {} as Record<Role, string>;
   for (const role of roles) deletable[role] = await seed(`borrar-${role}`);
-  return { definition, targetId, deletable, users, ...(restore ? { restore } : {}) };
+  const restore = async () => {
+    for (const step of restores) await step();
+  };
+  return { definition, targetId, deletable, users, ...(restores.length > 0 ? { restore } : {}) };
 }
 
 // --- Database checks under RLS -------------------------------------------------------------------

@@ -155,6 +155,8 @@ export interface ModelAdapter {
     after: FieldValues,
     context: UndoStrategyContext,
   ): UndoStrategy;
+  /** See ModelDefinition `writeOrder`: the sort key of the records an undo creates. */
+  writeOrder?(values: Readonly<Record<string, unknown>>): string;
   /**
    * Append-only (model `operations.update: false`): `update` and `restore` are refused; the
    * record service and change sets refuse updates and deletes before writing.

@@ -10,6 +10,7 @@ import * as React from "react";
 
 import { signOutAction } from "@/core/auth/actions";
 import type { Locale } from "@/core/i18n/config";
+import { confirmLeave } from "@/core/ui/leave-guard";
 import {
   Menu,
   MenuContent,
@@ -76,7 +77,11 @@ export function UserMenu({ name, role, locale }: { name: string; role: string; l
           </>
         )}
         <MenuSeparator />
-        <MenuItem disabled={signingOut} onClick={() => startSignOut(async () => signOutAction())}>
+        <MenuItem
+          disabled={signingOut}
+          // Unsaved work on the page (core/ui/leave-guard.ts): asked about first.
+          onClick={() => confirmLeave(() => startSignOut(async () => signOutAction()))}
+        >
           <LogOut aria-hidden="true" />
           {t("shell.user.signOut")}
         </MenuItem>

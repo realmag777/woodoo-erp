@@ -6,7 +6,8 @@
     "products": "Products",
     "categories": "Categories",
     "moves": "Stock moves",
-    "lowStock": "Low stock"
+    "lowStock": "Low stock",
+    "bulkEditor": "Bulk editor"
   },
   "palette": {
     "newProduct": "New product",
@@ -186,5 +187,9 @@
       "item": "{available} / min. {minimum}"
     },
     "viewAll": "View all"
+  },
+  "bulk": {
+    "title": "Products bulk editor",
+    "historyTitle": "Bulk change history"
   }
 }

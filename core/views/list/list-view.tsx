@@ -22,6 +22,7 @@ import {
 } from "@/core/data/query";
 import type { ListResult, RecordRow, RelationOption } from "@/core/data/service";
 import type { ModelSchema } from "@/core/models/resolver";
+import { can } from "@/core/permissions/can";
 import { DENSITY_COOKIE, parseDensity } from "@/core/preferences/density";
 import { recordImageUrl } from "@/core/storage/image-url";
 import { buttonVariants } from "@/core/ui/button";
@@ -51,7 +52,7 @@ export function toSearchParams(record: SearchParamsRecord): URLSearchParams {
   return params;
 }
 
-function hrefWith(
+export function hrefWith(
   basePath: string,
   query: Partial<ListQuery> & Pick<ListQuery, "filters">,
 ): string {
@@ -70,7 +71,7 @@ function filterKind(field: ResolvedField): FilterKind {
   return "text";
 }
 
-function filterDescriptors(
+export function filterDescriptors(
   schema: ModelSchema,
   query: ListQuery,
   context: ViewContext,
@@ -96,7 +97,7 @@ function filterDescriptors(
 }
 
 /** Text of an applied filter chip: "Rol: Administración, Ventas" / "Precio ≥ 10". */
-function chipText(
+export function chipText(
   schema: ModelSchema,
   filter: ListQuery["filters"][number],
   context: ViewContext,
@@ -233,6 +234,10 @@ export async function ListView({
   const formatContext = { ...context, relationTitles: result.relationTitles };
   const filtered = query.q !== "" || query.filters.length > 0;
   const listQuery = searchParamsOf(query).toString();
+  // The model's bulk editor, for people who may change it in bulk (the selection bar's link).
+  const bulkPath = engine.models.get(subject)?.bulkEditorPath;
+  const bulkHref =
+    bulkPath && schema.access.update && (await can(actor, "bulk", "write")) ? bulkPath : null;
   const recordHref = (row: RecordRow) =>
     `${basePath}/${row.id}${listQuery ? `?list=${encodeURIComponent(listQuery)}` : ""}`;
   const exportParams = searchParamsOf({ ...query, page: 1 });
@@ -394,7 +399,10 @@ export async function ListView({
         )
       ) : (
         <SelectionProvider pageIds={rows.map((row) => row.id)}>
-          <SelectionBar />
+          <SelectionBar
+            total={total}
+            {...(bulkHref ? { bulkHref: `${bulkHref}${listQuery ? `?${listQuery}` : ""}` } : {})}
+          />
           {/* Desktop and tablet: a table that scrolls inside its own container. */}
           <div className="hidden overflow-x-auto rounded-lg border border-border bg-card md:block">
             <table className="w-full border-collapse text-sm">

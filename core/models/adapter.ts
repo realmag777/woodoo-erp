@@ -344,7 +344,15 @@ export function createModelAdapter(
         tx,
         sql`select ${returning} from ${table} as ${alias}
           where ${ident(TABLE_ALIAS, idColumn)} = any(array(select jsonb_array_elements_text(${JSON.stringify(ids)}::text::jsonb))::uuid[])
-          ${readOptions?.lock ? sql`for update of ${alias}` : sql``}`,
+          ${
+            // Locks taken in id order: two batches over overlapping records wait for each
+            // other instead of deadlocking. NO KEY UPDATE: the writes that follow change values,
+            // never the row's id, so inserts that reference it (a stock move's product, which
+            // takes KEY SHARE) need not wait. A later delete upgrades the lock itself.
+            readOptions?.lock
+              ? sql`order by ${ident(TABLE_ALIAS, idColumn)} for no key update of ${alias}`
+              : sql``
+          }`,
       );
       return rows.map(toRecord);
     },
@@ -427,6 +435,7 @@ export function createModelAdapter(
     cancelSoftDeletes: definition.softDelete && !cancelsByStatus,
     ...(definition.lockedReason ? { lockedReason: definition.lockedReason } : {}),
     ...(definition.undoStrategy ? { undoStrategy: definition.undoStrategy } : {}),
+    ...(definition.writeOrder ? { writeOrder: definition.writeOrder } : {}),
   };
   return adapter;
 }

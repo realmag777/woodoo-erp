@@ -14,7 +14,7 @@ import { changeErrorMessageKeys, exclusionMessageKeys, undoRefusalKeys } from ".
 import { planRequests, requestOf, type PlanRequest } from "./plan";
 import { changeSetSchema, issuePaths, plannedChangeSetSchema } from "./schema";
 import { changeSetHash, confirmationHash, newConfirmation } from "./token";
-import { buildUndoPlan, checkUndoable, type AuditEntry } from "./undo";
+import { buildUndoPlan, checkUndoable, inWriteOrder, type AuditEntry } from "./undo";
 
 // Pure parts of the engine, with an in-memory adapter (no database: `tx` is never used).
 const tx = {} as Tx;
@@ -402,6 +402,27 @@ describe("undo planning", () => {
     ]);
     // No field is written back, so there is nothing an undo would overwrite.
     expect([...(plan.touched.get(`t_x:${A}`) ?? [])]).toEqual([]);
+  });
+
+  it("writes an undo's created records in each model's write order, after the rest", () => {
+    const adapters = createAdapterRegistry([
+      memoryAdapter("t_m", [], { writeOrder: (values) => String(values.product) }),
+      memoryAdapter("t_x", []),
+    ]);
+    const requests = [
+      { op: "create" as const, subject: "t_m", values: { product: "c" } },
+      { op: "restore" as const, subject: "t_x", id: A, values: {} },
+      { op: "create" as const, subject: "t_m", values: { product: "a" } },
+      { op: "create" as const, subject: "t_x", values: { name: "z" } },
+      { op: "create" as const, subject: "t_m", values: { product: "b" } },
+    ];
+    expect(inWriteOrder(adapters, requests)).toEqual([
+      requests[1],
+      requests[3],
+      requests[2],
+      requests[4],
+      requests[0],
+    ]);
   });
 
   it("still cancels a creation when the strategy answers restore", async () => {

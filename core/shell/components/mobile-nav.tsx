@@ -3,7 +3,7 @@
 // The app menu below 1024 px (docs/design.md 11.1): a drawer from the left, 280 px (max 85 vw),
 // opened by the menu button of the top bar. Focus is trapped while open and returns to the
 // button; Escape, a swipe, the close button or choosing a link closes it.
-import Link from "next/link";
+import { LockableLink } from "@/core/ui/lockable-link";
 import { useTranslations } from "next-intl";
 
 import { Wordmark } from "@/core/components/wordmark";
@@ -28,14 +28,14 @@ export function MobileNav({
     <SideDrawer open={drawerOpen} onOpenChange={setDrawerOpen}>
       <SideDrawerContent closeLabel={closeLabel}>
         <DrawerTitle className="sr-only">{t("title")}</DrawerTitle>
-        <Link
+        <LockableLink
           href="/"
           aria-label={appName}
           onClick={close}
           className="flex h-10 items-center self-start rounded-md px-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <Wordmark name={appName} />
-        </Link>
+        </LockableLink>
         <nav aria-label={t("label")} className="flex flex-1 flex-col">
           <NavList items={items} onNavigate={close} />
         </nav>

@@ -198,9 +198,15 @@ Adding a module: create the folder and add its manifest to the list in `modules/
 in the core or the app changes. Examples:
 `crm/` (the first real module) and the fixture modules in `tests/fixtures/modules/`.
 
+A bulk editor for a model is one module page rendering the core's `BulkEditorPage` (subject,
+identity columns, up to 8 editable columns, read-only context columns) and one rendering
+`BulkHistoryPage`; give the model `bulkEditorPath` so its list opens selections there — and so
+the core answers its bulk rows, previews and history at all (a model without it has no bulk
+editor). Both pages take the page permission `{ subject: "bulk", level: "write" }`.
+
 Modules: `crm` (contacts, pipeline stages, deals, activities — stage 3), `inventory` (categories,
 products and services, warehouses, append-only stock moves, stock adjustment, low stock — stage
-4a). Planned: sales, invoicing.
+4a; the products' bulk editor — stage 4b). Planned: sales, invoicing.
 
 Events of another module that does not exist yet: the listening module declares their payloads
 in its own `hooks.ts` (the contract it needs, exported from its `api.ts`) and registers its

@@ -42,6 +42,7 @@ import {
   CommandRoot,
   CommandStatus,
 } from "@/core/ui/command";
+import { confirmLeave, usePendingLock } from "@/core/ui/leave-guard";
 
 import { useShell, type ShellMenuItem } from "./shell-context";
 import { useLanguageChoice, useThemeChoice } from "./use-preferences";
@@ -136,9 +137,14 @@ export function CommandPalette({
     if (!open) setQuery("");
   }
 
+  // While a page holds unsaved work, going elsewhere is disabled (core/ui/leave-guard.ts).
+  const locked = usePendingLock();
+  const tl = useTranslations("views.leaveGuard");
+
   function run(item: PaletteItem) {
-    onOpenChange(false);
     const action = item.run;
+    if (locked && action.kind === "navigate") return;
+    onOpenChange(false);
     switch (action.kind) {
       case "navigate":
         router.push(action.href);
@@ -150,7 +156,7 @@ export function CommandPalette({
         chooseLanguage(action.locale);
         return;
       case "signOut":
-        void signOutAction();
+        confirmLeave(() => void signOutAction());
         return;
     }
   }
@@ -198,7 +204,15 @@ export function CommandPalette({
               <CommandGroupLabel>{t(`groups.${group.value}`)}</CommandGroupLabel>
               <CommandCollection>
                 {(item: PaletteItem) => (
-                  <CommandItem key={item.id} value={item} onClick={() => run(item)}>
+                  <CommandItem
+                    key={item.id}
+                    value={item}
+                    onClick={() => run(item)}
+                    {...(locked && item.run.kind === "navigate"
+                      ? { disabled: true, title: tl("cue") }
+                      : {})}
+                    className="data-disabled:cursor-progress data-disabled:text-muted-foreground"
+                  >
                     <ItemIcon item={item} />
                     <span className="min-w-0 flex-1 truncate">{item.label}</span>
                     {item.hint ? (

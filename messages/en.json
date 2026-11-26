@@ -195,7 +195,8 @@
       "deleted": "The record was deleted.",
       "locked": "The record can no longer be changed.",
       "invalid": "The new value is not valid.",
-      "noChange": "Nothing would change."
+      "noChange": "Nothing would change.",
+      "changed": "It changed after the preview."
     },
     "undo": {
       "hardDelete": "A record of this operation was deleted permanently and cannot be restored.",
@@ -236,7 +237,8 @@
         "added": "Note added",
         "edited": "Note edited",
         "deleted": "Note deleted"
-      }
+      },
+      "hiddenFields": "fields you cannot see"
     }
   },
   "models": {
@@ -378,7 +380,10 @@
       "next": "Next",
       "compact": "Compact rows",
       "new": "New",
-      "createFirst": "Create the first one"
+      "createFirst": "Create the first one",
+      "selectAllMatching": "Select all {total} matching",
+      "allMatching": "All {total} matching the filter",
+      "openBulk": "Edit in the bulk editor"
     },
     "filters": {
       "button": "Filters",
@@ -504,6 +509,150 @@
       "cancel": "Cancel",
       "confirm": "Delete",
       "failed": "It could not be deleted. Try again."
+    },
+    "grid": {
+      "selection": "Selection",
+      "editable": "Editable",
+      "selectRow": "Select “{title}”",
+      "announce": "Pending change: {field} {before} → {after}",
+      "invalid": "{field}: {message}",
+      "reverted": "Last pending change reverted",
+      "before": "Before: {value}",
+      "loading": "Loading…"
+    },
+    "bulk": {
+      "summary": "Bulk change: {fields}",
+      "nothing": "The operation would change no record of the selection.",
+      "errors": {
+        "field": "That field cannot be changed with this operation.",
+        "tooMany": "A bulk operation takes at most {max} records: narrow the filter.",
+        "load": "The records could not be loaded. Try again.",
+        "value": "The value is not valid.",
+        "noSelection": "Select some records first.",
+        "pendingFirst": "Review or discard the table's pending changes first.",
+        "invalidPending": "Correct the marked values before reviewing.",
+        "stale": "The records have changed since the preview.",
+        "copy": "Those fields are not compatible: one cannot be copied into the other."
+      },
+      "result": {
+        "applied": "{applied, plural, one {Change applied to # record} other {Changes applied to # records}}",
+        "partial": "Partly applied: {applied} applied, {failed} not applied.",
+        "failed": "No change was applied."
+      },
+      "toolbar": {
+        "selected": "{selected} selected of {total}",
+        "selectAll": "Select all {total}",
+        "allSelected": "All {total} of the filter",
+        "clear": "Clear selection",
+        "action": "Bulk action",
+        "columns": "Columns",
+        "history": "History",
+        "compact": "Compact rows"
+      },
+      "ops": {
+        "set": "Set a value",
+        "amount": "Increase or decrease by an amount",
+        "percent": "Increase or decrease by a percentage",
+        "round": "Round prices",
+        "copy": "Copy one field to another",
+        "replace": "Find and replace"
+      },
+      "dialog": {
+        "field": "Field",
+        "value": "New value",
+        "amount": "Amount (negative to decrease)",
+        "percent": "Percentage (negative to decrease)",
+        "ending": "Ending",
+        "from": "Copy from",
+        "find": "Find",
+        "replace": "Replace with",
+        "caseSensitive": "Match case",
+        "preview": "Preview",
+        "cancel": "Cancel",
+        "appliesTo": "Applies to: {selection}",
+        "roundHelp": "Raises each price to the next ending (12.34 € → 12.99 €); a price that already has it stays.",
+        "noCompatible": "No other field is compatible."
+      },
+      "endings": {
+        "95": ".95",
+        "99": ".99",
+        "00": ".00"
+      },
+      "pending": {
+        "bar": "{changes, plural, one {# change} other {# changes}} in {records, plural, one {# record} other {# records}}",
+        "discard": "Discard",
+        "discardTitle": "Discard the pending changes?",
+        "discardText": "The {changes} unapplied changes are lost. Nothing was saved.",
+        "discardConfirm": "Discard changes",
+        "review": "Review and apply",
+        "shortcut": "Ctrl + Enter",
+        "unsaved": "Unsaved: reloading the page discards these changes.",
+        "invalid": "{count, plural, one {# invalid value} other {# invalid values}}: correct them before reviewing."
+      },
+      "preview": {
+        "title": "Review changes",
+        "loading": "Preparing the preview…",
+        "counts": "{records, plural, one {# record} other {# records}} · {changes, plural, one {# change} other {# changes}}",
+        "expires": "Expires at {time}",
+        "changed": "{count, plural, one {# of these records changed} other {# of these records changed}} since you loaded them: “before” is the current value.",
+        "excluded": "{count, plural, one {# record is skipped} other {# records are skipped}}, not counted:",
+        "typeCount": "Type {count} to confirm",
+        "apply": "{count, plural, one {Apply to # record} other {Apply to # records}}",
+        "applying": "Applying in batches of 200…",
+        "refresh": "Refresh preview",
+        "expired": "The preview expired.",
+        "changedMark": "Changed since you loaded it",
+        "cancel": "Cancel",
+        "newPreview": "New preview"
+      },
+      "report": {
+        "title": "Result of the operation",
+        "failed": "Not applied:",
+        "notAttempted": "{count, plural, one {# record was not attempted} other {# records were not attempted}} after the failed batch.",
+        "undo": "Undo what was applied",
+        "close": "Close"
+      },
+      "viewHistory": "View history",
+      "columns": {
+        "title": "Columns",
+        "description": "Choose up to 2 custom fields to edit in the table.",
+        "none": "This model has no custom fields.",
+        "apply": "Apply",
+        "max": "At most 2."
+      },
+      "history": {
+        "title": "Bulk change history",
+        "back": "Bulk editor",
+        "empty": "No bulk operations yet.",
+        "when": "Date",
+        "who": "Who",
+        "type": "Type",
+        "summary": "Change",
+        "records": "Records",
+        "status": "Status",
+        "undo": "Undo",
+        "previous": "Previous",
+        "next": "Next",
+        "warning": "Undo overwrites changes made later to the same fields."
+      },
+      "mobile": {
+        "loadMore": "Load more",
+        "hint": "On narrow screens the table shows as a list: select records and use “Bulk action”."
+      },
+      "denied": "You need the bulk changes right and to be able to change this model.",
+      "excluded": {
+        "zeroPrice": "Price 0, not rounded."
+      },
+      "leave": {
+        "title": "Leave without applying the changes?",
+        "text": "You have unapplied changes. Apply or discard them before leaving.",
+        "stay": "Keep editing",
+        "confirm": "Discard and leave",
+        "busy": "The changes are being applied: wait for them to finish before leaving."
+      }
+    },
+    "leaveGuard": {
+      "cue": "Apply or discard your changes before leaving"
     }
   },
   "customFields": {

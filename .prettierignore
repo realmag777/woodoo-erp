@@ -10,6 +10,8 @@ supabase/.branches
 .tmp
 next-env.d.ts
 package-lock.json
+e2e/.state
+tests/.state
 
 # Owned by the Orchestrator and Next.js, not formatted by the app tooling
 docs

@@ -41,13 +41,16 @@ describe.skipIf(skipDb)("rate limiter", () => {
     await closeDb();
   });
 
+  // Concurrent hits on one bucket, more than the limit: every one is counted and exactly the
+  // limit gets through. 16 at once (each its own connection through the pooler) proves the
+  // same as more, without the Linux container timing out on 30 Docker connections (4a review).
   it("counts concurrent hits exactly", async () => {
-    const { result } = await inOneWindow("parallel", 30, (name) =>
-      Promise.all(Array.from({ length: 30 }, () => rateLimit(name, 10, 3600))),
+    const { result } = await inOneWindow("parallel", 16, (name) =>
+      Promise.all(Array.from({ length: 16 }, () => rateLimit(name, 6, 3600))),
     );
 
-    expect(result.filter(Boolean)).toHaveLength(10);
-  }, 20_000);
+    expect(result.filter(Boolean)).toHaveLength(6);
+  }, 60_000);
 
   // The sliding window, at chosen instants (app.rate_limit_hit_at, the database owner only):
   // no test waits for the wall clock. In the past, so its 2-day cleanup touches no live bucket.

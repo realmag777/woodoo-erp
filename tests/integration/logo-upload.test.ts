@@ -39,6 +39,7 @@ import {
   skipDb,
   type TestUser,
 } from "@/tests/helpers/db";
+import { noteSharedChange } from "@/tests/helpers/shared-state";
 
 vi.mock("next-intl/server", () => ({
   getLocale: async () => "es",
@@ -67,6 +68,8 @@ describe.skipIf(skipDb)("company logo", () => {
   let admin: TestUser;
   let sales: TestUser;
   let original: string | null;
+  // The company's logo is everyone's: noted before the tests change it (helpers/shared-state.ts).
+  let forgetLogo: () => void = () => undefined;
   const stored: string[] = [];
   const startedAt = new Date();
 
@@ -75,12 +78,14 @@ describe.skipIf(skipDb)("company logo", () => {
     admin = await createTestUser("admin");
     sales = await createTestUser("sales");
     original = (await readSettings(admin.actor)).logoPath;
+    forgetLogo = noteSharedChange({ kind: "settings", before: { logo_path: original } });
   });
 
   afterAll(async () => {
     await asSystem(
       (tx) => tx`update app.core_settings set logo_path = ${original} where singleton`,
     );
+    forgetLogo();
     // The objects this run stored (an undo may need old logos in the app; not in a test).
     const names = await asSystem(
       (tx) => tx<{ name: string }[]>`

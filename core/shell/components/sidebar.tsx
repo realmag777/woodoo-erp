@@ -5,7 +5,7 @@
 // at once and stores it through a server action. Below 1024 px the same menu is a drawer
 // (mobile-nav.tsx).
 import { ChevronsLeft, ChevronsRight } from "lucide-react";
-import Link from "next/link";
+import { LockableLink } from "@/core/ui/lockable-link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
@@ -51,7 +51,7 @@ export function Sidebar({
         collapsed ? "w-14" : "w-60",
       )}
     >
-      <Link
+      <LockableLink
         href="/"
         aria-label={appName}
         className="flex h-10 items-center rounded-md px-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
@@ -63,7 +63,7 @@ export function Sidebar({
         ) : (
           <Wordmark name={appName} />
         )}
-      </Link>
+      </LockableLink>
       <nav aria-label={t("label")} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <NavList items={items} collapsed={collapsed} />
       </nav>

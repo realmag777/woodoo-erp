@@ -246,7 +246,32 @@ export async function buildUndoPlan(
       pushStrategy(requests, strategy, subject);
     }
   }
-  return { requests, touched, titles };
+  return { requests: inWriteOrder(adapters, requests), touched, titles };
+}
+
+/**
+ * The records an undo creates, in each model's write order (`writeOrder`, e.g. stock moves by
+ * product), after everything else in its own order: concurrent undos take per-key locks in the same
+ * order and cannot deadlock (carried over from 4a).
+ */
+export function inWriteOrder(
+  adapters: AdapterSource,
+  requests: readonly PlanRequest[],
+): PlanRequest[] {
+  const keyOf = (request: PlanRequest) => {
+    if (request.op !== "create") return null;
+    const order = adapters.get(request.subject)?.writeOrder;
+    return order ? `${request.subject} ${order(request.values)}` : null;
+  };
+  const keyed = requests.map((request, index) => ({ request, index, key: keyOf(request) }));
+  return keyed
+    .sort((a, b) => {
+      if (a.key === null || b.key === null) {
+        return a.key === b.key ? a.index - b.index : a.key === null ? -1 : 1;
+      }
+      return a.key < b.key ? -1 : a.key > b.key ? 1 : a.index - b.index;
+    })
+    .map((entry) => entry.request);
 }
 
 /** A refusal throws; a compensation adds its change set's items (validated like any input). */

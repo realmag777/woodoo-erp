@@ -44,3 +44,6 @@ export const undoRefusalKeys = {
 
 /** i18n key of a batch that failed for a reason other than an excluded record. */
 export const batchFailedKey = "changes.apply.batchFailed";
+
+/** i18n key of a record a `unchangedOnly` change set found changed since its preview. */
+export const changedSincePreviewKey = "changes.excluded.changed";

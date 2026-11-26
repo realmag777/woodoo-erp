@@ -8,7 +8,10 @@ import { Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 
+import { useTranslations } from "next-intl";
+
 import { Input } from "@/core/ui/input";
+import { lockedClass, usePendingLock } from "@/core/ui/leave-guard";
 
 const DEBOUNCE_MS = 300;
 
@@ -27,6 +30,9 @@ export function SearchBox({
   const params = useSearchParams();
   const [text, setText] = React.useState(term);
   const [searched, setSearched] = React.useState(term);
+  // While a page holds unsaved work, a new search (a new address) waits (core/ui/leave-guard.ts).
+  const locked = usePendingLock();
+  const tl = useTranslations("views.leaveGuard");
   // A new search from the server (typing settled, back/forward): show it, unless the box
   // already says the same (trailing spaces while typing are kept).
   if (term !== searched) {
@@ -38,6 +44,7 @@ export function SearchBox({
   const go = React.useCallback(
     (value: string) => {
       const next = new URLSearchParams(params);
+      if (locked) return;
       const trimmed = value.trim();
       if (trimmed === (params.get("q") ?? "")) return;
       if (trimmed) next.set("q", trimmed);
@@ -46,7 +53,7 @@ export function SearchBox({
       const query = next.toString();
       router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
     },
-    [params, pathname, router],
+    [params, pathname, router, locked],
   );
 
   React.useEffect(() => () => clearTimeout(timer.current), []);
@@ -72,13 +79,15 @@ export function SearchBox({
         placeholder={placeholder}
         value={text}
         maxLength={200}
+        readOnly={locked}
+        {...(locked ? { "aria-disabled": true, title: tl("cue") } : {})}
         onChange={(event) => {
           const value = event.target.value;
           setText(value);
           clearTimeout(timer.current);
           timer.current = setTimeout(() => go(value), DEBOUNCE_MS);
         }}
-        className="ps-9"
+        className={`ps-9 ${lockedClass}`}
       />
     </form>
   );

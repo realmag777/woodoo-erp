@@ -36,7 +36,7 @@ import {
   type OperationSummary,
 } from "../records/operations";
 
-import { ChangeError, batchFailedKey, undoRefusalKeys } from "./errors";
+import { ChangeError, batchFailedKey, changedSincePreviewKey, undoRefusalKeys } from "./errors";
 import { planRequests, requestOf, type Plan, type PlanRequest } from "./plan";
 import { changeSetSchema, issuePaths, plannedChangeSetSchema } from "./schema";
 import { changeSetHash, confirmationHash, newConfirmation } from "./token";
@@ -308,7 +308,8 @@ export function createChangeEngine({
   interface Claim {
     readonly planned: PlannedChangeSet;
     readonly operationId: string | null;
-    readonly stale: readonly ExcludedItem[];
+    /** Ids (or `#index`) of the records that make the claim stale. */
+    readonly stale: readonly string[];
     readonly changedSincePreview: readonly string[];
   }
 
@@ -363,11 +364,25 @@ export function createChangeEngine({
     await tx`update app.core_previews set used_at = now() where id = ${preview.id}`;
     if (recheck.excluded.length > 0) {
       // The token is spent: the data changed, the caller must preview again.
-      return { planned, operationId: null, stale: recheck.excluded, changedSincePreview: [] };
+      return {
+        planned,
+        operationId: null,
+        stale: excludedIds(recheck.excluded),
+        changedSincePreview: [],
+      };
     }
     const changedSincePreview = recheck.planned
       .filter((entry) => entry.preview.changedSinceLoaded && entry.preview.id)
       .map((entry) => entry.preview.id as string);
+    // A change computed from the preview's values is not applied over a write made since.
+    if (planned.unchangedOnly && changedSincePreview.length > 0) {
+      return {
+        planned,
+        operationId: null,
+        stale: changedSincePreview.slice(0, 50),
+        changedSincePreview,
+      };
+    }
     const operationId = await beginOperation(tx, {
       kind: planned.kind,
       subject: planned.subject,
@@ -438,6 +453,7 @@ export function createChangeEngine({
     items: readonly PlannedItem[],
     offset: number,
     undo: boolean,
+    unchangedOnly: boolean,
   ): Promise<Written[]> {
     return withActor(actor, async (tx) => {
       await resumeOperation(tx, operationId);
@@ -451,6 +467,19 @@ export function createChangeEngine({
             index: offset + item.index,
             id: item.id,
             reason: item.messageKey,
+          })),
+        );
+      }
+      // Written by another apply between this one's claim and its batch (rows now locked).
+      const changed = unchangedOnly
+        ? plan.planned.filter((entry) => entry.preview.changedSinceLoaded)
+        : [];
+      if (changed.length > 0) {
+        throw new BatchRefused(
+          changed.map((entry) => ({
+            index: offset + entry.index,
+            id: entry.preview.id,
+            reason: changedSincePreviewKey,
           })),
         );
       }
@@ -481,6 +510,7 @@ export function createChangeEngine({
     subject: string,
     summaryOf: ((count: number) => OperationSummary) | OperationSummary,
     requests: readonly PlanRequest[],
+    unchangedOnly = false,
   ): Promise<PreviewResult> {
     const capability = requiredCapability(kind, requests.length);
     if (capability) await requirePermission(actor, capability, "write");
@@ -498,6 +528,7 @@ export function createChangeEngine({
         kind,
         subject,
         summary: typeof summaryOf === "function" ? summaryOf(plan.planned.length) : summaryOf,
+        ...(unchangedOnly ? { unchangedOnly: true as const } : {}),
         items: plan.planned.map((entry) => entry.item),
       };
       return storePreview(tx, actor, planned, plan);
@@ -535,6 +566,7 @@ export function createChangeEngine({
             params: { subject: changeSet.subject, count },
           })),
         requests,
+        changeSet.unchangedOnly === true,
       );
     },
 
@@ -616,7 +648,7 @@ export function createChangeEngine({
         throw translateWriteError(error, "changes");
       }
       if (!claimed.operationId) {
-        throw new ChangeError("stale", { records: excludedIds(claimed.stale) });
+        throw new ChangeError("stale", { records: [...claimed.stale] });
       }
       const { planned, operationId } = claimed;
 
@@ -629,7 +661,14 @@ export function createChangeEngine({
         batches++;
         try {
           written.push(
-            ...(await applyBatch(actor, operationId, batch, offset, planned.undoOf !== undefined)),
+            ...(await applyBatch(
+              actor,
+              operationId,
+              batch,
+              offset,
+              planned.undoOf !== undefined,
+              planned.unchangedOnly === true,
+            )),
           );
         } catch (error) {
           const reasons =

@@ -4,7 +4,7 @@
 // the current page; below it only the current page's name. Built from the route on the client,
 // since the shell does not re-render between pages.
 import { ChevronRight } from "lucide-react";
-import Link from "next/link";
+import { LockableLink } from "@/core/ui/lockable-link";
 import { usePathname } from "next/navigation";
 
 import { breadcrumbsFor, type CrumbLabels } from "../breadcrumbs";
@@ -30,12 +30,12 @@ export function Breadcrumbs({ labels, label }: { labels: CrumbLabels; label: str
                     {crumb.label}
                   </span>
                 ) : (
-                  <Link
+                  <LockableLink
                     href={crumb.href}
                     className="truncate rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     {crumb.label}
-                  </Link>
+                  </LockableLink>
                 )}
               </li>
             );

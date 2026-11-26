@@ -24,6 +24,7 @@ export const summarySchema = z.strictObject({
     .max(120)
     .regex(/^[a-zA-Z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/),
   params: z.record(z.string().max(40), z.union([z.string().max(200), z.number()])).optional(),
+  fields: z.array(z.string().max(63).regex(name)).max(50).optional(),
 });
 
 const updateInput = z.strictObject({
@@ -55,6 +56,7 @@ export const changeSetSchema = z
     subject,
     kind: kind.refine((value) => !RESERVED_KINDS.includes(value), "reserved kind").optional(),
     summary: summarySchema.optional(),
+    unchangedOnly: z.boolean().optional(),
     items: z.array(changeItemSchema).min(1).max(MAX_CHANGE_ITEMS),
   })
   .superRefine((changeSet, ctx) => {
@@ -97,6 +99,7 @@ export const plannedChangeSetSchema = z.strictObject({
   subject,
   summary: summarySchema,
   undoOf: z.uuid().optional(),
+  unchangedOnly: z.literal(true).optional(),
   items: z
     .array(plannedItemSchema)
     .min(1)

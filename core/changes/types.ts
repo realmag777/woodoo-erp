@@ -33,6 +33,12 @@ export interface ChangeSetInput {
   /** Operation kind; default `save` for one item and `bulk` for more. Never `undo`. */
   readonly kind?: string;
   readonly summary?: OperationSummary;
+  /**
+   * Refuse the apply (`stale`) when any record changed between preview and apply, instead of
+   * applying over the change with its current values. For changes computed from the values the
+   * preview showed (a bulk "+10 %"), where applying over a colleague's write would lose it.
+   */
+  readonly unchangedOnly?: boolean;
   readonly items: readonly ChangeItemInput[];
 }
 
@@ -88,6 +94,8 @@ export interface PlannedChangeSet {
   readonly subject: string;
   readonly summary: OperationSummary;
   readonly undoOf?: string;
+  /** See `ChangeSetInput.unchangedOnly`; stored with the preview (and in its hash). */
+  readonly unchangedOnly?: true;
   readonly items: readonly PlannedItem[];
 }
 

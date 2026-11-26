@@ -101,6 +101,18 @@ export interface DataService {
     input: ListQueryInput,
     mode?: "strict" | "lenient",
   ): Promise<ListResult>;
+  /**
+   * A window of the list (the current search, filters and sort) from `offset`, at most `limit`
+   * (up to MAX_PAGE_SIZE) rows, with the total: what a virtualised grid loads as it scrolls,
+   * whatever page sizes the list offers.
+   */
+  window(
+    actor: Actor,
+    subject: string,
+    input: ListQueryInput,
+    offset: number,
+    limit: number,
+  ): Promise<ListResult>;
   /** One record the actor can read, or null (not found, not visible or soft-deleted). */
   get(actor: Actor, subject: string, id: string): Promise<GetResult | null>;
   /**
@@ -116,6 +128,17 @@ export interface DataService {
    * admin reads profiles.
    */
   relationOptions(actor: Actor, subject: string): Promise<Map<string, RelationOption[]>>;
+  /**
+   * The records a bulk change selects (DIRECTRICES 13.1), read as the actor in one query: those
+   * matching `query` (search and filters, "all matching the filter"), and/or those with `ids` (a
+   * selection by hand), in the list's order. At most `max`; `more` says whether others match.
+   */
+  matching(
+    actor: Actor,
+    subject: string,
+    selection: { readonly query?: ListQueryInput; readonly ids?: readonly string[] },
+    max: number,
+  ): Promise<MatchResult>;
   /** Streams the current filter and sort as CSV; returns the number of rows written. */
   exportCsv(
     actor: Actor,
@@ -123,6 +146,13 @@ export interface DataService {
     input: ListQueryInput,
     output: CsvExport,
   ): Promise<number>;
+}
+
+export interface MatchResult {
+  readonly schema: ModelSchema;
+  readonly rows: readonly RecordRow[];
+  /** More records match than `max`. */
+  readonly more: boolean;
 }
 
 export interface DataServiceDeps {
@@ -341,6 +371,33 @@ export function createDataService({ models, resolver }: DataServiceDeps): DataSe
       });
     },
 
+    async window(actor, subject, input, offset, limit) {
+      const schema = await readableSchema(actor, subject);
+      const query = resolveListQuery(schema, { ...input, page: 1 }, "lenient");
+      const size = Math.max(1, Math.min(Math.trunc(limit), MAX_PAGE_SIZE));
+      const start = Math.max(0, Math.trunc(offset));
+      const from = sql`from ${ident(schema.table)} as ${ident(TABLE_ALIAS)} where ${whereClause(schema, query)}`;
+      return withActor(actor, async (tx) => {
+        const [count] = await runQuery<{ total: number }>(
+          tx,
+          sql`select count(*)::int as total ${from}`,
+        );
+        const raw = await runQuery<Record<string, unknown>>(
+          tx,
+          sql`select ${selectList(schema)} ${from} order by ${orderBy(schema, query)}
+            limit ${size}::int offset ${start}::bigint`,
+        );
+        const rows = raw.map((row) => toRow(schema, row));
+        return {
+          schema,
+          query,
+          rows,
+          total: count?.total ?? 0,
+          relationTitles: await relationTitles(tx, schema, rows),
+        };
+      });
+    },
+
     async get(actor, subject, id) {
       const schema = await readableSchema(actor, subject);
       if (!uuidPattern.test(id)) return null;
@@ -398,6 +455,31 @@ export function createDataService({ models, resolver }: DataServiceDeps): DataSe
         id: String(row[ID]),
         title: typeof row.title === "string" ? row.title : "",
       }));
+    },
+
+    async matching(actor, subject, selection, max) {
+      const schema = await readableSchema(actor, subject);
+      const query = resolveListQuery(schema, { ...(selection.query ?? {}), page: 1 }, "strict");
+      const ids = (selection.ids ?? []).filter((id) => uuidPattern.test(id));
+      const byIds =
+        selection.ids === undefined
+          ? sql`true`
+          : sql`${ident(TABLE_ALIAS, schema.idColumn)} = any(array(select jsonb_array_elements_text(${JSON.stringify(ids)}::text::jsonb))::uuid[])`;
+      const limit = Math.max(1, Math.trunc(max));
+      const raw = await withActor(actor, (tx) =>
+        runQuery<Record<string, unknown>>(
+          tx,
+          sql`select ${selectList(schema)} from ${ident(schema.table)} as ${ident(TABLE_ALIAS)}
+            where ${whereClause(schema, query)} and ${byIds}
+            order by ${orderBy(schema, query)}
+            limit ${limit + 1}::int`,
+        ),
+      );
+      return {
+        schema,
+        rows: raw.slice(0, limit).map((row) => toRow(schema, row)),
+        more: raw.length > limit,
+      };
     },
 
     async exportCsv(actor, subject, input, { context, write }) {

@@ -83,7 +83,7 @@ export type SharedChange =
 
 export const SHARED_STATE_FILE = join(process.cwd(), "e2e", ".state", "shared-state.json");
 
-function readJournal(): SharedChange[] {
+export function readJournal(): SharedChange[] {
   if (!existsSync(SHARED_STATE_FILE)) return [];
   return JSON.parse(readFileSync(SHARED_STATE_FILE, "utf8")) as SharedChange[];
 }
@@ -99,27 +99,37 @@ export function forgetSharedChanges(): void {
   rmSync(SHARED_STATE_FILE, { force: true });
 }
 
+/**
+ * Puts back `changes` (see SharedChange) as a system job on `connection`. Shared with the Vitest
+ * global setup (tests/global-setup.ts), which restores a journal a crashed run left too.
+ */
+export async function applySharedRestore(
+  connection: postgres.Sql,
+  changes: readonly SharedChange[],
+): Promise<void> {
+  if (changes.length === 0) return;
+  await connection.begin(async (tx) => {
+    await tx`select set_config('app.actor_type', 'system', true)`;
+    for (const change of changes) {
+      if (change.kind === "module") {
+        await tx`
+          update app.core_module_state set enabled = true
+          where module_id = ${change.module} and not enabled
+        `;
+      } else {
+        await tx`
+          update app.core_role_permissions set level = ${change.before}
+          where role = ${change.role} and subject = ${change.subject} and level = ${change.set}
+        `;
+      }
+    }
+  });
+}
+
 /** Puts back what the journal lists (see SharedChange), then forgets it. */
 export async function restoreSharedState(): Promise<void> {
   const changes = readJournal();
-  if (changes.length > 0) {
-    await db().begin(async (tx) => {
-      await tx`select set_config('app.actor_type', 'system', true)`;
-      for (const change of changes) {
-        if (change.kind === "module") {
-          await tx`
-            update app.core_module_state set enabled = true
-            where module_id = ${change.module} and not enabled
-          `;
-        } else {
-          await tx`
-            update app.core_role_permissions set level = ${change.before}
-            where role = ${change.role} and subject = ${change.subject} and level = ${change.set}
-          `;
-        }
-      }
-    });
-  }
+  if (changes.length > 0) await applySharedRestore(db(), changes);
   forgetSharedChanges();
 }
 

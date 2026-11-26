@@ -135,6 +135,7 @@ export const productModel = defineModel({
   softDelete: true,
   permissions: { manager: "delete", warehouse: "write", sales: "read", readonly: "read" },
   recordPath: "/inventory/products",
+  bulkEditorPath: "/inventory/bulk-editor",
   paletteSearch: true,
   dataColumns: {
     image_path: imageColumn({

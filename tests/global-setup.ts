@@ -6,12 +6,21 @@
 // them stand aside (tests/exclusive/last-admin-race.test.ts changes roles, never active flags) —
 // the admin row first, so the last-admin guard never stops the run. Finally it removes the users
 // of unit-test runs that died before their cleanup (test-<uuid>@woodoo.test, created over an hour
-// ago): never a demo user, never a user of a run still going (helpers/stale-users.ts).
+// ago): never a demo user, never a user of a run still going (helpers/stale-users.ts). First of
+// all it puts back what a crashed run left changed for everyone, as the journals list it: unit
+// tests' (helpers/shared-state.ts) and the e2e specs' (e2e/helpers/crm.ts, also written by
+// tests/exclusive/e2e-shared-state.test.ts). Before any of it, the
+// database must be the local stack (scripts/db/local-target.mts): a wrong DATABASE_URL is refused
+// before anything connects, so no restore, sync or clean-up ever reaches a real database.
 import postgres from "postgres";
 import type { TestProject } from "vitest/node";
 
 import { computePermissionDefaults, syncRolePermissions } from "@/core/permissions";
+import { applySharedRestore, forgetSharedChanges, readJournal } from "@/e2e/helpers/crm";
 import { modules } from "@/modules";
+import { assertLocalDatabase } from "@/scripts/db/local-target.mts";
+
+import { restoreSharedChanges } from "./helpers/shared-state";
 
 import { demoRestoreGroups, staleAfter, unitTestEmailPattern } from "./helpers/stale-users";
 
@@ -46,11 +55,15 @@ async function removeStaleTestUsers(sql: postgres.Sql): Promise<void> {
 export default async function setup(project: TestProject): Promise<void> {
   const env = { ...project.config.env, ...process.env };
   if (env.SKIP_SUPABASE_TESTS === "1") return;
-  const url = project.config.env.DATABASE_URL ?? process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL is not set: run `npm run env:local`");
+  // The local stack only, checked before anything connects (see the file comment).
+  const url = assertLocalDatabase(project.config.env.DATABASE_URL ?? process.env.DATABASE_URL);
 
   const sql = postgres(url, { prepare: false, max: 1, onnotice: () => {} });
   try {
+    // Before the sync: a restored override goes back to a default row, which the sync then checks.
+    await restoreSharedChanges(sql);
+    await applySharedRestore(sql, readJournal());
+    forgetSharedChanges();
     // A system job, like `npm run db:sync-permissions`: role permissions are audited (2.6b).
     await sql.begin(async (tx) => {
       await tx`select set_config('app.actor_type', 'system', true)`;

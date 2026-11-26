@@ -164,12 +164,17 @@ const definitionSchema = z.strictObject({
     .string()
     .regex(/^\/[a-z0-9/_-]*$/)
     .optional(),
+  bulkEditorPath: z
+    .string()
+    .regex(/^\/[a-z0-9/_-]*$/)
+    .optional(),
   lockedReason: z
     .custom<ModelDefinition["lockedReason"]>((v) => typeof v === "function")
     .optional(),
   undoStrategy: z
     .custom<ModelDefinition["undoStrategy"]>((v) => typeof v === "function")
     .optional(),
+  writeOrder: z.custom<ModelDefinition["writeOrder"]>((v) => typeof v === "function").optional(),
   dataColumns: z
     .record(
       z.string().regex(identifierPattern),

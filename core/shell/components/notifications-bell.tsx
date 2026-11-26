@@ -17,6 +17,7 @@ import { RelativeTimeText } from "@/core/timeline/components/relative-time";
 import { Alert } from "@/core/ui/alert";
 import { Button } from "@/core/ui/button";
 import { DrawerTitle, SheetDrawer, SheetDrawerContent } from "@/core/ui/drawer";
+import { lockedClass, usePendingLock } from "@/core/ui/leave-guard";
 import { Popover, PopoverContent, PopoverTitle } from "@/core/ui/popover";
 import { Tooltip } from "@/core/ui/tooltip";
 import { cn } from "@/core/lib/utils";
@@ -53,6 +54,9 @@ function NotificationList({
   marking: boolean;
 }) {
   const t = useTranslations("shell.notifications");
+  // While a page holds unsaved work, opening a record elsewhere is disabled (leave-guard.ts).
+  const locked = usePendingLock();
+  const tl = useTranslations("views.leaveGuard");
   if (state.status === "loading" || state.status === "idle") {
     return (
       <p className="flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
@@ -99,8 +103,12 @@ function NotificationList({
               <button
                 type="button"
                 data-notification={item.id}
-                onClick={() => onOpen(item)}
-                className="flex w-full min-h-10 items-start gap-2 rounded-md px-2 py-2 text-start outline-none hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                onClick={() => (locked ? undefined : onOpen(item))}
+                {...(locked ? { "aria-disabled": true, title: tl("cue") } : {})}
+                className={cn(
+                  "flex w-full min-h-10 items-start gap-2 rounded-md px-2 py-2 text-start outline-none hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                  lockedClass,
+                )}
               >
                 <span
                   aria-hidden="true"

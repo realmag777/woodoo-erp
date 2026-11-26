@@ -88,10 +88,31 @@ function translated(
   }
 }
 
-/** The operation in words: its stored summary, else what happened to the record. */
+/** A field's label for summaries: in the viewer's language, null for a field they do not see. */
+export type SummaryFieldLabel = (key: string) => string | null;
+
+/** Labels of a model's fields as `schema` shows them to its viewer (hidden fields: null). */
+export function summaryFieldLabels(
+  schema: Pick<ModelSchema, "field"> | null,
+  context: Pick<ViewContext, "label">,
+): SummaryFieldLabel {
+  return (key) => {
+    const field = schema?.field(key);
+    return field ? context.label(field.label) : null;
+  };
+}
+
+/**
+ * The operation in words: its stored summary, else what happened to the record. A summary that
+ * names fields (`fields`: keys of the operation's model) gets their labels from `fieldLabel` as
+ * its `{fields}` parameter — in the viewer's language, and only the fields the viewer may see;
+ * when none is left, "fields you cannot see". A stored `fields` text parameter (older rows)
+ * is used as it is.
+ */
 export function summaryText(
   row: Pick<AuditRow, "summary" | "action">,
   context: Pick<ViewContext, "t">,
+  fieldLabel?: SummaryFieldLabel,
 ): string {
   const key = row.summary?.key;
   if (typeof key === "string" && summaryKeyPattern.test(key)) {
@@ -102,6 +123,15 @@ export function summaryText(
           typeof entry[1] === "string" || typeof entry[1] === "number",
       ),
     );
+    const fields = row.summary?.fields;
+    if (Array.isArray(fields)) {
+      const labels = fields
+        .slice(0, 50)
+        .map((field) => (typeof field === "string" && fieldLabel ? fieldLabel(field) : null))
+        .filter((label): label is string => !!label);
+      params.fields =
+        labels.length > 0 ? labels.join(", ") : context.t("operations.summary.hiddenFields");
+    }
     const text = translated(context, key, params);
     if (text) return text;
   }
@@ -195,7 +225,7 @@ async function rowView(
     actorType: row.actorType,
     actorTypeLabel: context.t(`audit.actorTypes.${row.actorType}`),
     actor: actorText(row, people, context),
-    summary: summaryText(row, context),
+    summary: summaryText(row, context, summaryFieldLabels(schema, context)),
     subjectLabel: subjectLabel(row.subject, schema, context),
     record: row.title ?? row.recordId,
     // A deleted record has no page to open.

@@ -131,6 +131,11 @@ export interface ModelDefinition {
    * (docs/design.md 11.1): only for actors who may read the model, under RLS. Needs `recordPath`.
    */
   readonly paletteSearch?: boolean;
+  /**
+   * The path of the model's bulk editor (a module page on the core's BulkEditorPage): its list's
+   * selection bar opens the selection there for people with write and the `bulk` right.
+   */
+  readonly bulkEditorPath?: string;
   /** Base path of the model's pages: list at the path, record at `<path>/<id>`. */
   readonly recordPath?: string;
   /** Columns that are not fields (see DataColumnDef), by column name. */
@@ -152,6 +157,12 @@ export interface ModelDefinition {
   >;
   /** An i18n key when a record may no longer change (issued invoice, 9.2). */
   readonly lockedReason?: (record: AdapterRecord) => string | null;
+  /**
+   * The order in which records this model writes are created in one transaction (e.g. a stock
+   * move's product): an undo writes its compensating records sorted by it, so two concurrent
+   * writers take their per-key locks in the same order and never deadlock. Field-keyed values.
+   */
+  readonly writeOrder?: (values: Readonly<Record<string, unknown>>) => string;
   readonly undoStrategy?: (
     record: AdapterRecord,
     before: FieldValues,

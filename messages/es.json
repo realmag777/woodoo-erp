@@ -195,7 +195,8 @@
       "deleted": "El registro se eliminó.",
       "locked": "El registro ya no se puede modificar.",
       "invalid": "El nuevo valor no es válido.",
-      "noChange": "No cambiaría nada."
+      "noChange": "No cambiaría nada.",
+      "changed": "Ha cambiado desde la vista previa."
     },
     "undo": {
       "hardDelete": "Un registro de esta operación se eliminó definitivamente y no se puede restaurar.",
@@ -236,7 +237,8 @@
         "added": "Nota añadida",
         "edited": "Nota editada",
         "deleted": "Nota eliminada"
-      }
+      },
+      "hiddenFields": "campos que no puedes ver"
     }
   },
   "models": {
@@ -378,7 +380,10 @@
       "next": "Siguiente",
       "compact": "Filas compactas",
       "new": "Nuevo",
-      "createFirst": "Crear el primero"
+      "createFirst": "Crear el primero",
+      "selectAllMatching": "Seleccionar los {total} que coinciden",
+      "allMatching": "Los {total} que coinciden con el filtro",
+      "openBulk": "Editar en el editor masivo"
     },
     "filters": {
       "button": "Filtros",
@@ -504,6 +509,150 @@
       "cancel": "Cancelar",
       "confirm": "Eliminar",
       "failed": "No se pudo eliminar. Inténtalo de nuevo."
+    },
+    "grid": {
+      "selection": "Selección",
+      "editable": "Editable",
+      "selectRow": "Seleccionar «{title}»",
+      "announce": "Cambio pendiente: {field} {before} → {after}",
+      "invalid": "{field}: {message}",
+      "reverted": "Último cambio pendiente deshecho",
+      "before": "Antes: {value}",
+      "loading": "Cargando…"
+    },
+    "bulk": {
+      "summary": "Cambio masivo: {fields}",
+      "nothing": "La operación no cambiaría ningún registro de la selección.",
+      "errors": {
+        "field": "Ese campo no se puede cambiar con esta operación.",
+        "tooMany": "Una operación masiva admite como máximo {max} registros: acota el filtro.",
+        "load": "No se pudieron cargar los registros. Inténtalo de nuevo.",
+        "value": "El valor no es válido.",
+        "noSelection": "Selecciona algún registro antes.",
+        "pendingFirst": "Revisa o descarta antes los cambios pendientes de la tabla.",
+        "invalidPending": "Corrige los valores marcados antes de revisar.",
+        "stale": "Los registros han cambiado desde la vista previa.",
+        "copy": "Esos campos no son compatibles: no se puede copiar uno en otro."
+      },
+      "result": {
+        "applied": "{applied, plural, one {Cambio aplicado a # registro} other {Cambios aplicados a # registros}}",
+        "partial": "Aplicado en parte: {applied} aplicados, {failed} sin aplicar.",
+        "failed": "No se aplicó ningún cambio."
+      },
+      "toolbar": {
+        "selected": "{selected} seleccionados de {total}",
+        "selectAll": "Seleccionar los {total}",
+        "allSelected": "Todos los {total} del filtro",
+        "clear": "Quitar la selección",
+        "action": "Acción masiva",
+        "columns": "Columnas",
+        "history": "Historial",
+        "compact": "Filas compactas"
+      },
+      "ops": {
+        "set": "Establecer un valor",
+        "amount": "Sumar o restar una cantidad",
+        "percent": "Subir o bajar un porcentaje",
+        "round": "Redondear precios",
+        "copy": "Copiar un campo a otro",
+        "replace": "Buscar y reemplazar"
+      },
+      "dialog": {
+        "field": "Campo",
+        "value": "Valor nuevo",
+        "amount": "Cantidad (negativa para restar)",
+        "percent": "Porcentaje (negativo para bajar)",
+        "ending": "Terminación",
+        "from": "Copiar desde",
+        "find": "Buscar",
+        "replace": "Reemplazar por",
+        "caseSensitive": "Distinguir mayúsculas y minúsculas",
+        "preview": "Previsualizar",
+        "cancel": "Cancelar",
+        "appliesTo": "Se aplica a: {selection}",
+        "roundHelp": "Sube cada precio a la siguiente terminación (12,34 € → 12,99 €); un precio que ya la tiene no cambia.",
+        "noCompatible": "Ningún otro campo es compatible."
+      },
+      "endings": {
+        "95": ",95",
+        "99": ",99",
+        "00": ",00"
+      },
+      "pending": {
+        "bar": "{changes, plural, one {# cambio} other {# cambios}} en {records, plural, one {# registro} other {# registros}}",
+        "discard": "Descartar",
+        "discardTitle": "¿Descartar los cambios pendientes?",
+        "discardText": "Los {changes} cambios sin aplicar se pierden. No se ha guardado nada.",
+        "discardConfirm": "Descartar cambios",
+        "review": "Revisar y aplicar",
+        "shortcut": "Ctrl + Intro",
+        "unsaved": "Sin guardar: si recargas la página, estos cambios se pierden.",
+        "invalid": "{count, plural, one {# valor no válido} other {# valores no válidos}}: corrígelos antes de revisar."
+      },
+      "preview": {
+        "title": "Revisar cambios",
+        "loading": "Preparando la vista previa…",
+        "counts": "{records, plural, one {# registro} other {# registros}} · {changes, plural, one {# cambio} other {# cambios}}",
+        "expires": "Caduca a las {time}",
+        "changed": "{count, plural, one {# de estos registros ha cambiado} other {# de estos registros han cambiado}} desde que los cargaste: «antes» es el valor actual.",
+        "excluded": "{count, plural, one {# registro se omite} other {# registros se omiten}} y no cuenta:",
+        "typeCount": "Escribe {count} para confirmar",
+        "apply": "{count, plural, one {Aplicar a # registro} other {Aplicar a # registros}}",
+        "applying": "Aplicando en lotes de 200…",
+        "refresh": "Actualizar la vista previa",
+        "expired": "La vista previa ha caducado.",
+        "changedMark": "Cambiado desde que lo cargaste",
+        "cancel": "Cancelar",
+        "newPreview": "Nueva vista previa"
+      },
+      "report": {
+        "title": "Resultado de la operación",
+        "failed": "Sin aplicar:",
+        "notAttempted": "{count, plural, one {# registro no se intentó} other {# registros no se intentaron}} tras el lote fallido.",
+        "undo": "Deshacer lo aplicado",
+        "close": "Cerrar"
+      },
+      "viewHistory": "Ver historial",
+      "columns": {
+        "title": "Columnas",
+        "description": "Elige hasta 2 campos personalizados que editar en la tabla.",
+        "none": "Este modelo no tiene campos personalizados.",
+        "apply": "Aplicar",
+        "max": "Como máximo 2."
+      },
+      "history": {
+        "title": "Historial de cambios masivos",
+        "back": "Editor masivo",
+        "empty": "Aún no hay operaciones masivas.",
+        "when": "Fecha",
+        "who": "Quién",
+        "type": "Tipo",
+        "summary": "Cambio",
+        "records": "Registros",
+        "status": "Estado",
+        "undo": "Deshacer",
+        "previous": "Anterior",
+        "next": "Siguiente",
+        "warning": "Deshacer sobrescribe los cambios hechos después en los mismos campos."
+      },
+      "mobile": {
+        "loadMore": "Cargar más",
+        "hint": "En pantallas estrechas la tabla se muestra como lista: selecciona registros y usa «Acción masiva»."
+      },
+      "denied": "Necesitas el permiso de cambios masivos y poder modificar este modelo.",
+      "excluded": {
+        "zeroPrice": "Precio 0, sin redondear."
+      },
+      "leave": {
+        "title": "¿Salir sin aplicar los cambios?",
+        "text": "Tienes cambios sin aplicar. Aplica o descarta antes de salir.",
+        "stay": "Seguir editando",
+        "confirm": "Descartar y salir",
+        "busy": "Se están aplicando los cambios: espera a que terminen antes de salir."
+      }
+    },
+    "leaveGuard": {
+      "cue": "Aplica o descarta los cambios antes de salir"
     }
   },
   "customFields": {

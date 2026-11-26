@@ -39,3 +39,5 @@ npm-debug.log*
 /.tmp/
 # Journal of shared changes of an e2e run (e2e/helpers/crm.ts)
 /e2e/.state/
+# Journal of shared changes of a unit-test run (tests/helpers/shared-state.ts)
+/tests/.state/

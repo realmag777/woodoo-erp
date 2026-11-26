@@ -30,6 +30,7 @@ import { PermissionDenied } from "@/core/views/states";
 import { modules } from "@/modules";
 
 import { getEngine } from "./engine";
+import { applyBulkAction, gridRowsAction, previewBulkAction } from "./bulk-actions";
 import { runModuleCommandAction } from "./command-actions";
 import {
   applyUndoAction,
@@ -54,6 +55,7 @@ const recordActions = {
   applyUndo: applyUndoAction,
   remove: deleteRecordAction,
   command: runModuleCommandAction,
+  bulk: { rows: gridRowsAction, preview: previewBulkAction, apply: applyBulkAction },
 };
 
 const timelineActions = {

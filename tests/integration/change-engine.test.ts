@@ -293,6 +293,33 @@ describe.skipIf(skipDb)("change-set engine", () => {
     expect([entry?.before.qty, entry?.after.qty]).toEqual([5, 9]);
   });
 
+  it("refuses a change set marked unchangedOnly over a change made since the preview", async () => {
+    const [id] = (await model.seed([{ name: "Intacto", qty: 1 }])) as [string];
+    const preview = await engine.preview(manager.actor, {
+      subject: model.subject,
+      unchangedOnly: true,
+      items: [update(id, { qty: 9 })],
+    });
+    await systemUpdate(model.table, id, { qty: 5 });
+    await expect(engine.apply(manager.actor, preview.token as string, 1)).rejects.toMatchObject({
+      code: "stale",
+      params: { records: [id] },
+    });
+    expect((await model.rows([id]))[0]?.qty).toBe(5);
+    // The token is spent; a new preview of the same change applies.
+    await expect(engine.apply(manager.actor, preview.token as string, 1)).rejects.toMatchObject({
+      code: "confirmation_used",
+    });
+    const again = await engine.preview(manager.actor, {
+      subject: model.subject,
+      unchangedOnly: true,
+      items: [update(id, { qty: 9 })],
+    });
+    expect(await engine.apply(manager.actor, again.token as string, 1)).toMatchObject({
+      applied: 1,
+    });
+  });
+
   it("stops at a failed batch: status partial with a report, earlier batches kept", async () => {
     const ids = (await model.seed(
       ["P1", "P2", "P3", "P4", "P5"].map((name) => ({ name, qty: 1 })),

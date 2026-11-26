@@ -5,6 +5,8 @@ import type { Actor } from "../db";
 import type { Engine } from "../engine";
 import type { ModuleCommandResult } from "@/core/modules/types";
 
+import type { BulkApplyView, BulkPreviewRequest, BulkPreviewView, GridPage } from "./bulk/types";
+
 import type { ViewContext } from "./format";
 import type { SearchParamsRecord } from "./list/list-view";
 import type { DeleteAction } from "./record/delete-record";
@@ -18,6 +20,21 @@ export type CommandAction = (request: {
   input: unknown;
 }) => Promise<ModuleCommandResult>;
 
+/** The app's server actions of the bulk editor (core/views/bulk/service.ts). */
+export interface BulkActions {
+  readonly rows: (input: {
+    subject: string;
+    query: string;
+    offset: number;
+  }) => Promise<GridPage | null>;
+  readonly preview: (request: BulkPreviewRequest) => Promise<BulkPreviewView>;
+  readonly apply: (input: {
+    subject: string;
+    token: string;
+    count: number;
+  }) => Promise<BulkApplyView>;
+}
+
 /**
  * The app's server actions a module page may call (the same the generic pages use): save one
  * record from form data (a partial form names its fields in `__fields`), undo preview and apply,
@@ -30,6 +47,8 @@ export interface RecordActions {
   readonly applyUndo: ApplyUndoAction;
   readonly remove: DeleteAction;
   readonly command: CommandAction;
+  /** The bulk editor's rows, preview and apply (a module's bulk editor page). */
+  readonly bulk: BulkActions;
 }
 
 /**
@@ -40,7 +59,7 @@ export interface RecordSlotProps {
   readonly subject: string;
   readonly recordId: string;
   readonly actions: Pick<RecordActions, "save" | "previewUndo" | "applyUndo"> &
-    Partial<Pick<RecordActions, "remove" | "command">>;
+    Partial<Pick<RecordActions, "remove" | "command" | "bulk">>;
 }
 
 export interface ModulePageProps {

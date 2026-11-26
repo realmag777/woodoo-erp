@@ -18,6 +18,7 @@ import { Checkbox } from "@/core/ui/checkbox";
 import { DatePicker } from "@/core/ui/date-picker";
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle, DrawerTrigger } from "@/core/ui/drawer";
 import { Input } from "@/core/ui/input";
+import { lockedClass, usePendingLock } from "@/core/ui/leave-guard";
 import {
   Popover,
   PopoverClose,
@@ -280,6 +281,10 @@ export function FilterPanel({
   const [openDesktop, setOpenDesktop] = React.useState(false);
   const [openMobile, setOpenMobile] = React.useState(false);
   const [showErrors, setShowErrors] = React.useState(false);
+  // While a page holds unsaved work, filters (a new address) wait (core/ui/leave-guard.ts).
+  const locked = usePendingLock();
+  const tl = useTranslations("views.leaveGuard");
+  const lock = locked ? { "aria-disabled": true as const, title: tl("cue") } : {};
 
   const triggerLabel = activeCount > 0 ? t("buttonActive", { count: activeCount }) : t("button");
   const form = (
@@ -323,8 +328,16 @@ export function FilterPanel({
   return (
     <>
       {filters.length > 0 ? (
-        <Popover open={openDesktop} onOpenChange={setOpenDesktop}>
-          <PopoverTrigger render={<Button variant="outline" className="hidden md:inline-flex" />}>
+        <Popover open={openDesktop} onOpenChange={(open) => setOpenDesktop(open && !locked)}>
+          <PopoverTrigger
+            render={
+              <Button
+                variant="outline"
+                className={`hidden md:inline-flex ${lockedClass}`}
+                {...lock}
+              />
+            }
+          >
             <Filter aria-hidden="true" />
             {triggerLabel}
           </PopoverTrigger>
@@ -334,10 +347,16 @@ export function FilterPanel({
           </PopoverContent>
         </Popover>
       ) : null}
-      <Drawer open={openMobile} onOpenChange={setOpenMobile}>
+      <Drawer open={openMobile} onOpenChange={(open) => setOpenMobile(open && !locked)}>
         <DrawerTrigger
           render={
-            <Button variant="outline" size="icon" className="md:hidden" aria-label={triggerLabel} />
+            <Button
+              variant="outline"
+              size="icon"
+              className={`md:hidden ${lockedClass}`}
+              aria-label={triggerLabel}
+              {...lock}
+            />
           }
         >
           <Filter aria-hidden="true" />

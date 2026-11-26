@@ -171,6 +171,19 @@ caller may know:
   `app.crm_activities_guard`, SECURITY DEFINER) on an owner or assignee change; not granted to
   anyone else (`authenticated` gets permission denied). A boolean.
 
+Stage 4b (`supabase/migrations/20261203120000_core_operation_people.sql`) adds one
+`SECURITY DEFINER` function for the bulk editor's history:
+
+- `app.operation_people(ops uuid[])` reads `app.core_operations` and `app.core_profiles`: the
+  display name of the person behind each of at most 200 bulk operations (kind `bulk`) the caller
+  may see (`app.operation_visible`: their own, or any on a model they read). Callers: the history
+  page of the bulk editor (`core/views/bulk/service.ts` `bulkHistoryForView`, after its own check
+  of `bulk` and read on the model), as the person. Guards: a caller without the `bulk` capability
+  (`app.can('bulk', 'write')`) gets nothing; an operation of another kind, or one the caller may
+  not see, answers nothing. Names only (no e-mail, role or state), writes
+  nothing. At most it reveals which colleagues changed a model the caller reads — what the record
+  timeline already shows per record.
+
 proxy.ts reads the module states before a page renders (`core/db/proxy-reads.ts`: its own
 one-connection client, `set local role anon`, `app.module_states()` — the function the registry
 already calls as `anon`). Not a system job and not privileged: no RLS is bypassed.

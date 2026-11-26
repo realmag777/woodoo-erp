@@ -102,6 +102,8 @@ export const stockMoveModel = defineModel({
   permissions: { manager: "write", warehouse: "write", sales: "read", readonly: "read" },
   recordPath: "/inventory/moves",
   undoStrategy: compensateMove,
+  // Moves of one transaction are written in product order: each takes the product's stock lock.
+  writeOrder: (values) => String(values.product ?? ""),
   constraintMessages: {
     inventory_stock_moves_sign: { messageKey: "inventory.errors.moveSign", field: "quantity" },
     inventory_stock_moves_product: { messageKey: "inventory.errors.moveProduct", field: "product" },

@@ -2,9 +2,11 @@
 // menu entries, pages (a real 404), palette commands and product results, the product image route
 // and the dashboard widget disappear; enabled again, all of them come back. Plus the IDOR of a
 // product's page and image for a role without read on products (every role reads products by
-// default, so the readonly role's level is lowered for the test and put back). Both change what
-// every other spec relies on: this file runs in its own project, after all the others, one test at
-// a time (the shared-state journal of helpers/crm.ts puts things back if a run dies).
+// default, so the readonly role's level is lowered for the test and put back). And the bulk
+// editor's column chooser (brief 4b), which needs a custom field of the products.
+// All change what every other spec relies on: this file runs in its own project, after all the
+// others, one test at a time (the shared-state journal of helpers/crm.ts puts things back if a run
+// dies).
 import { expect, test, type Page } from "@playwright/test";
 
 import es from "../messages/es.json";
@@ -17,7 +19,15 @@ import {
   recordSharedChange,
   restoreSharedState,
 } from "./helpers/crm";
-import { closeInventoryDb, seededProducts } from "./helpers/inventory";
+import {
+  closeInventoryDb,
+  createProductField,
+  removeInventoryRows,
+  removeProductFields,
+  seedCategoryProducts,
+  seededProducts,
+} from "./helpers/inventory";
+import { runTag } from "./helpers/users";
 
 test.describe.configure({ mode: "serial", timeout: 180_000 });
 
@@ -154,5 +164,50 @@ test("a role without read on products gets the denied state for a product's id",
     await expect(page.getByTestId("widget-low-stock")).toHaveCount(0);
   } finally {
     await restoreSharedState();
+  }
+});
+
+// A custom field of the products changes their form, list and CSV for every other spec: here,
+// alone. The bulk editor's column chooser adds it to the grid (the choice in the address, kept
+// by the filter chips); while the grid has pending edits the chooser is locked.
+test("the bulk editor's column chooser adds a custom column, and is locked while edits wait", async ({
+  page,
+}) => {
+  test.skip((page.viewportSize()?.width ?? 1280) < 1024, "the grid is the desktop's");
+  const tag = runTag();
+  const key = `e2e_col_${tag.replace(/[^a-z0-9]/gi, "").toLowerCase()}`.slice(0, 40);
+  const b = es.views.bulk;
+  const label = `Color ${tag}`;
+  await createProductField(key, { es: label, en: label });
+  try {
+    const { categoryId } = await seedCategoryProducts(`Chaquetas ${tag}`, 2, 1500);
+    await signIn(page, demoUser("warehouse"));
+    await page.goto(`/inventory/bulk-editor?f[category][in]=${categoryId}`);
+    await expect(page.getByRole("grid")).toHaveAttribute("aria-rowcount", "3");
+    const columns = page.getByRole("button", { name: b.columns.title });
+
+    await columns.click();
+    const chooser = page.getByRole("dialog", { name: b.columns.title });
+    await chooser.getByRole("checkbox", { name: label }).check();
+    await chooser.getByRole("button", { name: b.columns.apply }).click();
+    await expect(page).toHaveURL(new RegExp(`cols=${key}`));
+    await expect(page.getByRole("columnheader", { name: label })).toBeVisible();
+    // Removing the filter keeps the chosen column.
+    const removePrefix = es.views.filters.remove.replace("{filter}", "").trim();
+    await expect(page.locator(`a[aria-label^="${removePrefix}"]`).first()).toHaveAttribute(
+      "href",
+      new RegExp(`cols=${key}`),
+    );
+
+    // An edit waits: the chooser is locked, with the reason.
+    await page.locator("#grid-cell-0-3").focus();
+    await page.keyboard.type("20");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("[data-pending]")).toHaveCount(1);
+    await expect(columns).toHaveAttribute("aria-disabled", "true");
+    await expect(columns).toHaveAttribute("title", es.views.leaveGuard.cue);
+  } finally {
+    await removeProductFields([key]);
+    await removeInventoryRows(tag);
   }
 });

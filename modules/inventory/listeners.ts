@@ -9,6 +9,7 @@ import type { EmitContext } from "@/core/hooks";
 import { isWriteContext, type WriteContext } from "@/core/records";
 
 import type {
+  StockLine,
   SalesDeliveryValidatedEvent,
   SalesOrderCancelledEvent,
   SalesOrderConfirmedEvent,
@@ -24,13 +25,23 @@ function writeContext(context: EmitContext | undefined): WriteContext {
 
 const orderSource = (orderId: string) => ({ subject: "sales.order", id: orderId });
 
+/**
+ * Lines in product order: every move takes its product's stock lock, so two documents moving the
+ * same products take the locks in the same order and never deadlock (carried over from 4a).
+ */
+function byProduct(lines: readonly StockLine[]): StockLine[] {
+  return [...lines].sort((a, b) =>
+    a.productId < b.productId ? -1 : a.productId > b.productId ? 1 : 0,
+  );
+}
+
 /** `sales.order.confirmed`: one reservation per line. */
 export async function onOrderConfirmed(
   event: SalesOrderConfirmedEvent,
   context: EmitContext | undefined,
 ): Promise<void> {
   const write = writeContext(context);
-  for (const line of event.lines) {
+  for (const line of byProduct(event.lines)) {
     await reserve(write, {
       productId: line.productId,
       quantity: line.quantity,
@@ -61,7 +72,7 @@ export async function onDeliveryValidated(
   context: EmitContext | undefined,
 ): Promise<void> {
   const write = writeContext(context);
-  for (const line of event.lines) {
+  for (const line of byProduct(event.lines)) {
     await release(write, {
       productId: line.productId,
       quantity: line.quantity,

@@ -95,6 +95,8 @@ Stage 2.7a (app shell, command palette) added no package either: the shell uses 
 
 Stage 2.7b (date picker, audit page) adds **react-day-picker 10.0.2** (MIT) with its dependencies **date-fns 4.4.0** and **@date-fns/tz 1.5.0** (MIT; both were already installed as dependencies of `@base-ui/react`), only the `es` and `en-GB` locales imported. Measured on 2026-11-25 from the production build: Turbopack puts the calendar, date-fns and our picker glue (`core/ui/calendar.tsx`, `core/ui/date-picker.tsx`, the label hook) into one client chunk of **81.5 kB minified, 24.1 kB gzip** (`gzip -9` of the file), loaded by every page with a form or a list filter. The library's stylesheet is not imported; the calendar is styled with Tailwind classes in `core/ui/calendar.tsx`. The audit page, the density toggle and the error summary add no package.
 
+Stage 4b (the bulk editor) adds **@tanstack/react-table 9.3.1** (with **@tanstack/table-core 9.3.1** and **@tanstack/react-store 0.11.4**) and **@tanstack/react-virtual 3.14.26** (with **@tanstack/virtual-core 3.19.11**), MIT, pinned exact. Measured on 2026-11-26 from the production build (`gzip -9` of the file): the bulk editor page's own client chunk — TanStack Table and Virtual, the grid (`core/ui/data-grid/`) and the bulk editor's toolbar, dialogs and history list — is **93.0 kB minified, 27.8 kB gzip**, loaded only by the bulk editor pages. Generic list pages stay server-rendered and do not load it.
+
 Zod's chainable API would add about 90 kB gzip to every page with a form, hence Zod Mini for anything a client component imports (server-only code may use `zod`). `cn/config` is the largest UI helper; if bundles grow, its build-time tables (`cn build`) or `tailwind-merge` are the alternatives.
 
 ## 3. Data grid
@@ -128,7 +130,7 @@ Note for v9: the hook is `useTable` and features are opt-in through the `feature
 - Columns are not virtualised (≤ 8 editable + ≤ 4 read-only).
 - Cell padding 8 px horizontal; numbers, money and percentages right-aligned with `tabular-nums`; text left-aligned, one line, ellipsis, full value in the focus tooltip.
 - Grid lines: 1 px `--border` between rows and columns; zebra striping off.
-- Loading: rows arrive in pages of 500 through a server action as the user scrolls; unloaded rows render as skeleton rows of the same height. The total count is known from the first page.
+- Loading: rows arrive in pages of 200 (the data service's page limit; stage 4b) through a server action as the user scrolls; unloaded rows render as skeleton rows of the same height. The total count is known from the first page.
 - Selection: by hand (checkbox, Shift+click range, Space) or "Select all N matching the filter". Selecting by filter freezes the ids on the server (a selection id + count), never in the client.
 
 ### 3.3 Editable columns (products, SPEC)
@@ -186,7 +188,8 @@ Focus: the active cell has a 2 px inset `--ring` outline (`outline-offset: -2px`
 - Editing a cell back to its original value removes the pending change.
 - Invalid value (parsed by the field type's Zod schema on the client, again on the server): background `--danger-soft`, 1 px inset `--danger` border, `aria-invalid="true"`, message in the tooltip and in the pending bar. Invalid cells block "Review and apply".
 - Pending bar (sticky at the bottom of the grid, height 52 px, `--card`, top border, `shadow-md`): "{changes} changes in {records} records" · "Discard" (ghost, asks for confirmation if > 0) · "Review and apply" (primary, shortcut hint `Ctrl+Enter`), plus help text "Unsaved: reloading the page discards these changes". Hidden when there are no pending changes.
-- Leaving the page with pending changes shows the browser's `beforeunload` prompt and an in-app confirm for client navigation.
+- While changes are pending, the page holds a pending lock. The app's navigation (sidebar and drawer links, breadcrumbs, back links, the editor's "History" link), the editor's address-changing controls (search, filters, page size, columns) and the palette's navigation commands are disabled: `--muted-foreground` text, `cursor: progress`, `aria-disabled="true"`, out of the tab order, and the title "Aplica o descarta los cambios antes de salir" / "Apply or discard your changes before leaving"; a click does nothing. The way out is "Review and apply" or "Discard" in the pending bar, always reachable. Every cue goes the moment the changes are applied or discarded.
+- The browser's Back: when the first change is made, one sentinel history entry for the same address is pushed; Back only pops it, the sentinel is put back and the confirm opens ("Tienes cambios sin aplicar. Aplica o descarta antes de salir": "Seguir editando" / "Descartar y salir"; while an apply runs "Descartar" is unavailable). Applying or discarding removes the sentinel quietly, leaving no extra entry. Signing out asks the same. A reload, a typed address or closing the tab shows the browser's `beforeunload` prompt.
 - Pending changes are not persisted; reload loses them (stated in the pending bar help text while changes exist).
 
 ### 3.6 Bulk operation toolbar
@@ -221,7 +224,7 @@ Server-generated (DIRECTRICES 13.1): the client sends the pending changes or the
 - Invalid or skipped records are **excluded** from the apply count; their number and names are shown separately in a `--danger-soft` callout with the reason per record.
 - Count confirmation: the count is always shown in the apply button label ("Apply to 37 records"). When the count is **greater than 50**, the user must also type the number; the button stays disabled until the typed number equals the count. The typed count and the token go to the server, which rejects any mismatch (same rule as MCP `apply`).
 - Expired token: the button turns into "Refresh preview".
-- Apply runs in batches (DIRECTRICES 13.3): the dialog shows a determinate progress bar "Batch 3 of 7"; on partial failure it shows the partial result report (applied / failed with reasons) and an "Undo what was applied" action.
+- Apply runs in batches of 200 (DIRECTRICES 13.3) in one server call: the dialog shows "Applying in batches of 200…" while it runs (stage 4b: no per-batch progress, the engine applies every batch before answering); on partial failure it shows the partial result report (applied / failed with reasons, not attempted) and an "Undo what was applied" action.
 - After success: dialog closes, pending changes clear, the grid reloads the affected rows, toast "Changes applied to 37 records" with actions "Undo" (opens the undo preview, 13.3) and "View history".
 
 ## 4. Content Security Policy compatibility (DIRECTRICES 14.7)
@@ -236,7 +239,7 @@ Our policy (`core/security/headers.ts`): scripts only with the per-request nonce
 | `next/font/local` | None (build-time `@font-face` in the CSS bundle, preload `<link>`) | OK — fonts served from `/_next/static/media`, covered by `font-src 'self'` |
 | Base UI 1.9 | `<style>` in `ScrollArea.Viewport` and in `Select` popups when `alignItemWithTrigger` is on (the default) to hide native scrollbars; opt-in inline scripts (`renderBeforeHydration` on e.g. `Tabs.Indicator`, `Slider.Thumb`) | OK with `CSPProvider disableStyleElements` + `.base-ui-disable-scrollbar` in globals.css (4.2); `renderBeforeHydration` is not used |
 | Floating UI (via Base UI) | `style` attributes for positioning | OK (`style-src-attr`) |
-| TanStack Table / Virtual | `style` attributes we render (height, transform) | OK |
+| TanStack Table 9.3.1 (+ table-core 9.3.1, react-store 0.11.4, store 0.11.3) / TanStack Virtual 3.14.26 (+ virtual-core 3.19.11) | None: no `<style>`, `<script>`, `eval` or `new Function` in their builds (checked in 4b); only the `style` attributes we render (row height, transform, column template) | OK — prod CSP test scrolls, edits and previews in the grid (`e2e/bulk-editor-csp.spec.ts`, 4b) |
 | lucide-react | Inline `<svg>` elements | OK |
 | next-intl 4.16 (+ use-intl, intl-messageformat) | None: messages reach client components as props of `NextIntlClientProvider`; ICU messages are parsed, not evaluated | OK (2.2b, prod CSP test) |
 | cn 0.5, class-variance-authority 0.7 | String helpers, no DOM access | OK |
@@ -692,6 +695,10 @@ Mobile (360 px)
 Tap a cell → bottom Drawer: field label, current value, "Antes: 12,00 €",
 editor (16 px text), [Cancelar] [Guardar cambio].
 ```
+
+As built in stage 4b (the brief's rule): below 768 px the grid gives way to a list of records
+(name and editable values) with the same toolbar — selection and bulk actions, preview, apply;
+cell editing is the desktop's.
 
 Rules: sections 3.2–3.7; operation history page lists operations (date, actor with type, records, fields, status) with "Undo" per row (13.1, 3.6).
 

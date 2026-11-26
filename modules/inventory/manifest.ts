@@ -18,7 +18,9 @@ const events = () => import("./events");
 const listeners = () => import("./listeners");
 const tabs = () => import("./ui/tabs");
 const widgets = () => import("./ui/widgets");
-const icon = (component: "Package" | "FolderTree" | "ArrowLeftRight" | "TriangleAlert") => ({
+const icon = (
+  component: "Package" | "FolderTree" | "ArrowLeftRight" | "TriangleAlert" | "Sheet",
+) => ({
   lazy: async () => ({ default: (await import("lucide-react"))[component] }),
 });
 
@@ -34,6 +36,20 @@ export const inventory = defineModule({
       title: "inventory.lowStock.title",
       permission: { subject: "inventory.product", level: "read" },
       component: () => import("./ui/low-stock-page"),
+    },
+    {
+      // The page checks write on products too (and the refused state without it).
+      path: "/inventory/bulk-editor",
+      title: "inventory.bulk.title",
+      permission: { subject: "bulk", level: "write" },
+      component: () => import("./ui/bulk-editor-page"),
+    },
+    {
+      // The page checks read on products too.
+      path: "/inventory/bulk-editor/history",
+      title: "inventory.bulk.historyTitle",
+      permission: { subject: "bulk", level: "write" },
+      component: () => import("./ui/bulk-history-page"),
     },
   ],
   commands: {
@@ -94,6 +110,14 @@ export const inventory = defineModule({
         icon: "TriangleAlert",
       },
     ] as const;
+    // The bulk editor: for people with the `bulk` capability (the page also asks write on
+    // products).
+    ctx.registerSlot("app.menu", icon("Sheet"), {
+      priority: 34,
+      permission: { subject: "bulk", level: "write" },
+      i18nKeys: ["inventory.menu.bulkEditor"],
+      link: { href: "/inventory/bulk-editor", label: "inventory.menu.bulkEditor" },
+    });
     menu.forEach((item, index) =>
       ctx.registerSlot("app.menu", icon(item.icon), {
         priority: 30 + index,
@@ -117,6 +141,13 @@ export const inventory = defineModule({
         label: "inventory.palette.newProduct",
         permission: { subject: "inventory.product", level: "write" },
         run: { kind: "navigate", href: "/inventory/products/new" },
+      },
+      {
+        id: "inventory.bulk-editor",
+        group: "navigation",
+        label: "inventory.menu.bulkEditor",
+        permission: { subject: "bulk", level: "write" },
+        run: { kind: "navigate", href: "/inventory/bulk-editor" },
       },
       {
         id: "inventory.new-category",

@@ -97,3 +97,80 @@ export async function imageOf(productId: string): Promise<string | null> {
   `;
   return row?.image_path ?? null;
 }
+
+/** A category with `count` products named after it, all at `price` cents (a system write). */
+export async function seedCategoryProducts(
+  name: string,
+  count: number,
+  price: number,
+): Promise<{ categoryId: string; ids: string[] }> {
+  return db().begin(async (tx) => {
+    await tx`select set_config('app.actor_type', 'system', true)`;
+    const [category] = await tx<{ id: string }[]>`
+      insert into app.inventory_categories (name) values (${name}) returning id::text
+    `;
+    const categoryId = (category as { id: string }).id;
+    const rows = await tx<{ id: string }[]>`
+      insert into app.inventory_products (sku, name, category_id, kind, unit, sale_price, tax_rate_id)
+      select ${`${name.slice(0, 3).toUpperCase()}-${name.slice(-10)}-`} || lpad(n::text, 3, '0'),
+        ${`${name} talla`} || ' ' || lpad(n::text, 3, '0'),
+        ${categoryId}::uuid, 'product', 'ud', ${price}, 'iva21'
+      from generate_series(1, ${count}) as n
+      order by n
+      returning id::text
+    `;
+    return { categoryId, ids: rows.map((row) => row.id) };
+  }) as Promise<{ categoryId: string; ids: string[] }>;
+}
+
+/** Sale prices (cents) of products, by id. */
+export async function salePrices(ids: readonly string[]): Promise<Map<string, number>> {
+  const rows = await db()<{ id: string; sale_price: string }[]>`
+    select id::text, sale_price::text from app.inventory_products where id in ${db()(ids)}
+  `;
+  return new Map(rows.map((row) => [row.id, Number(row.sale_price)]));
+}
+
+/** A product's stored values the grid edits. */
+export async function productValues(id: string) {
+  const [row] = await db()<
+    { sale_price: string; cost: string | null; active: boolean; min_stock: string | null }[]
+  >`
+    select sale_price::text, cost::text, active, min_stock::text
+    from app.inventory_products where id = ${id}
+  `;
+  return row;
+}
+
+/** A colleague's write of a product's sale price (a system write: its version changes). */
+export async function setSalePrice(id: string, cents: number): Promise<void> {
+  await db().begin(async (tx) => {
+    await tx`select set_config('app.actor_type', 'system', true)`;
+    await tx`update app.inventory_products set sale_price = ${cents} where id = ${id}`;
+  });
+}
+
+/** A custom field of the products (a system write; removed with `removeProductFields`). */
+export async function createProductField(key: string, labels: { es: string; en: string }) {
+  await db().begin(async (tx) => {
+    await tx`select set_config('app.actor_type', 'system', true)`;
+    await tx`
+      insert into app.core_custom_fields (subject, key, type, labels)
+      values ('inventory.product', ${key}, 'text', ${tx.json(labels)})
+    `;
+  });
+}
+
+/** Removes the products' custom fields `keys` and their values. */
+export async function removeProductFields(keys: readonly string[]): Promise<void> {
+  if (keys.length === 0) return;
+  await db().begin(async (tx) => {
+    await tx`select set_config('app.actor_type', 'system', true)`;
+    for (const key of keys) {
+      await tx`update app.inventory_products set custom = custom - ${key}::text where custom ? ${key}::text`;
+    }
+    await tx`
+      delete from app.core_custom_fields where subject = 'inventory.product' and key in ${tx(keys)}
+    `;
+  });
+}

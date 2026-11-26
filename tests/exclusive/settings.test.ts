@@ -2,7 +2,8 @@
 // row's RLS for every role, keys and guests; the database checks of tax rates and invoice series;
 // invoice counters that never go back; the saves of the Settings pages through the record
 // service with undo; a partial form with a wrong NIF; the system default language for guests.
-// Restores the row at the end (other test files read it).
+// Restores the row at the end (other test files read it); noted in the shared-state journal first
+// (tests/helpers/shared-state.ts), so a run killed meanwhile is put right by the next run.
 //
 // It runs in the "exclusive" project (vitest.config.mts), after every other test file and alone:
 // it changes the company's default language, which every new profile (app.default_language())
@@ -42,6 +43,7 @@ import {
   skipDb,
   type TestUser,
 } from "@/tests/helpers/db";
+import { noteSharedChange, settingsColumns } from "@/tests/helpers/shared-state";
 
 vi.mock("next-intl/server", () => ({
   getLocale: async () => "es",
@@ -104,6 +106,7 @@ describe.skipIf(skipDb)("company settings", () => {
   let readonly: TestUser;
   let snapshot: Record<string, unknown>;
   let id: string;
+  let forgetSnapshot: () => void = () => undefined;
 
   beforeAll(async () => {
     engine = await createEngine([], { moduleState: createMemoryModuleStateStore() });
@@ -116,6 +119,10 @@ describe.skipIf(skipDb)("company settings", () => {
     );
     id = (row as { id: string }).id;
     snapshot = (row as { row: Record<string, unknown> }).row;
+    forgetSnapshot = noteSharedChange({
+      kind: "settings",
+      before: Object.fromEntries(settingsColumns.map((column) => [column, snapshot[column]])),
+    });
   });
 
   afterAll(async () => {
@@ -132,6 +139,7 @@ describe.skipIf(skipDb)("company settings", () => {
         where id = ${id}
       `,
     );
+    forgetSnapshot();
     await deleteTestUsers([admin, manager, sales, readonly]);
     await closeFixtureDb();
     await closeDb();

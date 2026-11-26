@@ -33,6 +33,8 @@ const CSV_BATCH = 500;
 export interface OperationSummaryValue {
   readonly key?: unknown;
   readonly params?: unknown;
+  /** Field keys the text names (`OperationSummary.fields`). */
+  readonly fields?: unknown;
 }
 
 /** One audit entry as the list shows it (no values). */

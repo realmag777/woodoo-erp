@@ -8,6 +8,8 @@ import { z } from "zod";
 import { locales } from "@/core/i18n/config";
 import { roles } from "@/core/permissions/types";
 
+import { localHosts } from "./local-target.mts";
+
 export const demoUsersFile = new URL("../../supabase/seed-users.json", import.meta.url);
 
 export const demoUsersSchema = z.object({
@@ -35,8 +37,6 @@ export type DemoUsers = z.infer<typeof demoUsersSchema>;
 export function readDemoUsers(file: URL = demoUsersFile): DemoUsers {
   return demoUsersSchema.parse(JSON.parse(readFileSync(file, "utf8")));
 }
-
-const localHosts = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
 
 export interface DemoSeedTarget {
   /** SUPABASE_URL: where the accounts are created (Auth admin API). */

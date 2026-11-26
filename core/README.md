@@ -516,4 +516,85 @@ bucket, folder, maxBytes }) }` (`storage/image-column.ts`; accepts only the uplo
 - Lint: only `core/logger.ts` and `proxy.ts` import `core/log-core.ts` (carried over from 3b,
   `tests/lint/log-core.test.ts`).
 
+## The bulk editor and the data grid (stage 4b)
+
+The core's bulk editor (DIRECTRICES 13, docs/design.md 3, 11.7) for any model; a module page
+renders it with its model (inventory: `/inventory/bulk-editor` and its history).
+
+- `changes/bulk-ops.ts` — the bulk operations on one record's canonical values: set, ± amount or
+  %, round a price up to an ending (.99 / .95 / .00), copy into a compatible field (same type;
+  choices with the same options or source; relations with the same target; money in the same
+  currency), literal find & replace in text. Pure, shared by server and browser. The result goes
+  through the model's validation in the change-set engine (a negative price excludes the record).
+  A price of 0 is not rounded (a decision of stage 4b): the record is left out of the preview with
+  its reason, "Precio 0, sin redondear" (`zeroPriceReason`); one cent or more rounds up as usual.
+- `data/service.ts` — `matching(actor, subject, { query?, ids? }, max)`: the records a bulk change
+  selects, in one query as the actor (a filter is resolved here, never from ids sent by the
+  browser), and `window(actor, subject, query, offset, limit)`: a window of the list for the grid's
+  virtual rows, whatever page sizes the list offers.
+- `views/bulk/service.ts` — `gridRowsForView` (pages of 200 rows with versions), `previewBulkForView`
+  (pending cell edits, or an operation on a selection by hand or by filter → one change set of kind
+  `bulk` for the core engine: before → after per record and field with the difference, records
+  changed since the grid loaded them — the version, `expectedVersion` — and excluded records with
+  reasons), `applyBulkForView` (token + exact count → batches of 200 → report, partial included,
+  with the written records and their versions), `bulkHistoryForView` (operations of kind `bulk` of
+  the model, newest first, who through `app.operation_people`, undoable or not). Every entry —
+  rows, preview, apply, history — first checks that the model has a bulk editor
+  (`bulkEditorPath`), that the person reads it and holds `bulk`; rows, preview and apply also need
+  write on the model. Columns the person may not see (`visibleTo`) are never described. Every
+  operation parameter is checked on the server, whatever the dialog offered: the target is a
+  writable field that takes the operation (round: money; ± amount or %: numbers; replace: text),
+  and a copy comes from a field the person sees that is `compatible` with the target (a stock count
+  never becomes a price). The app's server actions are `app/_server/bulk-actions.ts`, handed to
+  module pages as `actions.bulk`.
+- **Changed since the preview.** A bulk change set is `unchangedOnly` (`ChangeSetInput`, stored with
+  the preview and in its hash): its values were computed from what the preview showed (+10 % of
+  the price then), so the engine refuses the apply (`stale`, token spent) when any record was
+  written since — checked at the claim, and again under the batch's row locks, which a concurrent
+  apply of the same records waits for (rows are locked in id order, `FOR NO KEY UPDATE`: a stock
+  move recorded meanwhile, whose foreign key takes `KEY SHARE`, does not wait). Exactly one of two concurrent
+  applies writes; the other answers "Los registros han cambiado desde la vista previa" with a
+  "Nueva vista previa" action, as does a spent or expired confirmation. Change sets without the
+  flag keep the engine's rule: applied with the current values, `changedSincePreview` reported.
+- **History in the viewer's language.** The operation's summary stores field keys, never labels:
+  `{ key: "views.bulk.summary", fields: ["sale_price", "cost"] }` (`OperationSummary.fields`).
+  The history and the audit page (`core/audit/view.ts` `summaryText` with `summaryFieldLabels`)
+  name them in the viewer's language and only those the viewer may see; with none left, "fields
+  you cannot see". A summary with a `fields` text parameter (older rows) is shown as stored.
+- `ui/data-grid/` — `model.ts` (columns, at most 8 editable — `checkColumns` throws —, the
+  keyboard map's moves, the pending changes reducer with Ctrl+Z, cell display) and `data-grid.tsx`
+  (TanStack Table v9 for the column model, TanStack Virtual for the rows: fixed height, overscan 10,
+  pages loaded as the rows come into view; roving tabindex; Enter/F2/typing edit, Tab/Enter commit,
+  Escape cancels or leaves the grid, Space toggles a yes/no or the row's selection, Delete clears,
+  Ctrl+Z reverts, Ctrl+Enter reviews; editors and validation from the field type registry, so
+  custom fields work). Pending cells: `--grid-pending`, a warning bar and a dot; invalid ones
+  `--danger-soft` and `aria-invalid`, which block the review.
+- `views/bulk/components/` — the editor (toolbar with the selection — by hand, Shift+click range, or
+  "all N matching the filter" —, the bulk action menu, columns, density, history; the pending bar;
+  the result report with "Undo what was applied"; below 768 px a list of records with the same
+  toolbar), the operation dialog, the preview dialog (virtualised list of every record, changed
+  since loaded and excluded callouts, the count in the button and typed when more than 50, refresh
+  of an expired preview), the column chooser (up to 2 custom fields, `cols` in the address), the
+  history list with Undo. `views/bulk/bulk-editor-page.tsx` and `bulk-history-page.tsx` are the
+  server pages a module renders.
+- **Pending lock** (`ui/leave-guard.ts`, `ui/lockable-link.tsx`). While there are pending cell
+  edits (`useLeaveLock`), the app's navigation — sidebar, drawer, breadcrumbs, back links, filter
+  chips, the editor's History link (`LockableLink`) — the address-changing controls (search box,
+  filter panel, page size, column chooser), the palette's navigation commands and the bell's
+  record links are disabled (`usePendingLock`: `aria-disabled`, the progress cursor, out of the
+  tab order, the reason as title; a click does nothing). The way out is Apply or Discard in the
+  pending bar. The browser's Back pops a sentinel entry pushed for the same address when the
+  first edit is made (the router's state copied into it), so the page stays; the sentinel is put
+  back and the discard dialog asks — "Descartar y salir" goes back past it. Applying or
+  discarding removes the sentinel with a quiet `history.back()`, leaving no extra entry. Signing
+  out asks too (`confirmLeave`); a reload or closing the tab gets the browser's prompt.
+- An applied bulk change and its undo announce what they wrote (`announceWritten`); the grid then
+  loads its pages again (new values and versions), and the selection stays.
+- A model may declare `bulkEditorPath`: its list's selection bar then offers "select all N matching"
+  and "Edit in the bulk editor" (the page's ids, or `select=all` for the filter itself) to people
+  with write and `bulk` (carried over from 2.4).
+- `writeOrder` (model definition): the order an undo creates a model's records in (stock moves by
+  product, `changes/undo.ts` `inWriteOrder`), so concurrent writers take per-key locks in the same
+  order (carried over from 4a).
+
 Core translations live in `messages/` at the repository root.

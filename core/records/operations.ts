@@ -10,6 +10,12 @@ import type { Tx } from "../db";
 export interface OperationSummary {
   readonly key: string;
   readonly params?: Readonly<Record<string, string | number>>;
+  /**
+   * Keys of fields of the operation's subject that the text names (its `{fields}` parameter).
+   * Stored as keys, never as labels: each viewer reads the labels in their own language, and only
+   * of the fields they may see (`visibleTo`) — `summaryText` in core/audit/view.ts.
+   */
+  readonly fields?: readonly string[];
 }
 
 export type OperationStatus = "applying" | "applied" | "partial" | "failed" | "undone";

@@ -6,18 +6,21 @@
 // specs change for everyone (a module turned off, a level lowered), as their journal lists it,
 // is put back (helpers/crm.ts restoreSharedState); other role permissions and admin overrides are
 // left as they are. Inside specs the one-hour rule stays (helpers/cleanup.ts),
-// since another run may be going. Local stack only, like every e2e helper.
+// since another run may be going. Local stack only, like every e2e helper: a DATABASE_URL that is
+// not the local stack is refused before anything connects (scripts/db/local-target.mts).
 import postgres from "postgres";
 
 import { removeStaleRuns } from "./helpers/cleanup";
 import { closeCrmDb, restoreSharedState } from "./helpers/crm";
 import { requireEnv } from "./helpers/env";
+import { assertLocalDatabase } from "../scripts/db/local-target.mts";
 
 export default async function globalSetup(): Promise<void> {
+  const url = assertLocalDatabase(requireEnv("DATABASE_URL"));
   await removeStaleRuns("0 seconds");
   await restoreSharedState();
   await closeCrmDb();
-  const sql = postgres(requireEnv("DATABASE_URL"), { prepare: false, max: 1, onnotice: () => {} });
+  const sql = postgres(url, { prepare: false, max: 1, onnotice: () => {} });
   try {
     // Notes are audited: a system job (actor type `system`); their notifications go with them.
     await sql.begin(async (tx) => {

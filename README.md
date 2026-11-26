@@ -82,6 +82,8 @@ No variable has the `NEXT_PUBLIC_` prefix: Supabase is used only from server cod
 
 Before every `npm test` / `npm run test:coverage` run, the global test setup puts the demo users' roles and active flags back as `supabase/seed-users.json` defines them, so a role you change on a demo account by hand is reset by the next test run.
 
+Tests that change something for everyone — a role's capability, a column of the company settings, a module turned off — note it first in a journal (`tests/.state/journal/`, git-ignored; `tests/helpers/shared-state.ts`) and forget the note once they have put it back. If a run dies in between, the next run's global setup puts back exactly what the notes list, and only where the state is still what the test left: a role's level and source as the test set them, settings last written by a system job or a unit-test user (never over a person's change), a module still off. It also restores a left-over e2e journal (below). `tests/exclusive/shared-state-restore.test.ts` simulates the crash. Both global setups — Vitest's and Playwright's — refuse a `DATABASE_URL` that is not the local stack (127.0.0.1, localhost, ::1; `host.docker.internal` only with `LOCAL_SUPABASE_HOST` set) before anything connects (`scripts/db/local-target.mts`).
+
 Layout:
 
 - `app/` — Next.js App Router
