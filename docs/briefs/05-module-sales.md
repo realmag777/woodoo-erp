@@ -10,6 +10,7 @@ Depends on `crm` and `inventory` (manifest dependencies). Talks to them only thr
 - Partial deliveries stay (SPEC status "partially delivered"); one e2e path for them.
 - One shared PDF document template for quote, delivery note and (stage 6) invoice.
 - Full e2e flows on desktop; mobile/tablet layout + smoke only.
+- **Split into two tasks:** **5a** — models, numbering, totals/taxes, lines editor, quotation → sent → confirm → cancel with stock reservation/release (incl. the stock-impact preview), order list/record, customer tab "Pedidos", palette, events, the sales-source RLS check, permissions, seed (orders only). **5b** — delivery notes (create from order, partial, validate → out moves, order status), the shared PDF template (quotation/order + delivery note), undo rules incl. the `sales.order.locked_reason` filter, the public API for invoicing, seed deliveries. Acceptance criteria are split accordingly.
 
 ## Decisions already made
 
