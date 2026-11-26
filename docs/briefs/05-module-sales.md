@@ -2,6 +2,15 @@
 
 Depends on `crm` and `inventory` (manifest dependencies). Talks to them only through their `api.ts`, events and the model engine (1.3). SPEC "Module: Ventas"; DIRECTRICES 3.2, 3.5, 9.1, 9.3, 14.2; design.md record page with lines editor, PDF rules.
 
+
+## Simplifications (Orchestrator, 2026-11-26 — these override the sections below where they conflict)
+
+- Undo only where SPEC and the showcase need it: undo of creating/confirming an order (releases the reservation); refused when an invoice exists. A validated delivery note cannot be undone (`lockedReason`); returns go to ROADMAP.
+- Sales-source stock moves (carry-over from 4a): one RLS check is enough — the actor may write **that** order/delivery row, and only `reservation`/`release`/`out` kinds. Quantity-vs-lines matching stays in server code, not SQL.
+- Partial deliveries stay (SPEC status "partially delivered"); one e2e path for them.
+- One shared PDF document template for quote, delivery note and (stage 6) invoice.
+- Full e2e flows on desktop; mobile/tablet layout + smoke only.
+
 ## Decisions already made
 
 1. **Models** (custom jsonb + GIN, audited, soft delete via cancel, RLS): `sales.order` (number `P2026-0001` per year assigned at creation of the quotation — quotation and order are the same document in different statuses; customer (crm contact), dates (quotation date, valid until, confirmed at), status: draft | sent | confirmed | partially_delivered | delivered | cancelled, notes, salesperson, currency EUR from settings, totals cached (subtotal, tax per rate, total) recomputed server-side on every line change); `sales.order_line` (product (inventory api) or free text line, description, quantity numeric(12,3), unit price (money), discount % (0–100), tax rate id; line totals computed server-side); `sales.delivery` (number `A2026-0001`, order, status draft | validated | cancelled, validated at); `sales.delivery_line` (order line, quantity to deliver ≤ remaining).

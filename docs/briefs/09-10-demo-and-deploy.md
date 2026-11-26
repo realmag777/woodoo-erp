@@ -1,5 +1,14 @@
 # Task briefs — Stage 9 (dashboard, demo data, polish) and Stage 10 (deployment readiness)
 
+
+## Simplifications (Orchestrator, 2026-11-26 — these override the sections below where they conflict)
+
+- Priority: realistic Spanish demo data and the README — that is what Ross sees.
+- Screenshots: about 8 key screens, not every screen × device × theme.
+- Keep the fresh-clone check in `.tmp/`.
+- Carry-overs ListSkeleton density, focus to heading after save, in-shell 404, "deleted — undo" state, bulk-grid Ctrl+C/V → ROADMAP.
+- Stage 10: drop "measure reset timing with real SMTP"; document the remaining cloud notes one line each.
+
 ## Stage 9 — Dashboard, seed data, demo users, polish
 
 1. **Dashboard** `/`: widgets from modules via `dashboard.widgets` — revenue this month (invoicing), unpaid and overdue (invoicing), open deals + value (crm), low stock (inventory), my overdue activities (crm), recent operations (core, incl. agent/integration actors). Responsive grid per design.md 11.6, light/dark, empty states.

@@ -81,6 +81,10 @@ Updated: 2026-11-25
 
 - Stage 4 (`docs/briefs/04-module-inventory.md`): 4a, then 4b, then stage 5. From stage 3 on, Develop runs every check once before reporting; the two consecutive full e2e runs and the Linux run are done by Testing (saves time, same gate).
 
+## Process change (2026-11-26)
+
+Ross judged several decisions "robotic" (e.g. the 4b leave guard). An independent audit (`docs/reviews/2026-11-26-process-audit.md`) led to new rules: a strict definition of blocking, no Orchestrator items in FAIL rounds, at most 2 carry-overs per brief, one full e2e + Linux only in the final round, simple product answers first, stubs allowed. Briefs 5–10 got "Simplifications" sections. Next small chore after 4b: narrow the mobile/tablet e2e projects to layout + smoke (R9).
+
 ## Stubs (deliberate simplifications for the localhost demo)
 
 - Shell: "My access keys" in the user menu is a disabled "Pronto" item until stage 7.

@@ -2,6 +2,16 @@
 
 Depends on `sales` (and through it `crm`, `inventory`). SPEC "Module: Facturación"; DIRECTRICES 9.1–9.4 (numbering, locked issued invoices, tax data, no compliance claims), 3.6 (no undo of issued invoices).
 
+
+## Simplifications (Orchestrator, 2026-11-26 — these override the sections below where they conflict)
+
+- Counters: `app.invoicing_series_counters` under `FOR UPDATE` (gap-free), `next_number` removed from settings. No alternatives to weigh.
+- Rectifying invoice: a copy of the original with negative quantities, lines editable until issued.
+- Invoice from an order: all remaining lines, one invoice per order. Invoicing from a delivery note / partial invoicing is a stub if it costs time.
+- `invoicing.invoice.overdue`: status computed on read; the event is a stub (or emitted by a daily job in stage 8). Drop "emitted when first detected on read/scan".
+- Keep: the 20-parallel-issue numbering test and the issued-invoice lock trigger.
+- Reuse the stage-5 PDF template. Full e2e on desktop; mobile/tablet layout + smoke.
+
 ## Decisions already made
 
 1. **Models**: `invoicing.invoice` (series (from Settings series, 2.6), number null while draft, assigned **only on issue**, format `F2026-0001`; kind normal | rectifying (rectifies invoice id, reason, own series `R`); customer (crm contact, tax data **snapshotted** at issue: name, NIF/CIF, address — 9.3); source (order and/or delivery ids) or manual; dates (issue date, due date = issue + payment terms days); status draft | issued | paid | overdue | cancelled; totals cached as in sales); `invoicing.invoice_line` (same shape as order lines, reusing the sales totals library through `sales/api.ts`); `invoicing.payment` (invoice, date, amount (money), method: transfer | card | cash | direct debit, reference).

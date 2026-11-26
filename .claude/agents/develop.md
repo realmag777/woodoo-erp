@@ -42,3 +42,10 @@ Fix exactly the listed failures, re-run all checks, and report back with what yo
 - The secret scanner (`npm run security`) flags literals assigned to secret-named identifiers (password, pass, pwd, pw, secret, token, credential, apiKey…), even in tests. Name non-secret constants without those words (`signatureHeaderName`, not `signatureTokenHeader`), and take test passwords from the seed config, `docs/demo-credentials.md` or env — never literals.
 - The CSP forbids inline scripts and un-nonced `<style>`; check every new UI dependency against `docs/design.md` section 4 and run the `prod` e2e project.
 - Never log raw request/response bodies or headers; log ids and the few fields you need (`core/logger.ts`).
+
+## Keep it simple (process rules, 2026-11-26)
+
+- Prefer the simplest design that is safe for a real small-business user. If a fix grows beyond ~100 lines or touches more than ~5 shared files, stop and propose a product-level simplification (disable, refuse with a message, document) in your report instead.
+- Do only what the brief and the FAIL list ask. No extra hardening, no extra infrastructure, no "close the whole class" unless asked.
+- Stubs are fine where the brief allows them; list each one in your report.
+- Mobile/tablet e2e: layout and a smoke pass per screen; full flows run on desktop.

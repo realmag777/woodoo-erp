@@ -2,6 +2,14 @@
 
 DIRECTRICES 10 (all), 14.4 (SSRF), 2.6 (keys), 3.4 (actor `integration`), 13.1 (bulk with preview). Same foundation as MCP (10.9): schema resolver, record service, change-set engine, key table, audit.
 
+
+## Simplifications (Orchestrator, 2026-11-26 — these override the sections below where they conflict)
+
+- REST generated from the same definitions as MCP. `/api/docs`: a simple server-rendered page from the OpenAPI document (no Scalar/Redoc, no CSP work).
+- SSRF: check resolved IPs in the HTTP agent's own `lookup` (covers DNS rebinding), no redirects followed; the brief's test list is enough.
+- Locally, webhook delivery runs via `npm run webhooks:deliver` (e2e calls the delivery route directly); the `pg_cron` job is created by the deployment migration (stage 10). DIRECTRICES 10.5 reads "in the cloud; locally by script".
+- No "test delivery" button; keep the delivery log with retry.
+
 ## Decisions already made
 
 1. **Routes** `/api/v1/[...path]` (one route handler dispatching to generated endpoints): `GET /api/v1/<model>` (q, filters as `filter[field][op]=value`, `sort=field,-other`, `page`, `per_page` ≤ 100, response `{ data, meta: { total, page, per_page } }` + `Link` header), `GET /api/v1/<model>/<id>`, `POST`, `PATCH`, `DELETE` (soft); `<model>` path segment from the subject (`crm.contact` → `crm/contacts`). Module endpoints via the `rest.routes` filter, **validated against the owner's manifest `restRoutes`**. Bulk: `POST /api/v1/bulk/preview` → `{ token, count, items, excluded }`, `POST /api/v1/operations/apply` `{ token, count }`, `POST /api/v1/operations/<id>/undo` (returns a preview; applied via apply).

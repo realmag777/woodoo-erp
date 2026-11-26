@@ -2,6 +2,15 @@
 
 DIRECTRICES 6 (MCP), 2.6 (keys), 3.4/3.6 (audit, operations, undo), 14.6 (prompt injection through data), 10.9 (shared foundation). SPEC "MCP showcase scenario" and the custom fields showcase must work end to end.
 
+
+## Simplifications (Orchestrator, 2026-11-26 — these override the sections below where they conflict)
+
+- Keep: generated tools, `apply`/`undo`, both showcases as integration tests, data-as-data wrapping, `visibleTo` fields not writable, `company_get`, `describe`.
+- Keys page: presets (read only / read and write / same as my role) plus one model × level table. Key expiry and "admin sees all keys" are stubs (deactivating a user already disables their keys).
+- Key audit: creation and revocation write an audit row; if routing keys through the record service is not cheap, stub it.
+- `crm.deal.won` for a key without stage read (carry-over from 3a): stub, listed in Stubs.
+- Tool titles/descriptions in English only (they are for the model); no per-locale tool titles.
+
 ## Decisions already made
 
 1. **Endpoint** `/api/mcp`, Streamable HTTP, **stateless** (no in-memory sessions; works on serverless), official `@modelcontextprotocol/sdk` server, JSON-RPC errors in one format, no stack traces (2.5). Auth: `Authorization: Bearer wd_mcp_…` → `verifyKey(…, 'mcp')` → Actor `agent` (key name); per-key rate limit (Postgres limiter, e.g. 120 requests/min) and per-key failed-auth limit by IP. Every call runs inside `withActor` → RLS applies with key ∩ role (2.6).

@@ -75,6 +75,14 @@ Run them in order, non-stop. Do not ask Ross for confirmation between stages.
 9. **Dashboard, seed data, demo user, polish** — realistic demo company in Spanish, README with how to run, screenshots.
 10. **Deployment readiness** — config and scripts so moving to Supabase Cloud + Vercel is: create projects, set env vars (the app's database URL points to the Supabase pooler in transaction mode, port 6543 — DIRECTRICES 2.7; `pg_cron` job for webhook delivery), run one migration command, deploy. Prepare and document only. **Do not create accounts, do not deploy, do not touch any cloud service** — Ross does that himself.
 
+## Process rules (2026-11-26, after the audit in `docs/reviews/2026-11-26-process-audit.md`)
+
+- **Blocking** is defined in `.claude/agents/testing.md` ("What is blocking"). Forward to Develop only Testing's FAIL list — never add your own items to a FAIL round. Notes go to one backlog in `docs/progress.md`.
+- At most 2 carry-over items outside the SPEC per brief; the rest goes to ROADMAP, Stubs or "accepted as is".
+- Before deciding a fix, ask "would a real user hit this within a month?" and prefer the simple product answer (disable, refuse with a message, document) over new mechanisms.
+- Stubs are allowed for anything not in the SPEC, not in the demo flow, or only extra defense; list each in Stubs.
+- Runs: one full e2e + one Linux run in the final round only; a single flake is re-run once, not investigated.
+
 ## Rules for you
 
 - Stop and ask Ross only when: a decision changes the stack or the scope, something needs an account/credential, or a task fails Testing 5 rounds in a row.
