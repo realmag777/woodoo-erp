@@ -110,3 +110,7 @@ Commit: 188f883
 - Round 4 (after Ross's simplification and the process audit): the complex leave guard was replaced by Ross's scheme — one sentinel history entry holds Back with a confirm, navigation links disabled with a progress cursor while edits are pending, `beforeunload`; Testing FAIL only on a unit test that was red in the Linux container.
 - Round 5: Testing PASS — one-line test fix; Linux and coverage green (1840 tests); round-4 e2e green on re-run under heavy machine load.
 Commit: a7c1f37
+
+## 2026-11-26 — Chore: phone/tablet e2e as layout smoke (process rule R9)
+- Round 1: Testing PASS — mobile 154 → 9 tests, tablet 27 → 7 (full flows on desktop and prod), every main screen loads at 360/800 px without overflow; phone-only list branches checked by hand (cards, filter sheets, audit drawer); bulk-editor history test no longer order-sensitive.
+Commit: c514fd7
