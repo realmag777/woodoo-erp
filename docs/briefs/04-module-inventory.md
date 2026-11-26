@@ -34,6 +34,13 @@ Acceptance 4b: unit tests for each bulk operation (rounding, %, copy, find/repla
 
 - The upload helper keeps every old object so undo can restore a previous image; product images will multiply this. Add a cleanup job (`withSystem`, listed in `systemJobs` and `docs/service-role-usage.md`) that removes objects no longer referenced by any current row **and** older than the undo window, for both `company` and the product image bucket, with a test.
 
+## Carried over from 3b review
+
+- 4a — **Stale-write check in the core**: a save carries the version the user saw (e.g. `updated_at` or a row version); if the record changed meanwhile, the save is refused with a "changed meanwhile, reload" message (form, pipeline board move, stock adjustment), with DB/service tests and an e2e with two sessions. The bulk editor's "changed since loaded" flag (4b) uses the same mechanism.
+- 4a — `e2e/audit-csp.spec.ts`: replace the retry-until-open loop on the date-picker click with a single click and a longer timeout on the calendar assertion.
+- 4a — Lint rule: only `core/logger.ts` and `proxy.ts` may import `core/log-core.ts`.
+- 4a — Touch drag on the CRM board has no e2e (mobile moves through the menu): add one touch-drag e2e at 800 px.
+
 ## DIRECTRICES sections
 
 1.1–1.9, 2.3–2.5, 3.1–3.6, 4.1–4.4, 5.1–5.5, 11, 13.1–13.4, 14.1, 14.2, 14.5.

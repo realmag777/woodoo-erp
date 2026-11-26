@@ -4,7 +4,7 @@ Updated: 2026-11-25
 
 ## Current stage
 
-**Stage 3 — Contactos / CRM**: 3a done; 3b (pipeline kanban, My activities, widgets, Delete action) in progress. Stages 0, 1 and 2 done (tags `stage-0`, `stage-1`, `stage-2`).
+**Stage 4 — Productos e Inventario** (4a products and stock, then 4b bulk editor) in progress. Stages 0–3 done (tags `stage-0` … `stage-3`).
 
 ## Stages
 
@@ -13,8 +13,8 @@ Updated: 2026-11-25
 | 0 | Setup (0.1 Setup, 0.2 Security baseline) | done |
 | 1 | Design research | done |
 | 2 | Core (2.1, 2.2a, 2.2b, 2.3–2.8: shared foundation for UI, MCP and REST; custom fields; timeline) | done |
-| 3 | Module: Contactos / CRM | in progress |
-| 4 | Module: Productos e Inventario (with bulk editor grid) | pending |
+| 3 | Module: Contactos / CRM | done |
+| 4 | Module: Productos e Inventario (with bulk editor grid) | in progress |
 | 5 | Module: Ventas | pending |
 | 6 | Module: Facturación | pending |
 | 7 | MCP gateway | pending |
@@ -23,6 +23,8 @@ Updated: 2026-11-25
 | 10 | Deployment readiness (prepare only, no cloud) | pending |
 
 ## Done
+
+- 3b CRM pipeline board (drag by mouse, touch and keyboard, "Move to…", lost reason, totals), My activities, dashboard widgets, generic Delete with undo — Testing PASS in round 1. Stage 3 tagged `stage-3`.
 
 - 3a CRM module base: contacts (companies and people, NIF check), deals, activities, configurable stages, record tabs, palette search, events, public API, seed; modules now need only their folder + one line (generic routes, real 404 for disabled modules); undo cannot cancel a colleague's creation without the delete level; early Ctrl+K kept — Testing PASS in round 2.
 
@@ -75,7 +77,7 @@ Updated: 2026-11-25
 
 ## Next
 
-- Stage 3 CRM (`docs/briefs/03-module-crm.md`), then stage 4. From stage 3 on, Develop runs every check once before reporting; the two consecutive full e2e runs and the Linux run are done by Testing (saves time, same gate).
+- Stage 4 (`docs/briefs/04-module-inventory.md`): 4a, then 4b, then stage 5. From stage 3 on, Develop runs every check once before reporting; the two consecutive full e2e runs and the Linux run are done by Testing (saves time, same gate).
 
 ## Stubs (deliberate simplifications for the localhost demo)
 
@@ -83,6 +85,7 @@ Updated: 2026-11-25
 - Role overrides: service and tests only, no permissions page (not in scope; admin-equivalence is stated on the users pages).
 - Settings: no "remove logo" button (upload a new one instead); old logo objects are kept for undo, cleanup comes with stage 4.
 - CRM: stage names are one text field (company data, Spanish), not per language; relation pickers list at most 200 targets until a search box is added.
+- A soft-deleted record opened by URL shows the generic not-found (a "deleted — undo" state could come later). Concurrent edits: last writer wins until the stale-write check (4a).
 - Not-found for unknown or disabled-module paths renders without the shell (real 404); a missing record inside a page renders in the shell.
 - Custom fields: `position` orders fields inside the "Custom fields" form section only; placing them between built-in sections is not offered (2.5).
 
