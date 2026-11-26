@@ -114,3 +114,7 @@ Commit: a7c1f37
 ## 2026-11-26 — Chore: phone/tablet e2e as layout smoke (process rule R9)
 - Round 1: Testing PASS — mobile 154 → 9 tests, tablet 27 → 7 (full flows on desktop and prod), every main screen loads at 360/800 px without overflow; phone-only list branches checked by hand (cards, filter sheets, audit drawer); bulk-editor history test no longer order-sensitive.
 Commit: c514fd7
+
+## 2026-11-27 — 5a Sales quotations and orders (lines, totals, confirm/cancel with stock reservation)
+- Round 1: Testing PASS — per-rate totals match a hand calculation, crafted amounts refused, 8 parallel orders numbered consecutively, parallel confirms/cancels reserve and release once, IDOR and crafted command calls refused, forged/foreign stock-move sources refused; all checks green, one full e2e (one load failure outside sales passed on re-run), 1949 tests, Linux. (An earlier attempt was interrupted by a machine reboot before a verdict.)
+Commit: 6e3ce28

@@ -38,6 +38,10 @@ Depends on `crm` and `inventory` (manifest dependencies). Talks to them only thr
 - Undoing a sales confirmation needs write on stock moves today (core undo checks every touched subject): apply the same document rule so a sales person can undo their own confirmation.
 - Use the `sales.*` payload types exported by `modules/inventory/api.ts`; do not redeclare the event names.
 
+## Carried over from 5a review (do in 5b)
+
+- The line guard (`supabase/migrations/20261204130000_sales_schema.sql` ~279) reads the order status without a lock: a line saved within milliseconds of a confirm can land on a confirmed order unreserved. Lock the order row (`for share` in the line guard or `for update` in confirm) — deliveries rely on lines and reservations matching.
+
 ## DIRECTRICES sections
 
 1.1–1.9, 2.3–2.5, 3.1–3.6, 4.1–4.4, 5.1–5.5, 8, 9.1, 9.3, 9.4, 12, 14.1, 14.2.

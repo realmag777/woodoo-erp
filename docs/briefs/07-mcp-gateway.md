@@ -48,6 +48,10 @@ DIRECTRICES 6 (MCP), 2.6 (keys), 3.4/3.6 (audit, operations, undo), 14.6 (prompt
 
 - `crm.deal.won` / `crm.deal.stage_changed` read the stage kind under the actor's RLS (`modules/crm/events.ts`): a key with write on deals but no read on stages emits no `crm.deal.won`. Read the stage kind in a way that does not depend on the actor's read rights (e.g. inside the write guard or a narrow definer), with a test through an MCP key.
 
+## Carried over from 5a review
+
+- `sales.order.status` (`modules/sales/models/order.ts`) is not `readOnly`; only the form filter keeps it out of generic writes. Mark it read-only (or exclude it) before generating MCP/REST tools, so status changes go only through the module commands with their preview.
+
 ## DIRECTRICES sections
 
 2.4–2.6, 3.4, 3.6, 4.1, 6.1–6.5, 10.9, 11.2, 13.1, 14.1, 14.3, 14.6, 14.9.

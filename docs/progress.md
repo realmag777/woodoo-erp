@@ -4,7 +4,7 @@ Updated: 2026-11-25
 
 ## Current stage
 
-**Stage 5 — Ventas** next (after a small e2e chore). Stages 0–4 done (tags `stage-0` … `stage-4`).
+**Stage 5 — Ventas**: 5a done; 5b (delivery notes, PDF, invoicing API) in progress. Stages 0–4 done (tags `stage-0` … `stage-4`).
 
 ## Stages
 
@@ -15,7 +15,7 @@ Updated: 2026-11-25
 | 2 | Core (2.1, 2.2a, 2.2b, 2.3–2.8: shared foundation for UI, MCP and REST; custom fields; timeline) | done |
 | 3 | Module: Contactos / CRM | done |
 | 4 | Module: Productos e Inventario (with bulk editor grid) | done |
-| 5 | Module: Ventas | pending |
+| 5 | Module: Ventas | in progress |
 | 6 | Module: Facturación | pending |
 | 7 | MCP gateway | pending |
 | 8 | REST API and webhooks | pending |
@@ -23,6 +23,8 @@ Updated: 2026-11-25
 | 10 | Deployment readiness (prepare only, no cloud) | pending |
 
 ## Done
+
+- 5a Sales quotations and orders: numbered P2026-NNNN, lines editor, totals per IVA rate, sent → confirmed (stock reserved, impact preview) → cancelled (released), CRM "Pedidos" tab — Testing PASS in round 1.
 
 - 4b Bulk editor: spreadsheet grid with inline editing (8 editable columns), bulk set / ± / % / rounding / copy / find & replace, preview with typed count, batches of 200, history with undo, unapplied edits held by Ross's simple Back/links lock — Testing PASS in round 5. Stage 4 tagged `stage-4`.
 
@@ -81,7 +83,6 @@ Updated: 2026-11-25
 
 ## Next
 
-- **Resume point (2026-11-26, paused for a reboot):** 5a (sales orders) is built by Develop and all its own checks were green; the work is **uncommitted** in the working tree on top of 0ffc150. Testing round 1 of 5a was started and **stopped before a verdict** (Ross rebooted the machine). On resume: start Docker / local Supabase, `npm run db:reset`, then send 5a to Testing again from the start (brief `docs/briefs/05-module-sales.md`, part 5a; Develop's report is summarised in the session). Accepted by the Orchestrator as stubs: a sales person cannot undo their own confirm/cancel (Cancel works; manager/admin can undo); no sales timeline entries yet. Then 5b, 6–10. If the tree looks broken, `git stash` returns to the last accepted state (tag `stage-4` + docs).
 - Chore: mobile/tablet e2e projects → layout + smoke (R9); make `bulk-editor.spec.ts:76` pick its own history row. Then stage 5 (`docs/briefs/05-module-sales.md`). From stage 3 on, Develop runs every check once before reporting; the two consecutive full e2e runs and the Linux run are done by Testing (saves time, same gate).
 
 ## Process change (2026-11-26)
@@ -89,6 +90,8 @@ Updated: 2026-11-25
 Ross judged several decisions "robotic" (e.g. the 4b leave guard). An independent audit (`docs/reviews/2026-11-26-process-audit.md`) led to new rules: a strict definition of blocking, no Orchestrator items in FAIL rounds, at most 2 carry-overs per brief, one full e2e + Linux only in the final round, simple product answers first, stubs allowed. Briefs 5–10 got "Simplifications" sections. Next small chore after 4b: narrow the mobile/tablet e2e projects to layout + smoke (R9).
 
 ## Stubs (deliberate simplifications for the localhost demo)
+
+- Sales: a sales person cannot undo their own confirm/cancel (Cancel works; manager/admin can undo); no sales timeline entries; the confirm preview's stock figures can be stale if a line changes between preview and apply (the reservation itself is correct); a confirmed order's customer and dates stay editable in the generic form.
 
 - Bulk editor: no single-cell Ctrl+C/V; grid pages of 200 rows; phones get a list with the toolbar, no cell editing; no per-batch progress (one call). Unapplied-edit lock: two Back presses within ~50 ms or a two-step jump from the browser history menu can leave without asking (rare).
 
