@@ -17,6 +17,7 @@ import invEs from "../modules/inventory/i18n/es.json";
 import { closeHelpers, demoUser, signIn } from "./helpers/auth";
 import {
   closeInventoryDb,
+  lastOperationOf,
   productValues,
   removeInventoryRows,
   salePrices,
@@ -118,11 +119,14 @@ test.describe("the bulk editor", () => {
     await expect(preview.getByText("11,99 €").first()).toBeVisible();
     await confirmPreview(page, COUNT);
     await expect.poll(async () => [...new Set((await salePrices(ids)).values())]).toEqual([1199]);
+    // This run's rounding: other tests by the same person may add newer rows to the history.
+    const rounding = await lastOperationOf(ids[0] as string);
+    if (!rounding) throw new Error("no operation for the rounding");
 
     // The history lists it; its Undo puts every price back.
     await page.getByRole("link", { name: b.toolbar.history }).click();
     await expect(page.getByRole("heading", { level: 1, name: b.history.title })).toBeVisible();
-    const latest = page.locator("tbody tr").first();
+    const latest = page.locator(`tbody tr[data-operation="${rounding}"]`);
     await expect(latest).toContainText(
       fill(b.summary, { fields: invEs.product.fields.sale_price }),
     );
@@ -133,7 +137,7 @@ test.describe("the bulk editor", () => {
     await undo.getByRole("button", { name: other(es.views.undo.apply, COUNT) }).click();
     await expect.poll(async () => [...new Set((await salePrices(ids)).values())]).toEqual([1100]);
     await page.reload();
-    await expect(page.locator("tbody tr").first()).toContainText(es.audit.statuses.undone);
+    await expect(latest).toContainText(es.audit.statuses.undone);
   });
 
   test("keyboard only: three cells, an invalid one reverted, Ctrl+Enter, apply", async ({
@@ -308,7 +312,7 @@ test.describe("the bulk editor", () => {
       .toEqual([1100, 2200]);
   });
 
-  test("at 360 px the grid is a list: select two, set a value", async ({ page }) => {
+  test("at 360 px the grid is a list: select two, set a value @mobile", async ({ page }) => {
     test.skip(!isMobile(page), "the list is the phone's");
     const { categoryId, ids } = await seedCategoryProducts(`Calcetines ${tag}`, 4, 500);
     await signIn(page, demoUser("warehouse"));

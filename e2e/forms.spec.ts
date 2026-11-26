@@ -225,7 +225,8 @@ async function expectTidyUndoDialog(page: Page): Promise<void> {
   }
 }
 
-test("the undo dialog keeps labels whole next to a long value (toast and audit drawer)", async ({
+// Tagged: the touch tap on Save and the toast's Undo, kept on the phone and tablet projects.
+test("the undo dialog keeps labels whole next to a long value (toast and audit drawer) @mobile @tablet", async ({
   page,
 }, testInfo) => {
   const target = seeded[2] as SeededUser;

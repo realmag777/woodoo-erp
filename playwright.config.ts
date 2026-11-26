@@ -30,6 +30,8 @@ const timelineSpec = "timeline.spec.ts";
 const crmModulesSpec = "crm-modules.spec.ts";
 // The same for the inventory module (stage 4a): after the crm one, alone, on the desktop.
 const inventoryModulesSpec = "inventory-modules.spec.ts";
+// The phone and tablet layout pass: it opens the drawer, which exists below 1024 px only.
+const layoutSmokeSpec = "layout-smoke.spec.ts";
 
 const devServer = {
   command: "npm run dev",
@@ -77,9 +79,13 @@ export default defineConfig({
         timelineSpec,
         crmModulesSpec,
         inventoryModulesSpec,
+        layoutSmokeSpec,
       ],
       use: desktop,
     },
+    // Phone and tablet: a layout-and-smoke pass of every main screen (layout-smoke.spec.ts), plus
+    // the few flows that exist only on narrow or touch screens, tagged @mobile / @tablet in their
+    // specs (process rule R9). Full flows run on the desktop.
     {
       name: "mobile",
       testIgnore: [
@@ -89,13 +95,20 @@ export default defineConfig({
         crmModulesSpec,
         inventoryModulesSpec,
       ],
+      grep: /@mobile/,
       use: mobile,
     },
     {
-      // Drawer mode of the shell (below 1024 px) on a tablet-sized screen (docs/design.md 8.1),
-      // and the audit page and forms in it.
+      // Drawer mode of the shell (below 1024 px) on a tablet-sized screen (docs/design.md 8.1).
       name: "tablet",
-      testMatch: ["shell.spec.ts", "audit.spec.ts", "forms.spec.ts"],
+      testIgnore: [
+        "helpers/**",
+        "global-setup.ts",
+        timelineSpec,
+        crmModulesSpec,
+        inventoryModulesSpec,
+      ],
+      grep: /@tablet/,
       use: tablet,
     },
     {

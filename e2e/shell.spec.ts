@@ -64,7 +64,10 @@ test.afterAll(async () => {
 });
 
 for (const theme of ["light", "dark"] as const) {
-  test(`navigates through the ${theme} shell's menu and breadcrumbs`, async ({ page }) => {
+  // Tagged: the drawer's own flow, kept on the phone and tablet projects.
+  test(`navigates through the ${theme} shell's menu and breadcrumbs @mobile @tablet`, async ({
+    page,
+  }) => {
     await setTheme(page, theme);
     await signIn(page, demoUser("admin"));
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);

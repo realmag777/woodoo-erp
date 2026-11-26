@@ -71,7 +71,8 @@ test.describe("the pipeline board", () => {
   test.describe.configure({ timeout: 180_000 });
 
   for (const [index, theme] of (["light", "dark"] as const).entries()) {
-    test(`moves deals by drag and by keyboard, with Undo and the lost reason (${theme})`, async ({
+    // The light run is tagged: at 360 px the menu's "Move to…" moves the cards (phone project).
+    test(`moves deals by drag and by keyboard, with Undo and the lost reason (${theme})${theme === "light" ? " @mobile" : ""}`, async ({
       page,
     }) => {
       const run = `${tag}${index}`;

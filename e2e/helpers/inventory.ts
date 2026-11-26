@@ -142,6 +142,16 @@ export async function productValues(id: string) {
   return row;
 }
 
+/** The id of the last operation that changed a product (from the audit log). */
+export async function lastOperationOf(productId: string): Promise<string | undefined> {
+  const [row] = await db()<{ operation_id: string }[]>`
+    select operation_id::text from app.core_audit_log
+    where record_id = ${productId} and operation_id is not null
+    order by id desc limit 1
+  `;
+  return row?.operation_id;
+}
+
 /** A colleague's write of a product's sale price (a system write: its version changes). */
 export async function setSalePrice(id: string, cents: number): Promise<void> {
   await db().begin(async (tx) => {

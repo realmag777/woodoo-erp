@@ -97,13 +97,22 @@ Layout:
 
 ### End-to-end tests
 
-`npm run test:e2e` runs three Playwright projects in one go:
+`npm run test:e2e` runs these Playwright projects in one go:
 
-| Project   | Server                                                        | Specs                                                       |
-| --------- | ------------------------------------------------------------- | ----------------------------------------------------------- |
-| `desktop` | `npm run dev` on `127.0.0.1:3300` (reused if already running) | all of `e2e/`                                               |
-| `mobile`  | same dev server, 360 px wide                                  | all of `e2e/`                                               |
-| `prod`    | fresh `npm run build`, then `next start` on `127.0.0.1:3301`  | `e2e/security-headers.spec.ts`, `e2e/client-bundle.spec.ts` |
+| Project   | Server                                                        | Specs                                                                                                                 |
+| --------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `desktop` | `npm run dev` on `127.0.0.1:3300` (reused if already running) | every full flow in `e2e/`, 1280 px                                                                                    |
+| `mobile`  | same dev server, 360 px wide, touch                           | layout and smoke pass (`e2e/layout-smoke.spec.ts`) plus the tests tagged `@mobile`                                    |
+| `tablet`  | same dev server, 800 px wide, touch                           | layout and smoke pass plus the tests tagged `@tablet`                                                                 |
+| `prod`    | fresh `npm run build`, then `next start` on `127.0.0.1:3301`  | the `*-csp.spec.ts` specs, `e2e/security-headers.spec.ts`, `e2e/client-bundle.spec.ts`, the CRM board and forms flows |
+
+Each project covers one thing. `desktop` runs every user flow end to end. `mobile` and `tablet`
+check that each main screen (dashboard, lists, a record, a form, Settings, the CRM board, My
+activities, products, low stock, the bulk editor, the audit log) loads, shows its main actions,
+does not scroll sideways and opens the drawer, and run only the flows that exist on narrow or touch
+screens: the drawer's navigation, the touch tap on Save and the toast's Undo, the bulk editor's
+list below 768 px and the CRM board's "Move to…" at 360 px. `prod` checks the CSP and security
+headers against a production build.
 
 The `prod` project exists because `next dev` allows inline styles in the CSP and a production
 build does not, so only a build catches a library that injects `<style>` or inline scripts
