@@ -81,7 +81,7 @@ Updated: 2026-11-25
 
 ## Next
 
-- **Resume point (2026-11-26):** 5a (sales orders) is being built by Develop; its work is uncommitted in the working tree on top of cbd571a. On resume: if the tree has 5a changes, send them to Testing (brief `docs/briefs/05-module-sales.md`, part 5a); if anything looks broken, `git stash` returns to the last accepted state (tag `stage-4` + docs). Then 5b, 6–10.
+- **Resume point (2026-11-26, paused for a reboot):** 5a (sales orders) is built by Develop and all its own checks were green; the work is **uncommitted** in the working tree on top of 0ffc150. Testing round 1 of 5a was started and **stopped before a verdict** (Ross rebooted the machine). On resume: start Docker / local Supabase, `npm run db:reset`, then send 5a to Testing again from the start (brief `docs/briefs/05-module-sales.md`, part 5a; Develop's report is summarised in the session). Accepted by the Orchestrator as stubs: a sales person cannot undo their own confirm/cancel (Cancel works; manager/admin can undo); no sales timeline entries yet. Then 5b, 6–10. If the tree looks broken, `git stash` returns to the last accepted state (tag `stage-4` + docs).
 - Chore: mobile/tablet e2e projects → layout + smoke (R9); make `bulk-editor.spec.ts:76` pick its own history row. Then stage 5 (`docs/briefs/05-module-sales.md`). From stage 3 on, Develop runs every check once before reporting; the two consecutive full e2e runs and the Linux run are done by Testing (saves time, same gate).
 
 ## Process change (2026-11-26)
