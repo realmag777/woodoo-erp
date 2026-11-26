@@ -41,6 +41,12 @@ Acceptance 4b: unit tests for each bulk operation (rounding, %, copy, find/repla
 - 4a — Lint rule: only `core/logger.ts` and `proxy.ts` may import `core/log-core.ts`.
 - 4a — Touch drag on the CRM board has no e2e (mobile moves through the menu): add one touch-drag e2e at 800 px.
 
+## Carried over from 4a review (do in 4b)
+
+- Bulk paths that write stock moves must insert them in product-id order: every move insert takes the per-product advisory lock `inventory.stock:<id>`, so two concurrent bulk applies in different orders can deadlock (Postgres aborts one).
+- `tests/security/rate-limit.test.ts` "counts concurrent hits exactly" timed out once in the Linux container (30 parallel connections over Docker to the pooler): make it robust (fewer parallel hits or a longer timeout) without weakening what it proves.
+- The bulk editor's "changed since loaded" uses the 4a version mechanism (`expectedVersion` on change-set items) and the `announceWritten` channel after undo.
+
 ## DIRECTRICES sections
 
 1.1–1.9, 2.3–2.5, 3.1–3.6, 4.1–4.4, 5.1–5.5, 11, 13.1–13.4, 14.1, 14.2, 14.5.

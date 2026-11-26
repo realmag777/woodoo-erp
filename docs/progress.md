@@ -4,7 +4,7 @@ Updated: 2026-11-25
 
 ## Current stage
 
-**Stage 4 — Productos e Inventario** (4a products and stock, then 4b bulk editor) in progress. Stages 0–3 done (tags `stage-0` … `stage-3`).
+**Stage 4 — Productos e Inventario**: 4a done; 4b (bulk editor grid) in progress. Stages 0–3 done (tags `stage-0` … `stage-3`).
 
 ## Stages
 
@@ -23,6 +23,8 @@ Updated: 2026-11-25
 | 10 | Deployment readiness (prepare only, no cloud) | pending |
 
 ## Done
+
+- 4a Inventory: products with images, categories, append-only stock moves with levels computed from moves, stock adjustment with compensating undo, low-stock page/widget/event, upload cleanup job; core stale-write check ("changed meanwhile, reload") on every save — Testing PASS in round 2.
 
 - 3b CRM pipeline board (drag by mouse, touch and keyboard, "Move to…", lost reason, totals), My activities, dashboard widgets, generic Delete with undo — Testing PASS in round 1. Stage 3 tagged `stage-3`.
 
@@ -85,7 +87,7 @@ Updated: 2026-11-25
 - Role overrides: service and tests only, no permissions page (not in scope; admin-equivalence is stated on the users pages).
 - Settings: no "remove logo" button (upload a new one instead); old logo objects are kept for undo, cleanup comes with stage 4.
 - CRM: stage names are one text field (company data, Spanish), not per language; relation pickers list at most 200 targets until a search box is added.
-- A soft-deleted record opened by URL shows the generic not-found (a "deleted — undo" state could come later). Concurrent edits: last writer wins until the stale-write check (4a).
+- A soft-deleted record opened by URL shows the generic not-found (a "deleted — undo" state could come later). Cost and other `visibleTo` fields are hidden by the app, not by DB column grants. `storage:cleanup` has no scheduler until stage 10.
 - Not-found for unknown or disabled-module paths renders without the shell (real 404); a missing record inside a page renders in the shell.
 - Custom fields: `position` orders fields inside the "Custom fields" form section only; placing them between built-in sections is not offered (2.5).
 

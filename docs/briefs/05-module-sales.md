@@ -22,6 +22,12 @@ Depends on `crm` and `inventory` (manifest dependencies). Talks to them only thr
 3. E2E desktop + mobile: create quotation for a CRM customer with 3 lines (one 21 %, one 10 %, one with discount) → totals per rate match → PDF downloads (non-empty, contains customer NIF) → mark sent → confirm (preview shows stock impact) → partial delivery → order "partially delivered" → second delivery → "delivered"; wrong input (quantity 0, discount 120 %) → localized errors; sales user can create, readonly cannot; `<script>` in a line description renders as text in UI and PDF.
 4. All checks green (typecheck, lint, format:check, test, test:e2e dev + prod, security, build, Linux).
 
+## Carried over from 4a review
+
+- **Sales-source stock moves**: since 4a the DB lets `sales.order` / `sales.delivery` sources write reservation/release/out moves for a person with write on that document (`app.inventory_document_move_allowed`). Today it is inert (no `sales.*` subject). With sales in place it must check that the source document exists, that the actor may write **that** document (row, not just subject), that the move is written inside the current operation on that document, and that quantities match the document's lines — with DB tests for forged/nonexistent/foreign `source_id`.
+- Undoing a sales confirmation needs write on stock moves today (core undo checks every touched subject): apply the same document rule so a sales person can undo their own confirmation.
+- Use the `sales.*` payload types exported by `modules/inventory/api.ts`; do not redeclare the event names.
+
 ## DIRECTRICES sections
 
 1.1–1.9, 2.3–2.5, 3.1–3.6, 4.1–4.4, 5.1–5.5, 8, 9.1, 9.3, 9.4, 12, 14.1, 14.2.
