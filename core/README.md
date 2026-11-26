@@ -437,6 +437,22 @@ Generic extension points added with the first module (crm), none of them module-
   Settings section names it (a module's Settings section page).
 - `db/transaction.ts`: system job `modules-seed` (`scripts/db/seed-modules.mts`).
 
+## What the third module needs from the core (stage 5a)
+
+Generic additions made with the sales module, none of them module-specific:
+
+- `views/record/record-view.tsx`: `RecordTabProps.actions` — a module's record tab gets the page's
+  record actions (save, undo, delete, `command`), like the entries of `record.<subject>.actions`.
+- `modules/types.ts`: `ModuleCommandResult.data` holds plain JSON (`CommandValue`), so a command
+  can answer a list (search results, the stock impact of a preview).
+- Sales-source stock moves (`supabase/migrations/20261204120000_inventory_document_moves.sql`):
+  `app.inventory_document_move_allowed` finds the document's table through
+  `app.core_audited_tables` and asks for that row under the caller's RLS, besides write on the
+  document's subject.
+- Generated access suite: a `serviceWrites` model is refused the generic delete too (like its
+  update); seeders for an order (its number comes from the database) and an order line (a sourced
+  tax rate).
+
 ## What the second module needs from the core (stage 4a)
 
 Generic additions made with the inventory module, none of them module-specific:

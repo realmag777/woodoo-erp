@@ -206,7 +206,19 @@ editor). Both pages take the page permission `{ subject: "bulk", level: "write" 
 
 Modules: `crm` (contacts, pipeline stages, deals, activities — stage 3), `inventory` (categories,
 products and services, warehouses, append-only stock moves, stock adjustment, low stock — stage
-4a; the products' bulk editor — stage 4b). Planned: sales, invoicing.
+4a; the products' bulk editor — stage 4b), `sales` (quotations and orders with their lines,
+totals per tax rate, draft → sent → confirmed → cancelled with stock reserved and released through
+inventory's events, the lines editor, the customer's "Pedidos" tab — stage 5a; depends on crm and
+inventory). Planned: deliveries (5b), invoicing.
+
+A module's record tab (`record.<subject>.tabs`) receives the page's record actions too
+(`RecordTabProps.actions`), so a tab can run the module's commands (the order's lines editor).
+Commands may answer plain JSON in `data` (`CommandValue`: lists and objects, e.g. search results).
+A model written only through its module's service (`serviceWrites`, e.g. order lines, whose amounts
+the service computes) is written by the service with `records.insertInternal`, `records.save(…, {
+internal: true })` and `records.remove(…, { internal: true })`; the generic form, change sets, REST
+and MCP refuse it. Tests that need an engine of several modules (sales needs crm and inventory) live
+in `tests/integration/`, which may import the module list.
 
 Events of another module that does not exist yet: the listening module declares their payloads
 in its own `hooks.ts` (the contract it needs, exported from its `api.ts`) and registers its

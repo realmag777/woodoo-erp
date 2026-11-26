@@ -2,7 +2,8 @@
 // on a document line and to move its stock. The only file other modules may import (besides
 // `import type` of the manifest).
 //
-// - `getProductForLine` runs as the given actor: read permission on products first, then RLS.
+// - `getProductForLine`, `searchProducts` and `stockImpact` run as the given actor: read
+//   permission on products first, then RLS.
 // - `reserve`, `release` and `issue` write stock moves inside the caller's operation: they take the
 //   write context the caller's operation runs in (`WriteContext` of @/core/records: a sales
 //   module's own `engine.records.operation`, or the context its event handler received), so the
@@ -15,6 +16,8 @@
 // proxy, which must not load database code).
 import type { Actor } from "@/core/db";
 import type { WriteContext } from "@/core/records";
+
+import type { StockLine } from "./hooks";
 
 export type {
   SalesDeliveryValidatedEvent,
@@ -62,6 +65,19 @@ export interface ReleaseInput extends Omit<StockMoveInput, "quantity"> {
   readonly quantity?: number;
 }
 
+/** What confirming a document would do to one product's available stock. */
+export interface StockImpact {
+  readonly productId: string;
+  readonly name: string;
+  /** `ud`, `kg`, `l`, `m` or `h`. */
+  readonly unit: string;
+  /** Available stock now and after the document's lines are reserved, decimal text ("-2.000"). */
+  readonly available: string;
+  readonly after: string;
+  /** The stock would go below zero (allowed, flagged in the preview). */
+  readonly negative: boolean;
+}
+
 /** A written move. */
 export interface StockMoveRef {
   readonly id: string;
@@ -72,6 +88,16 @@ export interface StockMoveRef {
 export interface InventoryApi {
   /** One product the actor may read (not deleted), or null. Throws PermissionError without read. */
   getProductForLine(actor: Actor, id: string): Promise<ProductForLine | null>;
+  /**
+   * Active products the actor may read whose SKU or name contains `query` (case-insensitive), by
+   * name, at most `limit` (default 10, at most 20). Throws PermissionError without read.
+   */
+  searchProducts(actor: Actor, query: string, limit?: number): Promise<ProductForLine[]>;
+  /**
+   * The stock impact of reserving `lines` (summed per product; services left out), read as the
+   * actor: available now and after, for a document's preview. Throws PermissionError without read.
+   */
+  stockImpact(actor: Actor, lines: readonly StockLine[]): Promise<StockImpact[]>;
   /** Reserves stock for the source (a `reservation` move). Null for a service. */
   reserve(context: WriteContext, input: StockMoveInput): Promise<StockMoveRef | null>;
   /**
@@ -93,6 +119,9 @@ const stock = () => import("./stock");
 
 export const inventoryApi: InventoryApi = {
   getProductForLine: async (actor, id) => (await stock()).getProductForLine(actor, id),
+  searchProducts: async (actor, query, limit) =>
+    (await stock()).searchProducts(actor, query, limit),
+  stockImpact: async (actor, lines) => (await stock()).stockImpact(actor, lines),
   reserve: async (context, input) => (await stock()).reserve(context, input),
   release: async (context, input) => (await stock()).release(context, input),
   issue: async (context, input) => (await stock()).issue(context, input),

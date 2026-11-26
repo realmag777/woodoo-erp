@@ -17,6 +17,7 @@ import { checkVersion, RecordError, type WriteContext } from "@/core/records";
 import type {
   ProductForLine,
   ReleaseInput,
+  StockImpact,
   StockMoveInput,
   StockMoveRef,
   StockSource,
@@ -165,6 +166,81 @@ export async function getProductForLine(actor: Actor, id: string): Promise<Produ
       active: product.active,
       available: level ? quantityText(level.available) : null,
     };
+  });
+}
+
+/** Active products whose SKU or name contains `query`, by name (the sales lines' search). */
+export async function searchProducts(
+  actor: Actor,
+  query: string,
+  limit = 10,
+): Promise<ProductForLine[]> {
+  await requirePermission(actor, PRODUCT_SUBJECT, "read");
+  const text = typeof query === "string" ? query.trim().slice(0, 100) : "";
+  if (text === "") return [];
+  const max = Math.min(Math.max(Math.trunc(limit) || 10, 1), 20);
+  const pattern = `%${text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+  return withActor(actor, async (tx) => {
+    const rows = await tx<{ id: string }[]>`
+      select id::text from app.inventory_products
+      where deleted_at is null and active and (sku ilike ${pattern} or name ilike ${pattern})
+      order by name, id
+      limit ${max}
+    `;
+    const found: ProductForLine[] = [];
+    for (const row of rows) {
+      const product = await readProduct(tx, row.id);
+      if (!product) continue;
+      const level = product.kind === "service" ? null : await readLevel(tx, product.id);
+      found.push({
+        id: product.id,
+        sku: product.sku,
+        name: product.name,
+        kind: product.kind,
+        unit: product.unit,
+        salePrice: product.salePrice,
+        taxRateId: product.taxRateId,
+        active: product.active,
+        available: level ? quantityText(level.available) : null,
+      });
+    }
+    return found;
+  });
+}
+
+/**
+ * What reserving `lines` would do to each stockable product's available stock (main warehouse):
+ * quantities summed per product, services and unknown products left out, products in id order.
+ */
+export async function stockImpact(
+  actor: Actor,
+  lines: readonly { readonly productId: string; readonly quantity: number }[],
+): Promise<StockImpact[]> {
+  await requirePermission(actor, PRODUCT_SUBJECT, "read");
+  const wanted = new Map<string, number>();
+  for (const line of lines) {
+    const quantity = toThousandths(line.quantity);
+    if (quantity === null || quantity <= 0 || !uuidPattern.test(line.productId)) continue;
+    wanted.set(line.productId, (wanted.get(line.productId) ?? 0) + quantity);
+  }
+  const ids = [...wanted.keys()].sort();
+  return withActor(actor, async (tx) => {
+    const impacts: StockImpact[] = [];
+    for (const productId of ids) {
+      const product = await readProduct(tx, productId);
+      if (!product || product.kind === "service") continue;
+      const level = await readLevel(tx, productId);
+      const after = level.available - (wanted.get(productId) ?? 0);
+      impacts.push({
+        productId,
+        name: product.name,
+        unit: product.unit,
+        available: quantityText(level.available),
+        after: quantityText(after),
+        negative: after < 0,
+      });
+    }
+    return impacts;
   });
 }
 

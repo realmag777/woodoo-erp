@@ -1,0 +1,27 @@
+// Event names of the sales module, added to the core registry by module augmentation (DIRECTRICES
+// 1.4). `sales.order.confirmed` and `sales.order.cancelled` (and `sales.delivery.validated`, stage
+// 5b) are declared by the inventory module, which listens to them (modules/inventory/hooks.ts):
+// sales emits exactly those payload types (exported from inventory's api.ts) and does not declare
+// the names again. Only the event no other module listens to is declared here.
+
+/** `sales.quotation.sent`: a quotation was marked as sent to its customer. */
+export interface SalesQuotationSentEvent {
+  readonly orderId: string;
+  /** The quotation's number (e.g. "P2026-0012"). */
+  readonly reference: string;
+  readonly customerId: string;
+  readonly operationId: string;
+}
+
+declare module "@/core/hooks/registry" {
+  interface EventMap {
+    "sales.quotation.sent": SalesQuotationSentEvent;
+  }
+}
+
+/** The events sales emits, all deliverable to webhooks (manifest `webhookEvents`). */
+export const salesEvents = [
+  "sales.quotation.sent",
+  "sales.order.confirmed",
+  "sales.order.cancelled",
+] as const;

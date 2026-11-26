@@ -13,6 +13,7 @@ export {
   type ModuleStateStore,
 } from "./state";
 export type {
+  CommandValue,
   ModuleApiMap,
   ModuleCommand,
   ModuleCommandProps,

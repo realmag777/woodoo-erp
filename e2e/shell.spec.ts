@@ -13,6 +13,7 @@ import en from "../messages/en.json";
 import es from "../messages/es.json";
 import crmEs from "../modules/crm/i18n/es.json";
 import invEs from "../modules/inventory/i18n/es.json";
+import salesEs from "../modules/sales/i18n/es.json";
 
 import {
   closeHelpers,
@@ -251,7 +252,7 @@ test("shows a sales user only what they may open, and no users in the palette", 
   await signIn(page, demoUser("sales"));
   const nav = await openMenu(page);
   // The CRM's entries (sales reads contacts, deals and activities) and the inventory's (sales reads
-  // products, categories and stock moves), nothing of the admin's.
+  // products, categories and stock moves), the sales orders, nothing of the admin's.
   await expect(nav.getByRole("link")).toHaveText([
     sh.menu.dashboard,
     crmEs.menu.contacts,
@@ -261,6 +262,7 @@ test("shows a sales user only what they may open, and no users in the palette", 
     invEs.menu.categories,
     invEs.menu.moves,
     invEs.menu.lowStock,
+    salesEs.menu.orders,
     sh.menu.settings,
   ]);
   if (drawerMode(page)) await page.keyboard.press("Escape");
@@ -353,6 +355,7 @@ test("works with the keyboard alone: skip link, tab order, visible focus, Escape
         invEs.menu.lowStock,
         // The admin holds the bulk right (stage 4b).
         invEs.menu.bulkEditor,
+        salesEs.menu.orders,
         sh.menu.settings,
         sh.nav.collapse,
       ];

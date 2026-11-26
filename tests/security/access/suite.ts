@@ -5,7 +5,8 @@
 // with the role's claims, and through the HTTP surface (CSV route, form server action). Adding a
 // model adds its cases. Hand-written parts are only the seeding of models whose rows cannot be
 // inserted generically (core.user needs an auth user; a module state, a module id; a role
-// permission, a declared subject) and the update of models whose title is not free text. A
+// permission, a declared subject; an order, whose number the database assigns; an order line,
+// whose tax rate is one of the company's) and the update of models whose title is not free text. A
 // required relation gets a record of its target, seeded the same generic way (a person for
 // `core.user`: the admin test user, who reads every model).
 import { randomUUID } from "node:crypto";
@@ -54,7 +55,7 @@ export function expectedAccess(definition: ModelDefinition, role: Role): Record<
     // A model written only through its own service refuses the generic paths, admin included;
     // an append-only model (stock moves) is never updated by anyone.
     update: level >= rank.write && !definition.serviceWrites && canUpdate(definition),
-    delete: level >= rank.delete && canDelete(definition),
+    delete: level >= rank.delete && !definition.serviceWrites && canDelete(definition),
   };
 }
 
@@ -262,7 +263,20 @@ const nextSeedName = () => `${seedTag}_${++seedCount}`;
 const updatePatches: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   "core.module_state": { enabled: false },
   "core.role_permission": { level: "read" },
+  // The title of an order is its number, assigned by the database and never changed.
+  "sales.order": { notes: "Cambio" },
 };
+
+/** The orders of the suite: every one is for the sample customer (seeded or created). */
+async function removeSampleOrders(): Promise<void> {
+  const customer = relationSamples.get("crm.contact");
+  if (!customer) return;
+  await asSystem(async (tx) => {
+    await tx`delete from app.sales_order_lines where order_id in
+      (select id from app.sales_orders where customer_id = ${customer}::uuid)`;
+    await tx`delete from app.sales_orders where customer_id = ${customer}::uuid`;
+  });
+}
 
 export function updatePatch(definition: ModelDefinition, role: Role): Record<string, unknown> {
   return {
@@ -319,6 +333,32 @@ const seeders: Readonly<Record<string, () => Promise<Seeded>>> = {
         );
       },
     };
+  },
+  // An order gets its number from the database (not a free-text title): seeded for the sample
+  // customer, and removed with every order the suite made for it.
+  "sales.order": async () => {
+    const [row] = await asSystem(
+      (tx) => tx<{ id: string }[]>`
+        insert into app.sales_orders (customer_id, notes)
+        values (${relationSamples.get("crm.contact") ?? null}::uuid, ${`Muestra ${nextSeedName()}`})
+        returning id::text
+      `,
+    );
+    return { id: (row as { id: string }).id, restore: removeSampleOrders };
+  },
+  // A line's tax rate is one of the company's (a sourced choice has no sample option).
+  "sales.order_line": async () => {
+    const [row] = await asSystem(
+      (tx) => tx<{ id: string }[]>`
+        insert into app.sales_order_lines
+          (order_id, description, quantity, unit_price, tax_rate_id, tax_rate_bp, amount_net,
+           amount_tax)
+        values (${relationSamples.get("sales.order") ?? null}::uuid, ${`Muestra ${nextSeedName()}`},
+          1, 100, 'iva21', 2100, 100, 21)
+        returning id::text
+      `,
+    );
+    return { id: (row as { id: string }).id, restore: removeSampleOrders };
   },
   // A role permission on a fixture subject, as the permission sync writes them.
   "core.role_permission": async () => {

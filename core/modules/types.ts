@@ -47,9 +47,18 @@ export interface ModulePage {
   readonly component: () => Promise<{ readonly default: unknown }>;
 }
 
+/** A value a command answers: plain JSON (e.g. a list of search results). */
+export type CommandValue =
+  | string
+  | number
+  | boolean
+  | null
+  | readonly CommandValue[]
+  | { readonly [key: string]: CommandValue };
+
 /**
  * What a module command answers the browser (core/modules/commands.ts): a localized message,
- * the operation it wrote (for the "Undo" toast), plain values; or why it was refused, with
+ * the operation it wrote (for the "Undo" toast), plain JSON values; or why it was refused, with
  * localized field errors by input name. Never SQL or stack traces.
  */
 export type ModuleCommandResult =
@@ -57,7 +66,7 @@ export type ModuleCommandResult =
       readonly status: "ok";
       readonly operationId?: string | null;
       readonly message?: string;
-      readonly data?: Readonly<Record<string, string | number | boolean | null>>;
+      readonly data?: Readonly<Record<string, CommandValue>>;
     }
   | {
       readonly status: "error";

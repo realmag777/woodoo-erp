@@ -3,5 +3,6 @@ import type { ModuleManifest } from "@/core/modules";
 
 import { crm } from "./crm/manifest";
 import { inventory } from "./inventory/manifest";
+import { sales } from "./sales/manifest";
 
-export const modules: readonly ModuleManifest[] = [crm, inventory];
+export const modules: readonly ModuleManifest[] = [crm, inventory, sales];

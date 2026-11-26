@@ -8,6 +8,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import es from "../messages/es.json";
 import crmEs from "../modules/crm/i18n/es.json";
+import salesEs from "../modules/sales/i18n/es.json";
 
 import { closeHelpers, demoUser, signIn } from "./helpers/auth";
 import {
@@ -32,16 +33,14 @@ async function eventually(check: () => Promise<void>): Promise<void> {
   await expect(check).toPass({ timeout: 45_000, intervals: [1_000, 2_000, 3_000] });
 }
 
-async function toggle(page: Page, enabled: boolean): Promise<void> {
+async function toggle(page: Page, enabled: boolean, name = moduleName): Promise<void> {
   await page.goto("/settings/modules");
-  const control = page.getByRole("switch", { name: s.switch.replace("{name}", moduleName) });
+  const control = page.getByRole("switch", { name: s.switch.replace("{name}", name) });
   await expect(control).toHaveAttribute("aria-checked", enabled ? "false" : "true");
   await control.click();
   if (!enabled) {
-    const dialog = page.getByRole("dialog", { name: s.disableTitle.replace("{name}", moduleName) });
-    await dialog
-      .getByRole("button", { name: s.disableConfirm.replace("{name}", moduleName) })
-      .click();
+    const dialog = page.getByRole("dialog", { name: s.disableTitle.replace("{name}", name) });
+    await dialog.getByRole("button", { name: s.disableConfirm.replace("{name}", name) }).click();
   }
   await expect(
     page.getByRole("dialog").filter({ hasText: enabled ? s.enabledDone : s.disabledDone }),
@@ -100,6 +99,9 @@ test("disabling the module hides it everywhere; enabling it brings it back", asy
   await expect(widget(crmEs.widgets.openDeals.title)).toBeVisible();
 
   // Noted first: a run that dies before the switch back leaves it for the next global setup.
+  // Sales needs this module: off first, on again last (DIRECTRICES 1.7).
+  recordSharedChange({ kind: "module", module: "sales" });
+  await toggle(page, false, salesEs.module.name);
   recordSharedChange({ kind: "module", module: "crm" });
   await toggle(page, false);
   // Every page of the module answers a real 404 (the proxy's short cache may take a moment).
@@ -131,6 +133,7 @@ test("disabling the module hides it everywhere; enabling it brings it back", asy
   await expect(page.getByRole("heading", { level: 1, name: es.notFound.title })).toBeVisible();
 
   await toggle(page, true);
+  await toggle(page, true, salesEs.module.name);
   await eventually(async () => {
     for (const path of modulePaths) {
       const answer = await page.request.get(path, { maxRedirects: 0 });

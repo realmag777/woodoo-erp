@@ -75,13 +75,18 @@ export interface RecordViewProps {
   readonly uploadImage?: ImageAction;
 }
 
-/** What a `record.<subject>.tabs` component receives to render its tab's content. */
+/**
+ * What a `record.<subject>.tabs` component receives to render its tab's content: with `actions`,
+ * the page's record actions (the same `record.<subject>.actions` entries get), so a tab may run
+ * its module's commands (e.g. an order's lines editor).
+ */
 export interface RecordTabProps {
   readonly engine: Engine;
   readonly actor: Actor;
   readonly subject: string;
   readonly recordId: string;
   readonly context: ViewContext;
+  readonly actions?: RecordSlotProps["actions"];
 }
 
 const tabClass =
@@ -144,6 +149,13 @@ export async function RecordView(props: RecordViewProps) {
         can(actor, NOTE_SUBJECT, "write"),
       ])
     : [null, false];
+  const recordActions: RecordSlotProps["actions"] = {
+    save: props.save,
+    previewUndo: props.previewUndo,
+    applyUndo: props.applyUndo,
+    ...(props.remove ? { remove: props.remove } : {}),
+    ...(props.command ? { command: props.command } : {}),
+  };
   const query = (tab?: string) => {
     const params = new URLSearchParams();
     if (props.listQuery) params.set("list", props.listQuery);
@@ -172,19 +184,7 @@ export async function RecordView(props: RecordViewProps) {
             engine={engine}
             actor={actor}
             slot={`record.${subject}.actions`}
-            props={
-              {
-                subject,
-                recordId: id,
-                actions: {
-                  save: props.save,
-                  previewUndo: props.previewUndo,
-                  applyUndo: props.applyUndo,
-                  ...(props.remove ? { remove: props.remove } : {}),
-                  ...(props.command ? { command: props.command } : {}),
-                },
-              } satisfies RecordSlotProps
-            }
+            props={{ subject, recordId: id, actions: recordActions } satisfies RecordSlotProps}
           />
           {props.actions}
           {props.remove && schema.access.delete ? (
@@ -267,6 +267,7 @@ export async function RecordView(props: RecordViewProps) {
             subject={subject}
             recordId={id}
             context={context}
+            actions={recordActions}
           />
         </div>
       ) : null}

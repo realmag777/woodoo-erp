@@ -9,10 +9,12 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import es from "../messages/es.json";
 import crmEs from "../modules/crm/i18n/es.json";
 import invEs from "../modules/inventory/i18n/es.json";
+import salesEs from "../modules/sales/i18n/es.json";
 
 import { closeHelpers, demoUser, signIn } from "./helpers/auth";
 import { seeded } from "./helpers/crm";
 import { seededProducts } from "./helpers/inventory";
+import { seededOrders } from "./helpers/sales";
 
 const sh = es.shell;
 const v = es.views;
@@ -23,7 +25,7 @@ const seededCompany = "Construcciones Levante S.L.";
 interface Screen {
   readonly name: string;
   readonly path: string;
-  readonly heading: string;
+  readonly heading: string | RegExp;
   /** The screen's main actions, which must be visible at this width. */
   readonly actions?: (page: Page) => Locator[];
 }
@@ -165,6 +167,41 @@ const inventoryScreens: Screen[] = [
   },
 ];
 
+// An order's number comes from the database (P<year>-NNNN).
+const orderNumber = /^P\d{4}-\d{4,}$/;
+
+const salesScreens: Screen[] = [
+  { name: "orders", path: "/sales/orders", heading: salesEs.order.plural, actions: listActions },
+  {
+    name: "an order",
+    path: `/sales/orders/${seededOrders.sent}`,
+    heading: orderNumber,
+    actions: (page) => [
+      button(page, salesEs.status.confirm),
+      button(page, salesEs.status.cancel),
+      ...save(page),
+    ],
+  },
+  {
+    name: "an order's lines",
+    path: `/sales/orders/${seededOrders.sent}?tab=lines`,
+    heading: orderNumber,
+    actions: (page) => [button(page, salesEs.lines.add)],
+  },
+  {
+    name: "a confirmed order's lines",
+    path: `/sales/orders/${seededOrders.confirmed}?tab=lines`,
+    heading: orderNumber,
+    actions: (page) => [page.getByText(salesEs.lines.locked)],
+  },
+  {
+    name: "a new order",
+    path: "/sales/orders/new",
+    heading: fill(v.create.title, { model: salesEs.order.singular }),
+    actions: save,
+  },
+];
+
 const settingsScreens: Screen[] = [
   { name: "settings", path: "/settings", heading: es.settings.title },
   { name: "profile", path: "/settings/profile", heading: s.profile.title, actions: save },
@@ -211,6 +248,7 @@ test.describe("layout and smoke", { tag: ["@mobile", "@tablet"] }, () => {
     await navigateByDrawer(page, crmEs.menu.pipeline, crmEs.pipeline.title);
     await navigateByDrawer(page, invEs.menu.products, invEs.product.plural);
     await navigateByDrawer(page, invEs.menu.lowStock, invEs.lowStock.title);
+    await navigateByDrawer(page, salesEs.menu.orders, salesEs.order.plural);
     await navigateByDrawer(page, sh.menu.settings, es.settings.title);
     await navigateByDrawer(
       page,
@@ -225,6 +263,10 @@ test.describe("layout and smoke", { tag: ["@mobile", "@tablet"] }, () => {
 
   test("the inventory screens", async ({ page }) => {
     for (const screen of inventoryScreens) await checkScreen(page, screen);
+  });
+
+  test("the sales screens", async ({ page }) => {
+    for (const screen of salesScreens) await checkScreen(page, screen);
   });
 
   test("the settings screens and the audit log", async ({ page }) => {
