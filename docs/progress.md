@@ -4,7 +4,7 @@ Updated: 2026-11-25
 
 ## Current stage
 
-**Stage 4 — Productos e Inventario**: 4a done; 4b (bulk editor grid) in progress. Stages 0–3 done (tags `stage-0` … `stage-3`).
+**Stage 5 — Ventas** next (after a small e2e chore). Stages 0–4 done (tags `stage-0` … `stage-4`).
 
 ## Stages
 
@@ -14,7 +14,7 @@ Updated: 2026-11-25
 | 1 | Design research | done |
 | 2 | Core (2.1, 2.2a, 2.2b, 2.3–2.8: shared foundation for UI, MCP and REST; custom fields; timeline) | done |
 | 3 | Module: Contactos / CRM | done |
-| 4 | Module: Productos e Inventario (with bulk editor grid) | in progress |
+| 4 | Module: Productos e Inventario (with bulk editor grid) | done |
 | 5 | Module: Ventas | pending |
 | 6 | Module: Facturación | pending |
 | 7 | MCP gateway | pending |
@@ -23,6 +23,8 @@ Updated: 2026-11-25
 | 10 | Deployment readiness (prepare only, no cloud) | pending |
 
 ## Done
+
+- 4b Bulk editor: spreadsheet grid with inline editing (8 editable columns), bulk set / ± / % / rounding / copy / find & replace, preview with typed count, batches of 200, history with undo, unapplied edits held by Ross's simple Back/links lock — Testing PASS in round 5. Stage 4 tagged `stage-4`.
 
 - 4a Inventory: products with images, categories, append-only stock moves with levels computed from moves, stock adjustment with compensating undo, low-stock page/widget/event, upload cleanup job; core stale-write check ("changed meanwhile, reload") on every save — Testing PASS in round 2.
 
@@ -79,13 +81,15 @@ Updated: 2026-11-25
 
 ## Next
 
-- Stage 4 (`docs/briefs/04-module-inventory.md`): 4a, then 4b, then stage 5. From stage 3 on, Develop runs every check once before reporting; the two consecutive full e2e runs and the Linux run are done by Testing (saves time, same gate).
+- Chore: mobile/tablet e2e projects → layout + smoke (R9); make `bulk-editor.spec.ts:76` pick its own history row. Then stage 5 (`docs/briefs/05-module-sales.md`). From stage 3 on, Develop runs every check once before reporting; the two consecutive full e2e runs and the Linux run are done by Testing (saves time, same gate).
 
 ## Process change (2026-11-26)
 
 Ross judged several decisions "robotic" (e.g. the 4b leave guard). An independent audit (`docs/reviews/2026-11-26-process-audit.md`) led to new rules: a strict definition of blocking, no Orchestrator items in FAIL rounds, at most 2 carry-overs per brief, one full e2e + Linux only in the final round, simple product answers first, stubs allowed. Briefs 5–10 got "Simplifications" sections. Next small chore after 4b: narrow the mobile/tablet e2e projects to layout + smoke (R9).
 
 ## Stubs (deliberate simplifications for the localhost demo)
+
+- Bulk editor: no single-cell Ctrl+C/V; grid pages of 200 rows; phones get a list with the toolbar, no cell editing; no per-batch progress (one call). Unapplied-edit lock: two Back presses within ~50 ms or a two-step jump from the browser history menu can leave without asking (rare).
 
 - Shell: "My access keys" in the user menu is a disabled "Pronto" item until stage 7.
 - Role overrides: service and tests only, no permissions page (not in scope; admin-equivalence is stated on the users pages).
