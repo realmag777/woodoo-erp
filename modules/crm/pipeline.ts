@@ -15,6 +15,8 @@ export interface PipelineCard {
   /** YYYY-MM-DD, or null. */
   readonly close: string | null;
   readonly owner: string | null;
+  /** The deal's version as loaded: a move carries it (the core's stale-write check). */
+  readonly version: string;
 }
 
 export interface PipelineColumn {
@@ -71,9 +73,31 @@ export function isOverdue(close: string | null, today: string): boolean {
   return close !== null && close < today;
 }
 
-/** The board's identity: a new one from the server replaces the board's own moves. */
+/** The board with one card's version replaced (after its move was saved). */
+export function withCardVersion(
+  columns: readonly PipelineColumn[],
+  cardId: string,
+  version: string,
+): readonly PipelineColumn[] {
+  return columns.map((column) =>
+    column.cards.some((card) => card.id === cardId)
+      ? {
+          ...column,
+          cards: column.cards.map((card) => (card.id === cardId ? { ...card, version } : card)),
+        }
+      : column,
+  );
+}
+
+/**
+ * The board's identity: a new one from the server replaces the board's own moves — also when only
+ * a deal's version changed (edited elsewhere), so the next move carries the version shown.
+ */
 export function boardSignature(columns: readonly PipelineColumn[]): string {
   return columns
-    .map((column) => `${column.id}:${column.cards.map((card) => card.id).join(",")}`)
+    .map(
+      (column) =>
+        `${column.id}:${column.cards.map((card) => `${card.id}@${card.version}`).join(",")}`,
+    )
     .join("|");
 }

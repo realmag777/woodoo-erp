@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { CoreError } from "../errors";
 import { fieldTypes } from "../fields/registry";
-import { statusTones, textFormats } from "../fields/types";
+import { optionSources, statusTones, textFormats } from "../fields/types";
 import { permissionLevels, roles } from "../permissions/types";
 
 import { modelSubjectPattern, SUBJECT_MAX_LENGTH } from "./subject";
@@ -95,8 +95,8 @@ const fieldSchema = z.discriminatedUnion("type", [
     type: z.enum(["choice", "multichoice"]),
     options: z
       .array(option)
-      .min(1)
       .refine((list) => new Set(list.map((o) => o.value)).size === list.length, "duplicate option"),
+    optionsFrom: z.enum(optionSources).optional(),
   }),
   z.strictObject({
     ...base,
@@ -133,6 +133,7 @@ const definitionSchema = z.strictObject({
     columns: z.array(fieldKey).min(1),
     defaultSort: z.strictObject({ field: fieldKey, direction: z.enum(["asc", "desc"]) }),
     pageSizes: z.array(z.number().int().min(1).max(200)).min(1).optional(),
+    thumbnail: z.string().regex(identifierPattern).optional(),
   }),
   form: z.strictObject({
     sections: z.array(
@@ -149,7 +150,11 @@ const definitionSchema = z.strictObject({
   statusField: fieldKey.optional(),
   softDelete: z.boolean(),
   operations: z
-    .strictObject({ create: z.boolean().optional(), delete: z.boolean().optional() })
+    .strictObject({
+      create: z.boolean().optional(),
+      update: z.boolean().optional(),
+      delete: z.boolean().optional(),
+    })
     .optional(),
   permissions: levelByRole.optional(),
   keyAccess: z.boolean().optional(),
@@ -171,6 +176,17 @@ const definitionSchema = z.strictObject({
       z.strictObject({
         label: i18nKey,
         json: z.boolean(),
+        image: z
+          .strictObject({
+            bucket: z.string().regex(/^[a-z][a-z0-9_-]{0,62}$/),
+            folder: z.string().regex(/^[a-z][a-z0-9_-]{0,62}$/),
+            maxBytes: z
+              .number()
+              .int()
+              .min(1)
+              .max(10 * 1024 * 1024),
+          })
+          .optional(),
         parse: z.custom<(value: unknown, current?: unknown) => unknown>(
           (v) => typeof v === "function",
         ),
@@ -209,6 +225,13 @@ function references(definition: ModelDefinition): string[] {
       problems.push(`fields.${key}: an expression is read-only`);
     if (field && "format" in field && field.format !== undefined && field.type !== "text")
       problems.push(`fields.${key}: a format belongs to a text field`);
+    if (
+      (field?.type === "choice" || field?.type === "multichoice") &&
+      field.options.length === 0 &&
+      !field.optionsFrom
+    ) {
+      problems.push(`fields.${key}: a choice needs options or optionsFrom`);
+    }
   }
   definition.list.columns.forEach((key, i) => check(`list.columns.${i}`, key));
   check("list.defaultSort", definition.list.defaultSort.field, (f) => fieldTypes[f.type].sortable);
@@ -230,6 +253,17 @@ function references(definition: ModelDefinition): string[] {
     check("statusField", definition.statusField, (f) => f.type === "choice");
   if (definition.operations?.delete && !definition.softDelete) {
     problems.push("operations.delete: needs softDelete (hard deletes never happen)");
+  }
+  // Append-only: a written record never changes, so it is never soft-deleted either, and its
+  // undo cannot write values back — it compensates.
+  if (definition.operations?.update === false) {
+    if (definition.softDelete) problems.push("operations.update: append-only needs no softDelete");
+    if (!definition.undoStrategy)
+      problems.push("operations.update: append-only needs undoStrategy");
+  }
+  const thumbnail = definition.list.thumbnail;
+  if (thumbnail !== undefined && !definition.dataColumns?.[thumbnail]?.image) {
+    problems.push(`list.thumbnail: "${thumbnail}" is not an image data column`);
   }
   const fieldColumns = new Set(Object.entries(fields).map(([key, field]) => field.column ?? key));
   for (const column of Object.keys(definition.dataColumns ?? {})) {

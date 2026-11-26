@@ -1,0 +1,372 @@
+// Stock services of the inventory module (DIRECTRICES 3.5, 3.6): every change of stock is a stock
+// move written through the core (the write context's `insert`: validated by the model, written as
+// the actor under RLS, audited under the operation, `record.inventory.stock_move.saved` in the
+// same transaction). Levels are read from the moves only (view app.inventory_stock_levels).
+// Writes for one product are serialised by a transaction advisory lock (DIRECTRICES 2.7: never a
+// session lock), so a level read and the move written after it cannot interleave with another
+// write of the same product. The services take it before reading a level; the moves table's guard
+// takes the same lock on every insert, so moves from any other path (an undo's opposite move)
+// wait too.
+import "server-only";
+
+import { withActor, type Actor, type Tx } from "@/core/db";
+import type { Engine } from "@/core/engine";
+import { requirePermission } from "@/core/permissions/can";
+import { checkVersion, RecordError, type WriteContext } from "@/core/records";
+
+import type {
+  ProductForLine,
+  ReleaseInput,
+  StockMoveInput,
+  StockMoveRef,
+  StockSource,
+} from "./api";
+import { MAIN_WAREHOUSE_ID, PRODUCT_SUBJECT } from "./models";
+import {
+  fromThousandths,
+  quantityText,
+  STOCK_MOVE_SUBJECT,
+  toThousandths,
+  type MoveKind,
+} from "./moves";
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const subjectPattern = /^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/;
+
+export interface StockLevel {
+  /** Thousandths. */
+  readonly onHand: number;
+  readonly reserved: number;
+  readonly available: number;
+  /** How many moves the product has in the warehouse: the version a stock adjustment carries. */
+  readonly moves: number;
+}
+
+const thousandths = (value: string | null | undefined) => toThousandths(value ?? "0") ?? 0;
+
+/** Serialises the stock writes of one product (until the transaction ends). */
+export async function lockProduct(tx: Tx, productId: string): Promise<void> {
+  await tx`select pg_advisory_xact_lock(hashtextextended(${`inventory.stock:${productId}`}, 0))`;
+}
+
+/** The levels of a product in a warehouse, read as the transaction's actor. */
+export async function readLevel(
+  tx: Tx,
+  productId: string,
+  warehouseId: string = MAIN_WAREHOUSE_ID,
+): Promise<StockLevel> {
+  const [row] = await tx<
+    { on_hand: string; reserved: string; available: string; move_count: string }[]
+  >`
+    select on_hand::text, reserved::text, available::text, move_count::text
+    from app.inventory_stock_levels
+    where product_id = ${productId}::uuid and warehouse_id = ${warehouseId}::uuid
+  `;
+  return {
+    onHand: thousandths(row?.on_hand),
+    reserved: thousandths(row?.reserved),
+    available: thousandths(row?.available),
+    moves: Number(row?.move_count ?? 0),
+  };
+}
+
+export interface ProductRow {
+  readonly id: string;
+  readonly sku: string;
+  readonly name: string;
+  readonly kind: "product" | "service";
+  readonly unit: string;
+  readonly salePrice: number;
+  readonly taxRateId: string | null;
+  readonly active: boolean;
+  /** Thousandths, or null. */
+  readonly minStock: number | null;
+}
+
+/** An active (not deleted) product the actor may read, or null. */
+export async function readProduct(tx: Tx, productId: string): Promise<ProductRow | null> {
+  if (!uuidPattern.test(productId)) return null;
+  const [row] = await tx<
+    {
+      id: string;
+      sku: string;
+      name: string;
+      kind: "product" | "service";
+      unit: string;
+      sale_price: string;
+      tax_rate_id: string | null;
+      active: boolean;
+      min_stock: string | null;
+    }[]
+  >`
+    select id::text, sku, name, kind, unit, sale_price::text, tax_rate_id, active,
+      min_stock::text
+    from app.inventory_products
+    where id = ${productId}::uuid and deleted_at is null
+  `;
+  if (!row) return null;
+  return {
+    id: row.id,
+    sku: row.sku,
+    name: row.name,
+    kind: row.kind,
+    unit: row.unit,
+    salePrice: Number(row.sale_price),
+    taxRateId: row.tax_rate_id,
+    active: row.active,
+    minStock: row.min_stock === null ? null : thousandths(row.min_stock),
+  };
+}
+
+/** What a source still holds reserved of a product (reservations less releases), thousandths. */
+export async function reservedBy(tx: Tx, source: StockSource, productId: string): Promise<number> {
+  const [row] = await tx<{ reserved: string | null }[]>`
+    select sum(quantity)::text as reserved
+    from app.inventory_stock_moves
+    where source_subject = ${source.subject} and source_id = ${source.id}::uuid
+      and product_id = ${productId}::uuid and kind in ('reservation', 'release')
+  `;
+  return thousandths(row?.reserved);
+}
+
+/** The products a source still holds reserved, with how much (thousandths, > 0). */
+export async function reservationsOf(
+  tx: Tx,
+  source: StockSource,
+): Promise<{ productId: string; reserved: number }[]> {
+  const rows = await tx<{ product_id: string; reserved: string }[]>`
+    select product_id::text, sum(quantity)::text as reserved
+    from app.inventory_stock_moves
+    where source_subject = ${source.subject} and source_id = ${source.id}::uuid
+      and kind in ('reservation', 'release')
+    group by product_id
+    having sum(quantity) > 0
+    order by product_id
+  `;
+  return rows.map((row) => ({ productId: row.product_id, reserved: thousandths(row.reserved) }));
+}
+
+// --- Public API -------------------------------------------------------------------------------------
+
+export async function getProductForLine(actor: Actor, id: string): Promise<ProductForLine | null> {
+  await requirePermission(actor, PRODUCT_SUBJECT, "read");
+  return withActor(actor, async (tx) => {
+    const product = await readProduct(tx, id);
+    if (!product) return null;
+    const level = product.kind === "service" ? null : await readLevel(tx, product.id);
+    return {
+      id: product.id,
+      sku: product.sku,
+      name: product.name,
+      kind: product.kind,
+      unit: product.unit,
+      salePrice: product.salePrice,
+      taxRateId: product.taxRateId,
+      active: product.active,
+      available: level ? quantityText(level.available) : null,
+    };
+  });
+}
+
+function requireInsert(context: WriteContext): NonNullable<WriteContext["insert"]> {
+  // A context the core built (record service, change sets, records.operation) has it.
+  if (!context.insert) throw new Error("stock moves need a write context of the core");
+  return context.insert;
+}
+
+function invalid(field: string, messageKey: string): RecordError {
+  return new RecordError(
+    "invalid",
+    { subject: STOCK_MOVE_SUBJECT },
+    { issues: [{ field, messageKey }] },
+  );
+}
+
+/** A positive quantity with at most three decimals, in thousandths. */
+function positiveQuantity(quantity: unknown): number {
+  const value = typeof quantity === "number" ? toThousandths(quantity) : null;
+  if (value === null || value <= 0) throw invalid("quantity", "inventory.errors.quantity");
+  return value;
+}
+
+function checkSource(source: StockSource): void {
+  if (!subjectPattern.test(source.subject) || !uuidPattern.test(source.id)) {
+    throw invalid("source", "inventory.errors.moveSource");
+  }
+}
+
+function checkReason(reason: unknown): string {
+  const text = typeof reason === "string" ? reason.trim() : "";
+  if (text === "" || text.length > 500) throw invalid("reason", "inventory.errors.reason");
+  return text;
+}
+
+/** A stockable product for a document move: null for a service; refused when it is unknown. */
+async function stockedProduct(tx: Tx, productId: string): Promise<ProductRow | null> {
+  const product = await readProduct(tx, productId);
+  if (!product) throw invalid("product", "inventory.errors.moveProduct");
+  return product.kind === "service" ? null : product;
+}
+
+export interface MoveValues {
+  readonly productId: string;
+  readonly kind: MoveKind;
+  /** Signed thousandths. */
+  readonly quantity: number;
+  readonly reason: string;
+  readonly source?: StockSource;
+  readonly warehouseId?: string;
+}
+
+/** Writes one move in the context's operation. */
+export async function writeMove(context: WriteContext, move: MoveValues): Promise<StockMoveRef> {
+  const record = await requireInsert(context)(
+    STOCK_MOVE_SUBJECT,
+    {
+      product: move.productId,
+      warehouse: move.warehouseId ?? MAIN_WAREHOUSE_ID,
+      kind: move.kind,
+      quantity: fromThousandths(move.quantity),
+      reason: move.reason,
+      ...(move.source ? { source_subject: move.source.subject, source_id: move.source.id } : {}),
+    },
+    { internal: true },
+  );
+  return { id: record.id, quantity: quantityText(move.quantity) };
+}
+
+export async function reserve(
+  context: WriteContext,
+  input: StockMoveInput,
+): Promise<StockMoveRef | null> {
+  checkSource(input.source);
+  const quantity = positiveQuantity(input.quantity);
+  const reason = checkReason(input.reason);
+  await lockProduct(context.tx, input.productId);
+  if (!(await stockedProduct(context.tx, input.productId))) return null;
+  return writeMove(context, {
+    productId: input.productId,
+    kind: "reservation",
+    quantity,
+    reason,
+    source: input.source,
+  });
+}
+
+export async function release(
+  context: WriteContext,
+  input: ReleaseInput,
+): Promise<StockMoveRef | null> {
+  checkSource(input.source);
+  const wanted = input.quantity === undefined ? null : positiveQuantity(input.quantity);
+  const reason = checkReason(input.reason);
+  await lockProduct(context.tx, input.productId);
+  if (!(await stockedProduct(context.tx, input.productId))) return null;
+  const held = await reservedBy(context.tx, input.source, input.productId);
+  const quantity = wanted === null ? held : Math.min(wanted, held);
+  if (quantity <= 0) return null;
+  return writeMove(context, {
+    productId: input.productId,
+    kind: "release",
+    quantity: -quantity,
+    reason,
+    source: input.source,
+  });
+}
+
+export async function issue(
+  context: WriteContext,
+  input: StockMoveInput,
+): Promise<StockMoveRef | null> {
+  checkSource(input.source);
+  const quantity = positiveQuantity(input.quantity);
+  const reason = checkReason(input.reason);
+  await lockProduct(context.tx, input.productId);
+  if (!(await stockedProduct(context.tx, input.productId))) return null;
+  return writeMove(context, {
+    productId: input.productId,
+    kind: "out",
+    quantity: -quantity,
+    reason,
+    source: input.source,
+  });
+}
+
+// --- Stock adjustment ---------------------------------------------------------------------------
+
+export interface AdjustInput {
+  readonly productId: string;
+  /** `set`: the counted quantity; `delta`: a change (signed). */
+  readonly mode: "set" | "delta";
+  /** Thousandths. */
+  readonly quantity: number;
+  readonly reason: string;
+  /** The level's version the person saw (`StockLevel.moves`): stale-write check. */
+  readonly expectedVersion: string;
+}
+
+export interface AdjustResult {
+  readonly operationId: string;
+  readonly moveId: string;
+  /** Thousandths, before and after. */
+  readonly from: number;
+  readonly to: number;
+  readonly unit: string;
+  /** The stock's version after the adjustment (the number of moves): what the next one carries. */
+  readonly version: string;
+}
+
+/**
+ * "Ajuste de stock" (SPEC, DIRECTRICES 3.5): one adjustment move — to a counted quantity or by a
+ * change — with a required reason, as one operation of kind `inventory_adjust`, undoable (the
+ * undo writes the opposite move). Refused when the stock changed since the person looked at it
+ * (RecordError `stale`), for a service, without change, or below zero.
+ */
+export async function adjustStock(
+  engine: Engine,
+  actor: Actor,
+  input: AdjustInput,
+): Promise<AdjustResult> {
+  await requirePermission(actor, STOCK_MOVE_SUBJECT, "write");
+  const reason = checkReason(input.reason);
+  const named = await withActor(actor, (tx) => readProduct(tx, input.productId));
+  if (!named) throw new RecordError("not_found", { subject: PRODUCT_SUBJECT });
+  const { operationId, result } = await engine.records.operation(
+    actor,
+    {
+      kind: "inventory_adjust",
+      subject: STOCK_MOVE_SUBJECT,
+      summary: {
+        key: "inventory.operations.adjust",
+        params: { product: named.name.slice(0, 200) },
+      },
+    },
+    async (context) => {
+      await lockProduct(context.tx, input.productId);
+      const product = await readProduct(context.tx, input.productId);
+      if (!product) throw new RecordError("not_found", { subject: PRODUCT_SUBJECT });
+      if (product.kind === "service") throw invalid("product", "inventory.errors.serviceStock");
+      const level = await readLevel(context.tx, product.id);
+      checkVersion(STOCK_MOVE_SUBJECT, { version: String(level.moves) }, input.expectedVersion);
+      const target = input.mode === "set" ? input.quantity : level.onHand + input.quantity;
+      if (target < 0) throw invalid("quantity", "inventory.adjust.errors.negative");
+      if (target > 999_999_999_999) throw invalid("quantity", "inventory.errors.quantity");
+      const delta = target - level.onHand;
+      if (delta === 0) throw invalid("quantity", "inventory.adjust.errors.noChange");
+      const move = await writeMove(context, {
+        productId: product.id,
+        kind: "adjustment",
+        quantity: delta,
+        reason,
+      });
+      return {
+        moveId: move.id,
+        from: level.onHand,
+        to: target,
+        unit: product.unit,
+        version: String(level.moves + 1),
+      };
+    },
+  );
+  return { operationId, ...result };
+}

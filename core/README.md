@@ -437,4 +437,83 @@ Generic extension points added with the first module (crm), none of them module-
   Settings section names it (a module's Settings section page).
 - `db/transaction.ts`: system job `modules-seed` (`scripts/db/seed-modules.mts`).
 
+## What the second module needs from the core (stage 4a)
+
+Generic additions made with the inventory module, none of them module-specific:
+
+- **Stale-write check** (carried over from 3b). Every record has a version: `updated_at` in
+  microseconds (`models/adapter.ts` `versionExpression`), on `AdapterRecord.version` and on the
+  data service's `RecordRow.version`. `records.save(…, { id, values, expectedVersion })` refuses
+  with RecordError `stale` ("changed meanwhile, reload", `errors.records.stale`) when the record
+  was written since; without a version the last write wins. The generic form carries it in
+  `__version` (`FormView` `version`, `saveRecordFromForm` → `formVersion`; the answer's
+  `SaveFormState.version` is what the next save carries, so two saves in a row are not refused);
+  a partial form does the same (the crm board's move), and the image card too. Undo writes without
+  a version (it already warns about later changes, 3.6). An applied undo answers what it wrote
+  with the new versions (`ApplyResult.written[].version`, `ApplyUndoState.records`); the undo
+  dialog announces them in the page (`views/record/written.ts`: `announceWritten`,
+  `useWrittenRecords`), so the form — and a module's own view, e.g. a board's card or a stock
+  dialog — carries the new version at once, before the page's refresh lands; the undo dialog's
+  `onApplied(result)` gives the same to its caller. The change-set engine uses the same version: an
+  update item may carry `expectedVersion`, and a record written since is flagged
+  `changedSinceLoaded` in the preview (a change set flags, a single save refuses).
+- **Append-only models**: `operations.update: false` (needs `softDelete: false` and an
+  `undoStrategy`): the adapter refuses `update` and `restore` (`appendOnly`), the record
+  service and change-set previews refuse updates and deletes, the resolver gives no update access
+  (read-only form). The table has no UPDATE/DELETE grant and the guard `app.enable_append_only`
+  (migration `20261202120000_*`: `<table>_append_only`, refuses UPDATE to everyone and DELETE to
+  all but system jobs, constraint `core_append_only`); `tests/security/module-tables.test.ts` and
+  the generated access suite expect both. `operations.create: false` leaves creation to the
+  module's service (`WriteContext.insert` with `internal`; the adapter's `creatable: false`
+  refuses generic creates, previews included).
+- **Undo strategies for creations**: `undoStrategy(record, before, after, { operationId, action })`
+  is asked for created records too (`action: "insert"`, `before` empty); a `compensate` answer
+  replaces the cancel (e.g. the opposite stock move), `refuse` refuses, `"restore"` keeps the
+  default cancel. An undo's compensating creates are inserted as internal writes, under the
+  operation's `compensation_subjects` (already checked by `operation_mark_undone`).
+- **Writes inside an operation**: the `WriteContext` the engine builds (record service, change
+  sets) has `insert(subject, values, { internal })` — validated by the model, written as the actor
+  under RLS, audited under the same operation, with its own `record.<subject>.saved` — so an event
+  handler or a module's public API adds records to the caller's operation (`records/context.ts`
+  `createWriteContext`). `records.operation(actor, { kind, subject, summary }, fn)` runs a
+  module's own write (a registered kind) as one operation around `fn(context)`.
+- **Planned changes re-checked in stored form**: at apply, a planned create or update (values by
+  column) is validated again with `ValidationContext.stored` — a field with its own column (a
+  relation such as `contact` → `contact_id`) is read under its column. Before, such items were
+  excluded at apply.
+- **Choice options from the data**: a choice field may take `optionsFrom: "core.tax_rates"` (the
+  company's tax rates by id, `fields/option-sources.ts`): the resolver fills the options per
+  request (forms, filters, labels), the generated adapter's `prepare` loads them for validation;
+  the module's guard keeps the same rule in the database.
+- **Image data columns** (DIRECTRICES 14.5): `dataColumns: { image_path: imageColumn({ label,
+bucket, folder, maxBytes }) }` (`storage/image-column.ts`; accepts only the upload's random
+  names of its folder). `storage/record-images.ts`: `uploadRecordImage` (write on the model,
+  content check, random name, system job `record-image-store`, then one undoable save),
+  `readRecordImage` / `recordImageResponse` (read permission, the row read as the actor, system job
+  `record-image-read`, sniffed type, nosniff, sandbox) behind `/api/images/<subject>/<id>/<column>`.
+  `RecordView` shows an image card per image column (`views/record/record-image-card.tsx`, the app's
+  `uploadRecordImageAction`); `list.thumbnail` shows one as a lazy 32 px thumbnail in `ListView`
+  (40 px in the mobile cards). The schema lists them in `ModelSchema.images`, rows carry
+  `RecordRow.images`.
+- **Upload cleanup** (carried over from 2.6a): migrations register the columns that hold object
+  names (`app.register_upload_column(bucket, table, column)`; the logo and product images); the
+  system job `uploads-cleanup` (`storage/cleanup.ts`, `npm run storage:cleanup`) removes objects
+  older than the undo window (30 days) that no current row and no audit entry of the window
+  references (`app.unreferenced_uploads`).
+- **Module commands**: manifest `commands: { name: () => import("./commands/x") }` (a
+  `ModuleCommand` with `run({ engine, actor, context }, input)`), run through the app's one generic
+  server action `runModuleCommandAction` (sign-in, same origin; `modules/commands.ts`: the
+  module enabled and declaring the command, errors as localized text). Module pages get it as
+  `actions.command`; entries of the slot `record.<subject>.actions` receive `RecordSlotProps`
+  (`subject`, `recordId`, `actions` with `save`, `previewUndo`, `applyUndo`, `remove`,
+  `command`). Entries of that slot are server components (they may render client parts).
+- Operation kinds of modules are labelled from the module's catalog (`audit/view.ts` `kindLabel`:
+  `<module>.kinds.<kind>`).
+- Routes that serve uploaded files (`/api/settings/logo`, `/api/images/…`) keep their own policy:
+  proxy.ts gives them `FILE_RESPONSE_POLICY` (`default-src 'none'; sandbox`,
+  `security/headers.ts` `servesUploadedFiles`) instead of the page CSP, which would otherwise
+  replace the route's header.
+- Lint: only `core/logger.ts` and `proxy.ts` import `core/log-core.ts` (carried over from 3b,
+  `tests/lint/log-core.test.ts`).
+
 Core translations live in `messages/` at the repository root.

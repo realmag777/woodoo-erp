@@ -1,0 +1,190 @@
+{
+  "module": {
+    "name": "Productos e inventario"
+  },
+  "menu": {
+    "products": "Productos",
+    "categories": "Categorías",
+    "moves": "Movimientos de stock",
+    "lowStock": "Stock bajo"
+  },
+  "palette": {
+    "newProduct": "Nuevo producto",
+    "newCategory": "Nueva categoría"
+  },
+  "tabs": {
+    "stock": "Stock",
+    "moves": "Historial de movimientos"
+  },
+  "kinds": {
+    "inventory_adjust": "Ajuste de stock"
+  },
+  "operations": {
+    "adjust": "Ajuste de stock de {product}"
+  },
+  "units": {
+    "ud": "ud",
+    "kg": "kg",
+    "l": "l",
+    "m": "m",
+    "h": "h"
+  },
+  "category": {
+    "singular": "Categoría",
+    "plural": "Categorías",
+    "fields": {
+      "name": "Nombre",
+      "parent": "Categoría superior"
+    },
+    "help": {
+      "parent": "Opcional: la categoría dentro de la que está esta."
+    },
+    "sections": {
+      "category": "Categoría"
+    }
+  },
+  "warehouse": {
+    "singular": "Almacén",
+    "plural": "Almacenes",
+    "fields": {
+      "name": "Nombre",
+      "code": "Código"
+    },
+    "sections": {
+      "warehouse": "Almacén"
+    }
+  },
+  "product": {
+    "singular": "Producto",
+    "plural": "Productos",
+    "fields": {
+      "sku": "SKU",
+      "name": "Nombre",
+      "category": "Categoría",
+      "kind": "Tipo",
+      "unit": "Unidad",
+      "sale_price": "Precio de venta",
+      "cost": "Coste",
+      "tax_rate": "Tipo de IVA",
+      "active": "Activo",
+      "min_stock": "Stock mínimo",
+      "on_hand": "En almacén",
+      "available": "Disponible",
+      "description": "Descripción",
+      "image": "Imagen del producto"
+    },
+    "help": {
+      "sku": "Código único del producto.",
+      "kind": "Los servicios no tienen stock.",
+      "tax_rate": "Uno de los tipos de Ajustes. Vacío: el tipo por defecto de la empresa.",
+      "min_stock": "Por debajo de esta cantidad disponible, el producto aparece en «Stock bajo».",
+      "available": "En almacén menos lo reservado por pedidos."
+    },
+    "kinds": {
+      "product": "Producto",
+      "service": "Servicio"
+    },
+    "sections": {
+      "product": "Producto",
+      "prices": "Precios",
+      "stock": "Stock",
+      "stockHelp": "El stock solo cambia con movimientos: usa «Ajustar stock».",
+      "more": "Más"
+    }
+  },
+  "move": {
+    "singular": "Movimiento de stock",
+    "plural": "Movimientos de stock",
+    "fields": {
+      "product": "Producto",
+      "warehouse": "Almacén",
+      "kind": "Tipo",
+      "quantity": "Cantidad",
+      "reason": "Motivo",
+      "sourceSubject": "Documento de origen",
+      "sourceId": "Id del documento",
+      "reverses": "Anula el movimiento",
+      "createdAt": "Fecha"
+    },
+    "kinds": {
+      "in": "Entrada",
+      "out": "Salida",
+      "adjustment": "Ajuste",
+      "reservation": "Reserva",
+      "release": "Liberación"
+    },
+    "sections": {
+      "move": "Movimiento",
+      "source": "Origen"
+    }
+  },
+  "errors": {
+    "categoryInUse": "Esta categoría tiene productos o subcategorías. Muévelos antes de eliminarla.",
+    "parentInactive": "La categoría superior debe ser una categoría activa.",
+    "parentCycle": "Una categoría no puede estar dentro de sí misma.",
+    "taxRate": "Elige uno de los tipos de IVA de Ajustes.",
+    "categoryInactive": "La categoría debe ser una categoría activa.",
+    "kindLocked": "Este producto ya tiene movimientos de stock: no puede cambiar de tipo.",
+    "serviceStock": "Los servicios no tienen stock.",
+    "moveSign": "La cantidad no tiene el signo de su tipo de movimiento.",
+    "moveProduct": "Los movimientos necesitan un producto activo (los servicios no tienen stock).",
+    "moveWarehouse": "Los movimientos necesitan un almacén activo.",
+    "moveReversal": "Un movimiento de anulación debe ser exactamente el contrario del que anula.",
+    "moveSource": "El documento de origen no es válido.",
+    "moveNotUndoable": "Este movimiento no se puede deshacer.",
+    "quantity": "La cantidad debe ser positiva y con 3 decimales como máximo.",
+    "reason": "Indica un motivo (máximo 500 caracteres)."
+  },
+  "adjust": {
+    "open": "Ajustar stock",
+    "title": "Ajuste de stock",
+    "description": "{product}: {onHand} en almacén.",
+    "mode": "Cómo ajustar",
+    "modes": {
+      "set": "Nueva cantidad (recuento)",
+      "delta": "Sumar o restar"
+    },
+    "quantitySet": "Cantidad contada",
+    "quantityDelta": "Cantidad a sumar (negativa para restar)",
+    "helpSet": "La cantidad que hay ahora en el almacén.",
+    "helpDelta": "Por ejemplo 5 o -2,5.",
+    "reason": "Motivo",
+    "cancel": "Cancelar",
+    "confirm": "Ajustar",
+    "saved": "Stock ajustado",
+    "failed": "No se pudo ajustar el stock. Inténtalo de nuevo.",
+    "done": "Stock ajustado: de {from} a {to} {unit}",
+    "errors": {
+      "quantity": "Escribe una cantidad, con 3 decimales como máximo.",
+      "negative": "El stock no puede quedar por debajo de cero.",
+      "reason": "Indica el motivo del ajuste.",
+      "reasonLong": "El motivo admite 500 caracteres como máximo.",
+      "noChange": "Con esta cantidad el stock no cambia."
+    }
+  },
+  "stock": {
+    "levels": "Niveles de stock",
+    "onHand": "En almacén",
+    "reserved": "Reservado",
+    "available": "Disponible",
+    "minimum": "Mínimo",
+    "belowMinimum": "El stock disponible está por debajo del mínimo.",
+    "service": "Los servicios no tienen stock."
+  },
+  "lowStock": {
+    "title": "Stock bajo",
+    "description": "Productos activos cuyo stock disponible está por debajo de su mínimo.",
+    "emptyTitle": "Ningún producto bajo mínimos",
+    "emptyText": "Todos los productos con un mínimo tienen stock suficiente.",
+    "shortfall": "Faltan",
+    "card": "{sku} · disponible {available} · mínimo {minimum}"
+  },
+  "widgets": {
+    "lowStock": {
+      "title": "Stock bajo",
+      "none": "Ningún producto bajo mínimos.",
+      "item": "{available} / mín. {minimum}"
+    },
+    "viewAll": "Ver todo"
+  }
+}

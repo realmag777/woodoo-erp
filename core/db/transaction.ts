@@ -47,13 +47,20 @@ export const systemJobs = [
   "users-create",
   "users-password-reset",
   "modules-seed",
+  "record-image-store",
+  "record-image-read",
+  "uploads-cleanup",
 ] as const;
 export type SystemJob = (typeof systemJobs)[number];
 
 const systemJobSchema = z.enum(systemJobs);
 
 // Jobs that run on every request log at debug level, so the log is not one line per page view.
-const perRequestJobs: ReadonlySet<SystemJob> = new Set(["session-lookup", "company-logo-read"]);
+const perRequestJobs: ReadonlySet<SystemJob> = new Set([
+  "session-lookup",
+  "company-logo-read",
+  "record-image-read",
+]);
 
 /**
  * Runs `fn` in a transaction as the connection's own role, which bypasses RLS. Only for jobs

@@ -30,11 +30,13 @@ import { PermissionDenied } from "@/core/views/states";
 import { modules } from "@/modules";
 
 import { getEngine } from "./engine";
+import { runModuleCommandAction } from "./command-actions";
 import {
   applyUndoAction,
   deleteRecordAction,
   previewUndoAction,
   saveRecordAction,
+  uploadRecordImageAction,
 } from "./record-actions";
 import {
   createNoteAction,
@@ -45,12 +47,13 @@ import {
 } from "./timeline-actions";
 
 // What a module's own page may call: the generic record save (a partial form names its fields),
-// the undo preview and apply, and the delete.
+// the undo preview and apply, the delete, and the module's own commands.
 const recordActions = {
   save: saveRecordAction,
   previewUndo: previewUndoAction,
   applyUndo: applyUndoAction,
   remove: deleteRecordAction,
+  command: runModuleCommandAction,
 };
 
 const timelineActions = {
@@ -186,6 +189,8 @@ export async function ModuleRoutePage({ segments, searchParams }: RouteProps) {
       tab={firstValue(query.tab)}
       created={firstValue(query.created)}
       remove={deleteRecordAction}
+      command={runModuleCommandAction}
+      uploadImage={uploadRecordImageAction}
     />
   );
 }

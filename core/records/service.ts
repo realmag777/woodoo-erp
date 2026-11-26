@@ -20,10 +20,15 @@ import {
   type ModelAdapter,
   type ValidationContext,
 } from "./adapter";
-import { emitRecordSaved, type WriteContext } from "./context";
+import { createWriteContext, emitRecordSaved, type WriteContext } from "./context";
 import { translateWriteError } from "./db-errors";
 import { RecordError } from "./errors";
-import { beginOperation, finishOperation, type OperationSummary } from "./operations";
+import {
+  beginOperation,
+  finishOperation,
+  type OperationStart,
+  type OperationSummary,
+} from "./operations";
 import { changedEntries } from "./values";
 
 export interface RecordServiceDeps {
@@ -35,6 +40,12 @@ export interface RecordServiceDeps {
 export interface SaveInput {
   readonly id?: string;
   readonly values: unknown;
+  /**
+   * The version of the record the person saw (`AdapterRecord.version`, `RecordRow.version`):
+   * an update is refused with RecordError `stale` when the record changed meanwhile, instead
+   * of overwriting a colleague's change (stale-write check). Without it, the last write wins.
+   */
+  readonly expectedVersion?: string;
 }
 
 export interface SaveResult {
@@ -67,7 +78,26 @@ export interface RemoveResult {
   readonly record: AdapterRecord;
 }
 
+/** A module's own write as one operation (see RecordService.operation). */
+export type OperationInput = Pick<OperationStart, "kind" | "subject" | "summary">;
+
+export interface OperationResult<T> {
+  readonly operationId: string;
+  readonly result: T;
+}
+
 export interface RecordService {
+  /**
+   * Runs a module's own write as one operation (a registered kind, e.g. a stock adjustment): one
+   * transaction as the actor, the operation opened (write on `subject` needed) and closed
+   * around `fn`, which writes through the context's `insert` (validated, audited, events in
+   * the same transaction). An error in `fn` rolls everything back. Undoable like any operation.
+   */
+  operation<T>(
+    actor: Actor,
+    start: OperationInput,
+    fn: (context: WriteContext) => Promise<T>,
+  ): Promise<OperationResult<T>>;
   save(actor: Actor, subject: string, input: SaveInput, options?: SaveOptions): Promise<SaveResult>;
   /**
    * Creates a record of a model whose generic create is off (`operations.create: false`): the
@@ -95,6 +125,10 @@ export interface RecordService {
 const saveInputSchema = z.strictObject({
   id: z.uuid().optional(),
   values: z.record(z.string(), z.unknown()),
+  expectedVersion: z
+    .string()
+    .regex(/^[0-9]{1,20}$/)
+    .optional(),
 });
 
 const idSchema = z.uuid();
@@ -129,6 +163,17 @@ async function readCurrent(tx: Tx, adapter: ModelAdapter, id: string): Promise<A
   return current;
 }
 
+/** The stale-write check: the record must still be the version the person saw. */
+export function checkVersion(
+  subject: string,
+  record: Pick<AdapterRecord, "version">,
+  expected: string | undefined,
+): void {
+  if (expected !== undefined && record.version !== expected) {
+    throw new RecordError("stale", { subject });
+  }
+}
+
 function checkUnlocked(adapter: ModelAdapter, record: AdapterRecord): void {
   const reason = adapter.lockedReason?.(record);
   if (reason) throw new RecordError("locked", { subject: adapter.subject, reason });
@@ -153,13 +198,24 @@ export function createRecordService({ adapters, hooks }: RecordServiceDeps): Rec
   ): Promise<AdapterRecord> {
     // Visible for reading but refused for writing: the row policy said no.
     if (!record) throw new RecordError("not_found", { subject });
-    const context: WriteContext = { tx, actor, operationId };
+    const context = createWriteContext({ adapters, hooks }, tx, actor, operationId);
     await emitRecordSaved(hooks, context, subject, record.id, action);
     await finishOperation(tx, operationId, "applied");
     return record;
   }
 
   return {
+    async operation(actor, start, fn) {
+      await requirePermission(actor, start.subject, "write");
+      return run(actor, start.subject, async (tx) => {
+        const operationId = await beginOperation(tx, start);
+        const context = createWriteContext({ adapters, hooks }, tx, actor, operationId);
+        const result = await fn(context);
+        await finishOperation(tx, operationId, "applied");
+        return { operationId, result };
+      });
+    },
+
     async save(actor, subject, input, options = {}) {
       const adapter = options.internal
         ? requireAdapter(adapters, subject)
@@ -170,8 +226,10 @@ export function createRecordService({ adapters, hooks }: RecordServiceDeps): Rec
           ...new Set(parsed.error.issues.map((issue) => String(issue.path[0] ?? "values"))),
         ]);
       }
-      const { id, values } = parsed.data;
+      const { id, values, expectedVersion } = parsed.data;
       await requirePermission(actor, subject, "write");
+      // Append-only (stock moves): a written record never changes.
+      if (id !== undefined && adapter.appendOnly) throw new RecordError("unsupported", { subject });
 
       return run(actor, subject, async (tx) => {
         const context = adapter.prepare ? await adapter.prepare(tx) : {};
@@ -188,6 +246,7 @@ export function createRecordService({ adapters, hooks }: RecordServiceDeps): Rec
         }
 
         const current = await readCurrent(tx, adapter, id);
+        checkVersion(subject, current, expectedVersion);
         const clean = validated(adapter, context, values, "update", current);
         checkUnlocked(adapter, current);
         const patch = changedEntries(current.values, clean);

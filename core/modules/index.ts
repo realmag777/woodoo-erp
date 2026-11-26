@@ -14,6 +14,9 @@ export {
 } from "./state";
 export type {
   ModuleApiMap,
+  ModuleCommand,
+  ModuleCommandProps,
+  ModuleCommandResult,
   ModuleContext,
   ModuleDefinition,
   ModuleManifest,

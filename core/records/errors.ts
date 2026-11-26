@@ -12,6 +12,7 @@ export const recordErrorMessageKeys = {
   invalid: "errors.records.invalid",
   locked: "errors.records.locked",
   conflict: "errors.records.conflict",
+  stale: "errors.records.stale",
   unsupported: "errors.records.unsupported",
   outbox_without_transaction: "errors.records.outboxWithoutTransaction",
 } as const;

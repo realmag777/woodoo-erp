@@ -28,6 +28,8 @@ const timelineSpec = "timeline.spec.ts";
 // Turning the crm module off and on, and lowering a role's level, change what every other spec
 // sees: this spec runs last, alone, on the desktop.
 const crmModulesSpec = "crm-modules.spec.ts";
+// The same for the inventory module (stage 4a): after the crm one, alone, on the desktop.
+const inventoryModulesSpec = "inventory-modules.spec.ts";
 
 const devServer = {
   command: "npm run dev",
@@ -69,12 +71,24 @@ export default defineConfig({
   projects: [
     {
       name: "desktop",
-      testIgnore: ["helpers/**", "global-setup.ts", timelineSpec, crmModulesSpec],
+      testIgnore: [
+        "helpers/**",
+        "global-setup.ts",
+        timelineSpec,
+        crmModulesSpec,
+        inventoryModulesSpec,
+      ],
       use: desktop,
     },
     {
       name: "mobile",
-      testIgnore: ["helpers/**", "global-setup.ts", timelineSpec, crmModulesSpec],
+      testIgnore: [
+        "helpers/**",
+        "global-setup.ts",
+        timelineSpec,
+        crmModulesSpec,
+        inventoryModulesSpec,
+      ],
       use: mobile,
     },
     {
@@ -95,6 +109,9 @@ export default defineConfig({
         "audit-csp.spec.ts",
         "timeline-csp.spec.ts",
         "crm-csp.spec.ts",
+        "inventory-csp.spec.ts",
+        // The board's moves, focus and undo against a build too: their timing differs from dev.
+        "crm-pipeline.spec.ts",
         // Forms against a build too: saving, the refresh after it and where the focus ends up
         // depend on timing that differs from next dev.
         "forms.spec.ts",
@@ -124,6 +141,12 @@ export default defineConfig({
       name: "crm-modules",
       testMatch: [crmModulesSpec],
       dependencies: ["timeline-tablet"],
+      use: desktop,
+    },
+    {
+      name: "inventory-modules",
+      testMatch: [inventoryModulesSpec],
+      dependencies: ["crm-modules"],
       use: desktop,
     },
   ],

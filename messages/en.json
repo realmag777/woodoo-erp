@@ -49,6 +49,7 @@
       "invalid": "Some values are not valid. Check the marked fields.",
       "locked": "This record can no longer be changed.",
       "conflict": "Another record already uses one of these values.",
+      "stale": "Someone changed this record while you were editing it. Reload the page to see the changes, then make yours again.",
       "outboxWithoutTransaction": "The event \"{event}\" was emitted outside a write.",
       "unsupported": "This kind of record does not support this action."
     },
@@ -431,6 +432,25 @@
       },
       "created": "Created",
       "deleted": "Deleted"
+    },
+    "images": {
+      "alt": "Image of {title}",
+      "none": "No image",
+      "help": "PNG, JPEG or WebP, up to {max} KB. SVG is not accepted. A new image replaces the current one.",
+      "file": "Image file",
+      "choose": "Choose file",
+      "noFile": "No file chosen",
+      "upload": "Upload image",
+      "saved": "Image saved",
+      "set": "Image",
+      "invalid": "This image reference is not valid.",
+      "thumbnail": "Image",
+      "refused": {
+        "empty": "Choose an image file.",
+        "too_large": "The file is larger than {max} KB. Use a smaller image.",
+        "not_an_image": "The file is not a PNG, JPEG or WebP image. SVG is not accepted.",
+        "unsafe": "The file holds code besides the image and is not accepted."
+      }
     },
     "undo": {
       "title": "Undo changes",

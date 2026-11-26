@@ -23,6 +23,7 @@ import {
 import type { ListResult, RecordRow, RelationOption } from "@/core/data/service";
 import type { ModelSchema } from "@/core/models/resolver";
 import { DENSITY_COOKIE, parseDensity } from "@/core/preferences/density";
+import { recordImageUrl } from "@/core/storage/image-url";
 import { buttonVariants } from "@/core/ui/button";
 
 import type { ViewContext } from "../format";
@@ -253,6 +254,31 @@ export async function ListView({
   // Comfortable rows: 40 px, text-sm, 12 px padding; compact (from 768 px): 32 px, text-cell,
   // 8 px (docs/design.md 8.3).
   const cellClass = "max-w-64 px-3 py-2 md:compact:px-2 md:compact:py-1 md:compact:text-cell";
+  // A model's thumbnail (an image data column, `list.thumbnail`): lazy, sized, decorative — the
+  // record's title is right next to it.
+  const thumbnail = schema.list.thumbnail;
+  const thumb = (row: RecordRow, size: 32 | 40) => {
+    const sizeClass = size === 32 ? "size-8" : "size-10";
+    const name = thumbnail ? row.images[thumbnail] : null;
+    return name && thumbnail ? (
+      // eslint-disable-next-line @next/next/no-img-element -- our own route, with the session cookie
+      <img
+        src={recordImageUrl(subject, row.id, thumbnail, name)}
+        alt=""
+        width={size}
+        height={size}
+        loading="lazy"
+        decoding="async"
+        className={cn("shrink-0 rounded-sm border border-border bg-muted object-cover", sizeClass)}
+        data-testid="list-thumbnail"
+      />
+    ) : (
+      <span
+        aria-hidden="true"
+        className={cn("block shrink-0 rounded-sm border border-border bg-muted", sizeClass)}
+      />
+    );
+  };
   const cell = (field: ResolvedField, row: RecordRow) => (
     <FieldCell
       field={field}
@@ -378,6 +404,11 @@ export async function ListView({
                   <th scope="col" className="w-10 px-3">
                     <PageCheckbox label={t("views.list.selectPage")} />
                   </th>
+                  {thumbnail ? (
+                    <th scope="col" className="w-12 px-1">
+                      <span className="sr-only">{t("views.images.thumbnail")}</span>
+                    </th>
+                  ) : null}
                   {columns.map((field) => (
                     <SortHeader
                       key={field.key}
@@ -409,6 +440,7 @@ export async function ListView({
                         label={t("views.list.selectRow", { title: row.title })}
                       />
                     </td>
+                    {thumbnail ? <td className="w-12 px-1 py-1">{thumb(row, 32)}</td> : null}
                     {columns.map((field) => (
                       <td key={field.key} className={cellClass}>
                         {field.key === schema.titleField ? (
@@ -447,6 +479,7 @@ export async function ListView({
                       label={t("views.list.selectRow", { title: row.title })}
                     />
                   </div>
+                  {thumbnail ? thumb(row, 40) : null}
                   <Link
                     href={recordHref(row)}
                     className="flex min-h-10 min-w-0 flex-1 flex-col gap-1 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"

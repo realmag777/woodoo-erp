@@ -28,6 +28,7 @@ import { needsErrorSummary, summaryItems } from "./error-summary";
 import { ErrorSummary } from "./error-summary-view";
 
 import { UndoDialog, type ApplyUndoAction, type PreviewUndoAction } from "./undo-dialog";
+import { useWrittenRecords } from "./written";
 
 export type SaveAction = (previous: SaveFormState, formData: FormData) => Promise<SaveFormState>;
 
@@ -51,6 +52,11 @@ export interface FormViewProps {
   readonly values: Readonly<Record<string, unknown>>;
   /** Read-only fields, formatted for the locale. */
   readonly displays: Readonly<Record<string, string>>;
+  /**
+   * The record's version as shown (`RecordRow.version`): sent with every save, which is refused
+   * when the record changed meanwhile (stale-write check). None for a new record.
+   */
+  readonly version?: string;
   readonly context: InputContext;
   readonly canEdit: boolean;
   readonly save: SaveAction;
@@ -94,10 +100,25 @@ export function FormView(props: FormViewProps) {
   // Errors the browser found on the last blocked submit (the summary's source until the server
   // answers; a new server state replaces them).
   const [clientErrors, setClientErrors] = React.useState<Record<string, string[]> | null>(null);
+  // The version the next save carries: the page's (a refresh after a save, an undo) or the one a
+  // save answered with, whichever came last — so a second save right after the first is not
+  // refused as stale before the refresh lands.
+  const [version, setVersion] = React.useState(props.version);
+  const [pageVersion, setPageVersion] = React.useState(props.version);
+  if (pageVersion !== props.version) {
+    setPageVersion(props.version);
+    setVersion(props.version);
+  }
+  // An undo of this record (its toast, the timeline) gives its version before the refresh lands.
+  useWrittenRecords((records) => {
+    const mine = records.find((record) => record.subject === subject && record.id === recordId);
+    if (mine?.version) setVersion(mine.version);
+  });
   const [answered, setAnswered] = React.useState(state);
   if (answered !== state) {
     setAnswered(state);
     setClientErrors(null);
+    if (state.version) setVersion(state.version);
   }
 
   // On submit with errors, focus moves to the first invalid field (design.md 13.5): after the
@@ -259,6 +280,7 @@ export function FormView(props: FormViewProps) {
         ) : null}
         <input type="hidden" name="__subject" value={subject} />
         <input type="hidden" name="__id" value={recordId} />
+        {version ? <input type="hidden" name="__version" value={version} /> : null}
         {props.fieldKeys ? (
           <input type="hidden" name="__fields" value={props.fieldKeys.join(",")} />
         ) : null}

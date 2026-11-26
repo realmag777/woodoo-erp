@@ -31,6 +31,10 @@ slots, mcpTools, restRoutes, webhookEvents, permissions, api, register })` from 
 - `api.ts` — the public API, its type added to `ModuleApiMap` in `@/core/modules/types`.
   Every function takes the actor and runs as it (`withActor`, read permission first): another
   module never gets more than its caller may see.
+- `commands` (optional, in the manifest) — server-side commands by name, loaded on first use
+  (`ModuleCommand`, core/README.md stage 4a): what the module's pages and its entries of
+  `record.<subject>.actions` run through `actions.command({ module, command, input })`; the command
+  validates its input (Zod), checks permissions and writes through `engine.records.operation`.
 - `seed.mts` (optional) — `export async function seed(tx, { users })`: the minimal data the
   module's own tests and a first look need (DIRECTRICES 8.3), idempotent (fixed ids, `on conflict
 do nothing`). `npm run db:seed-modules` (part of `db:seed` and `db:reset`, after the demo users)
@@ -90,8 +94,25 @@ Tables and writes (DIRECTRICES 2.3, 3.3, 3.4, 3.6):
   `custom_field`) are registered in its migration:
   `insert into app.core_operation_kinds (kind, module_id) values ('sales_confirm', 'sales');`
 - A model's adapter may declare `lockedReason` (e.g. an issued invoice) and `undoStrategy`
-  (`restore`, `{ compensate }` for stock moves, `{ refuse }`). Events
-  `record.<model>.saved` and the filter `changes.preview.side_effects` run inside the write.
+  (`restore`, `{ compensate }` for stock moves, `{ refuse }`), asked for created records too
+  (`context.action` "insert"). Events `record.<model>.saved` and the filter
+  `changes.preview.side_effects` run inside the write; their write context's `insert` adds records
+  to the same operation (a module's own model with `operations.create: false` needs
+  `{ internal: true }`).
+- Append-only models (`operations: { update: false }`, e.g. `inventory.stock_move`): the
+  migration grants only SELECT and INSERT, has no update policy, and installs
+  `select app.enable_append_only('app.<table>');` (no `deleted_at`, no soft-delete guard); the
+  model has `softDelete: false` and an `undoStrategy` that compensates.
+- Columns holding uploaded files: an image data column (`imageColumn` of
+  `@/core/storage/image-column`; `list.thumbnail` shows it in the list) in a private bucket the
+  migration creates, registered for the cleanup job:
+  `select app.register_upload_column('<bucket>', 'app.<table>', '<column>');`.
+- A choice field may take its options from the company's data: `optionsFrom: "core.tax_rates"`
+  (with `options: []`), plus a guard in the migration that keeps the same rule.
+- Stale writes: every record has a version; the generic form and a module's partial form send it
+  as `__version`, so a record changed meanwhile is refused ("changed meanwhile, reload"). A
+  module's own command that writes from what a person saw carries its own version and refuses with
+  `checkVersion` of `@/core/records` (e.g. a stock adjustment: the number of moves).
 
 UI slots (DIRECTRICES 1.5):
 
@@ -177,5 +198,11 @@ Adding a module: create the folder and add its manifest to the list in `modules/
 in the core or the app changes. Examples:
 `crm/` (the first real module) and the fixture modules in `tests/fixtures/modules/`.
 
-Modules: `crm` (contacts, pipeline stages, deals, activities — stage 3). Planned: products and
-inventory, sales, invoicing.
+Modules: `crm` (contacts, pipeline stages, deals, activities — stage 3), `inventory` (categories,
+products and services, warehouses, append-only stock moves, stock adjustment, low stock — stage
+4a). Planned: sales, invoicing.
+
+Events of another module that does not exist yet: the listening module declares their payloads
+in its own `hooks.ts` (the contract it needs, exported from its `api.ts`) and registers its
+handlers with `on()`; the emitting module, which depends on it, emits exactly those types and does
+not declare the names again (e.g. inventory listens to `sales.order.confirmed`).

@@ -12,7 +12,14 @@ export {
   type ValidationMode,
   type ValidationResult,
 } from "./adapter";
-export { emitRecordSaved, isWriteContext, type WriteContext } from "./context";
+export {
+  createWriteContext,
+  emitRecordSaved,
+  isWriteContext,
+  type InsertInOperation,
+  type InsertOptions,
+  type WriteContext,
+} from "./context";
 export { RecordError, recordErrorMessageKeys, type RecordErrorCode } from "./errors";
 export {
   beginOperation,
@@ -29,10 +36,13 @@ export {
 } from "./operations";
 export { createPostgresOutbox } from "./outbox";
 export {
+  checkVersion,
   createRecordService,
   type RecordService,
   type RecordServiceDeps,
   type InternalInsertInput,
+  type OperationInput,
+  type OperationResult,
   type RemoveResult,
   type SaveInput,
   type SaveOptions,

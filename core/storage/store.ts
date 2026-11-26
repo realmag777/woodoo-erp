@@ -57,6 +57,23 @@ export async function readObject(
   });
 }
 
+/** Removes objects of one bucket, at most 100 per call to the Storage API. */
+export async function removeObjects(
+  job: SystemJob,
+  bucket: string,
+  paths: readonly string[],
+): Promise<void> {
+  for (let start = 0; start < paths.length; start += 100) {
+    const chunk = paths.slice(start, start + 100);
+    await withSystem(job, async () => {
+      const { error } = await storageClient()
+        .storage.from(bucket)
+        .remove([...chunk]);
+      if (error) throw new StorageFailure("remove");
+    });
+  }
+}
+
 /** Removes an object (e.g. one stored for a write that then failed). */
 export async function removeObject(job: SystemJob, bucket: string, path: string): Promise<void> {
   await withSystem(job, async () => {

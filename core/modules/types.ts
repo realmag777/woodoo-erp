@@ -47,6 +47,43 @@ export interface ModulePage {
   readonly component: () => Promise<{ readonly default: unknown }>;
 }
 
+/**
+ * What a module command answers the browser (core/modules/commands.ts): a localized message,
+ * the operation it wrote (for the "Undo" toast), plain values; or why it was refused, with
+ * localized field errors by input name. Never SQL or stack traces.
+ */
+export type ModuleCommandResult =
+  | {
+      readonly status: "ok";
+      readonly operationId?: string | null;
+      readonly message?: string;
+      readonly data?: Readonly<Record<string, string | number | boolean | null>>;
+    }
+  | {
+      readonly status: "error";
+      readonly message: string;
+      readonly fieldErrors?: Readonly<Record<string, readonly string[]>>;
+    };
+
+/** What a command receives besides its (unvalidated) input. */
+export interface ModuleCommandProps<Engine = unknown, Actor = unknown, Context = unknown> {
+  readonly engine: Engine;
+  readonly actor: Actor;
+  /** The request's view context (core/views/format): translations, formatters. */
+  readonly context: Context;
+}
+
+/**
+ * A server-side command of a module (e.g. a stock adjustment): its own pages and slot entries
+ * call it through the app's one generic server action (`RecordActions.command`), which signs the
+ * person in, refuses cross-origin requests and disabled modules, then runs it as that person. The
+ * command validates its input (Zod) and checks permissions itself; its writes go through the
+ * record service (`engine.records.operation`).
+ */
+export interface ModuleCommand {
+  run(props: ModuleCommandProps, input: unknown): Promise<ModuleCommandResult>;
+}
+
 /** Default permissions a module brings (synced into the role permissions table in 2.2). */
 export interface ModulePermissions {
   /** Capability names this module adds, besides its models. */
@@ -105,6 +142,11 @@ export interface ModuleManifest {
   readonly models?: readonly ModelDefinition[];
   /** Pages of its own (see ModulePage); its models' list, record and new pages need none. */
   readonly pages?: readonly ModulePage[];
+  /**
+   * Server-side commands by name (^[a-z][a-zA-Z0-9]{0,39}$), loaded on first use: what its pages
+   * and slot entries run through `RecordActions.command` (see ModuleCommand).
+   */
+  readonly commands?: Readonly<Record<string, () => Promise<{ readonly default: ModuleCommand }>>>;
   /** Actions, filters and events the module hooks into. */
   readonly hooks?: readonly HookName[];
   /** UI slots the module fills. */

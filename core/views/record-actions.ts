@@ -43,6 +43,20 @@ const targetSchema = z.strictObject({
   id: z.union([z.uuid(), z.literal("")]),
 });
 
+// The version of the record the form showed (`__version`): the save is refused when the record
+// changed meanwhile (stale-write check). Absent (or empty): no check.
+const versionSchema = z
+  .string()
+  .regex(/^[0-9]{1,20}$/)
+  .optional();
+
+/** The record version a form carries, or undefined. */
+export function formVersion(formData: FormData): string | undefined {
+  const raw = formData.get("__version");
+  const parsed = versionSchema.safeParse(typeof raw === "string" && raw !== "" ? raw : undefined);
+  return parsed.success ? parsed.data : undefined;
+}
+
 /**
  * The field keys a partial form submits (`__fields`, comma-separated): a page that shows only
  * some sections of a model (e.g. one Settings section) saves only those. Null: every form field.
@@ -174,16 +188,21 @@ export async function saveRecordFromForm(
       return { status: "error", fieldErrors, formError: context.t("errors.records.invalid") };
     }
 
+    const expectedVersion = creating ? undefined : formVersion(formData);
     const result = await engine.records.save(
       actor,
       subject,
-      creating ? { values } : { id, values },
+      creating ? { values } : { id, values, ...(expectedVersion ? { expectedVersion } : {}) },
     );
-    if (!result.changed) return { status: "unchanged", operationId: null, savedAt: Date.now() };
+    const version = result.record.version ? { version: result.record.version } : {};
+    if (!result.changed) {
+      return { status: "unchanged", operationId: null, savedAt: Date.now(), ...version };
+    }
     return {
       status: "saved",
       operationId: result.operationId,
       savedAt: Date.now(),
+      ...version,
       ...(result.created ? { recordId: result.record.id } : {}),
     };
   } catch (error) {
@@ -443,7 +462,16 @@ export async function applyUndoForView(
     if (result.status !== "applied") {
       return { status: "error", message: context.t("views.undo.partial") };
     }
-    return { status: "applied", message: context.t("views.undo.done", { count: result.applied }) };
+    return {
+      status: "applied",
+      message: context.t("views.undo.done", { count: result.applied }),
+      records: result.written.slice(0, 500).map((item) => ({
+        subject: item.subject,
+        id: item.id,
+        action: item.action,
+        ...(item.version ? { version: item.version } : {}),
+      })),
+    };
   } catch (error) {
     return { status: "error", message: errorText(error, context) };
   }

@@ -14,6 +14,7 @@ import {
   previewUndoForView,
   saveRecordFromForm,
 } from "@/core/views/record-actions";
+import { uploadRecordImageForView, type ImageSaveState } from "@/core/views/record-images";
 import type {
   ApplyUndoState,
   DeleteState,
@@ -36,6 +37,16 @@ export async function saveRecordAction(
   if (!(await sameOrigin()))
     return { status: "error", formError: context.t("views.errors.generic") };
   return saveRecordFromForm(await getEngine(), actor, formData, context);
+}
+
+export async function uploadRecordImageAction(
+  _previous: ImageSaveState,
+  formData: FormData,
+): Promise<ImageSaveState> {
+  const { actor } = await requireUser();
+  const context = await viewContext();
+  if (!(await sameOrigin())) return { status: "error", message: context.t("views.errors.generic") };
+  return uploadRecordImageForView(await getEngine(), actor, formData, context);
 }
 
 export async function deleteRecordAction(input: {

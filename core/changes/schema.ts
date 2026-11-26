@@ -32,6 +32,10 @@ const updateInput = z.strictObject({
   id: z.uuid(),
   patch: values.refine((patch) => Object.keys(patch).length > 0, "empty patch"),
   expected: values.optional(),
+  expectedVersion: z
+    .string()
+    .regex(/^[0-9]{1,20}$/)
+    .optional(),
 });
 const createInput = z.strictObject({
   op: z.literal("create"),

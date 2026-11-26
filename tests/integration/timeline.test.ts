@@ -236,10 +236,13 @@ describe.skipIf(skipDb)("record timeline, notes, mentions and notifications", ()
         before: "Camiseta",
         after: "Camiseta azul",
       });
-      // The price is hidden from everyone: neither label nor values reach the page.
-      expect(JSON.stringify(page)).not.toContain("1599");
-      expect(JSON.stringify(page)).not.toContain("15,99");
-      expect(change?.changes.map((row) => row.label)).not.toContain("test.fixture.price");
+      // The price is hidden from everyone: neither label nor values reach the page's change rows
+      // (only the rows: a timestamp of the page may hold the same digits).
+      const rows = page.entries.flatMap((entry) => (entry.kind === "change" ? entry.changes : []));
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.map((row) => row.label)).not.toContain("test.fixture.price");
+      const values = rows.flatMap((row) => [row.before, row.after]);
+      expect(values.filter((value) => /1599|15,99/.test(String(value)))).toEqual([]);
       // The fixture module's entry, translated; sales may undo the operation (holds `undo`).
       const moduleEntry = page.entries.find((entry) => entry.kind === "module");
       expect(moduleEntry?.summary).toBe(`Nota beta en ${model.subject}`);

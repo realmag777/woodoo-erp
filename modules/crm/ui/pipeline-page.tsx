@@ -50,6 +50,7 @@ export default async function PipelinePage({ engine, actor, context, actions }: 
           value: typeof deal.values.expected_value === "number" ? deal.values.expected_value : null,
           close: text(deal.values.expected_close) || null,
           owner: deals.relationTitles.get(text(deal.values.owner)) ?? null,
+          version: deal.version,
         })),
     };
   });

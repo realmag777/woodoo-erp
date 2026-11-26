@@ -12,6 +12,7 @@ import { expect, test, type Page } from "@playwright/test";
 import en from "../messages/en.json";
 import es from "../messages/es.json";
 import crmEs from "../modules/crm/i18n/es.json";
+import invEs from "../modules/inventory/i18n/es.json";
 
 import {
   closeHelpers,
@@ -246,12 +247,17 @@ test("shows a sales user only what they may open, and no users in the palette", 
 }) => {
   await signIn(page, demoUser("sales"));
   const nav = await openMenu(page);
-  // The CRM's entries (sales reads contacts, deals and activities), nothing of the admin's.
+  // The CRM's entries (sales reads contacts, deals and activities) and the inventory's (sales reads
+  // products, categories and stock moves), nothing of the admin's.
   await expect(nav.getByRole("link")).toHaveText([
     sh.menu.dashboard,
     crmEs.menu.contacts,
     crmEs.menu.pipeline,
     crmEs.menu.activities,
+    invEs.menu.products,
+    invEs.menu.categories,
+    invEs.menu.moves,
+    invEs.menu.lowStock,
     sh.menu.settings,
   ]);
   if (drawerMode(page)) await page.keyboard.press("Escape");
@@ -338,6 +344,10 @@ test("works with the keyboard alone: skip link, tab order, visible focus, Escape
         crmEs.menu.contacts,
         crmEs.menu.pipeline,
         crmEs.menu.activities,
+        invEs.menu.products,
+        invEs.menu.categories,
+        invEs.menu.moves,
+        invEs.menu.lowStock,
         sh.menu.settings,
         sh.nav.collapse,
       ];

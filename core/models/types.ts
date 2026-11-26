@@ -4,7 +4,13 @@
 import type { FormatContext } from "../fields/registry";
 import type { FieldDef } from "../fields/types";
 import type { PermissionLevel, RequiredLevel, Role } from "../permissions/types";
-import type { AdapterRecord, FieldIssue, FieldValues, UndoStrategy } from "../records/adapter";
+import type {
+  AdapterRecord,
+  FieldIssue,
+  FieldValues,
+  UndoStrategy,
+  UndoStrategyContext,
+} from "../records/adapter";
 
 export type SortDirection = "asc" | "desc";
 
@@ -39,6 +45,12 @@ export type DataColumnCheck =
 export interface DataColumnDef {
   /** i18n key of its name in undo previews. */
   readonly label: string;
+  /**
+   * An image column (core/storage/record-images.ts, built by `imageColumn`): it holds the object
+   * name of an uploaded image in a private bucket; the record page shows an image card with
+   * upload and removal, `list.thumbnail` may show it, and /api/images serves it to readers.
+   */
+  readonly image?: ImageColumnSpec;
   /** Stored as JSONB (true) or as text. */
   readonly json: boolean;
   /**
@@ -47,6 +59,15 @@ export interface DataColumnDef {
    */
   parse(value: unknown, current?: unknown): DataColumnCheck;
   describe(value: unknown, context: FormatContext): string;
+}
+
+/** Where an image column's uploads live and how large they may be (DIRECTRICES 14.5). */
+export interface ImageColumnSpec {
+  /** A private Storage bucket (no policy for anon or authenticated). */
+  readonly bucket: string;
+  /** Folder of the random object names inside the bucket, e.g. `products`. */
+  readonly folder: string;
+  readonly maxBytes: number;
 }
 
 export interface ModelDefinition {
@@ -67,6 +88,8 @@ export interface ModelDefinition {
     readonly defaultSort: { readonly field: string; readonly direction: SortDirection };
     /** Default [25, 50, 100]; the first is the default page size (max 200). */
     readonly pageSizes?: readonly number[];
+    /** An image data column shown as a small thumbnail before the first column. */
+    readonly thumbnail?: string;
   };
   readonly form: { readonly sections: readonly FormSection[] };
   /** Fields of the free-text search. */
@@ -79,8 +102,19 @@ export interface ModelDefinition {
   readonly statusField?: string;
   /** Records are soft-deleted (`deleted_at`); hard deletes never happen through the engine. */
   readonly softDelete: boolean;
-  /** What the generic surfaces may do. Default: create true, delete = softDelete. */
-  readonly operations?: { readonly create?: boolean; readonly delete?: boolean };
+  /**
+   * What the generic surfaces may do. Default: create true, update true, delete = softDelete.
+   * `update: false` makes the model append-only (e.g. stock moves, DIRECTRICES 3.5): a written
+   * record never changes — no update policy or grant in the database, read-only forms, the
+   * record service and change sets refuse updates — so its undo compensates (`undoStrategy`).
+   * `create: false` leaves creation to the module's own services (`WriteContext.insert` with
+   * `internal`).
+   */
+  readonly operations?: {
+    readonly create?: boolean;
+    readonly update?: boolean;
+    readonly delete?: boolean;
+  };
   /** Default level per role (admin always has `delete`). Synced to the role permissions. */
   readonly permissions?: Readonly<Partial<Record<Exclude<Role, "admin">, PermissionLevel>>>;
   /** May access keys (MCP, REST) be granted this model? Default true (2.6). */
@@ -122,5 +156,6 @@ export interface ModelDefinition {
     record: AdapterRecord,
     before: FieldValues,
     after: FieldValues,
+    context: UndoStrategyContext,
   ) => UndoStrategy;
 }

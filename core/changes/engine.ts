@@ -21,7 +21,7 @@ import { can, canInTransaction, requirePermission } from "../permissions/can";
 import { PermissionError } from "../permissions/errors";
 import type { RequiredLevel } from "../permissions/types";
 import { requireAdapter, requirePublicAdapter, type AdapterSource } from "../records/adapter";
-import { emitRecordSaved, type WriteContext } from "../records/context";
+import { createWriteContext, emitRecordSaved } from "../records/context";
 import { constraintMessageKey, translateWriteError } from "../records/db-errors";
 import { RecordError } from "../records/errors";
 import {
@@ -437,6 +437,7 @@ export function createChangeEngine({
     operationId: string,
     items: readonly PlannedItem[],
     offset: number,
+    undo: boolean,
   ): Promise<Written[]> {
     return withActor(actor, async (tx) => {
       await resumeOperation(tx, operationId);
@@ -453,10 +454,10 @@ export function createChangeEngine({
           })),
         );
       }
-      const context: WriteContext = { tx, actor, operationId };
+      const context = createWriteContext({ adapters, hooks }, tx, actor, operationId);
       const written: Written[] = [];
       for (const entry of plan.planned) {
-        const result = await writeItem(tx, adapters, entry.item);
+        const result = await writeItem(tx, adapters, entry.item, { undo });
         if (!result) {
           throw new BatchRefused([
             {
@@ -515,7 +516,14 @@ export function createChangeEngine({
       );
       // Internal-only models (custom field definitions) change only through their service.
       requirePublicAdapter(adapters, changeSet.subject);
-      requests.forEach((request) => requirePublicAdapter(adapters, request.subject));
+      requests.forEach((request) => {
+        const adapter = requirePublicAdapter(adapters, request.subject);
+        // Append-only models (stock moves) take no update or delete; models whose create is
+        // off create records only through their module's service.
+        const refused =
+          request.op === "create" ? adapter.creatable === false : adapter.appendOnly === true;
+        if (refused) throw new RecordError("unsupported", { subject: request.subject });
+      });
       const kind = changeSet.kind ?? (requests.length > 1 ? "bulk" : "save");
       return planAndStore(
         actor,
@@ -620,7 +628,9 @@ export function createChangeEngine({
         const batch = planned.items.slice(offset, offset + batchSize);
         batches++;
         try {
-          written.push(...(await applyBatch(actor, operationId, batch, offset)));
+          written.push(
+            ...(await applyBatch(actor, operationId, batch, offset, planned.undoOf !== undefined)),
+          );
         } catch (error) {
           const reasons =
             error instanceof BatchRefused

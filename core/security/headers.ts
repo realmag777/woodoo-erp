@@ -18,6 +18,18 @@ export function createNonce(): string {
   return btoa(String.fromCharCode(...bytes));
 }
 
+/**
+ * The policy of routes that serve uploaded files (the company logo, record images): nothing may
+ * load or run, the response is sandboxed. proxy.ts gives it to these routes instead of the page
+ * policy (a later header would otherwise replace the route's own), and the routes send it too.
+ */
+export const FILE_RESPONSE_POLICY = "default-src 'none'; sandbox";
+
+/** Routes that serve uploaded files (see FILE_RESPONSE_POLICY). */
+export function servesUploadedFiles(pathname: string): boolean {
+  return pathname === "/api/settings/logo" || pathname.startsWith("/api/images/");
+}
+
 export function contentSecurityPolicy(nonce: string, mode: RuntimeMode): string {
   const dev = mode === "development";
   const directives: Record<string, string[]> = {

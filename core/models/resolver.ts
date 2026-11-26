@@ -5,11 +5,19 @@
 // request); custom field changes invalidate through `invalidate`.
 import type { Actor, Tx } from "../db";
 import { fieldTypes } from "../fields/registry";
-import type { FieldDef, ResolvedField } from "../fields/types";
+import { withSourcedOptions } from "../fields/option-sources";
+import type { ChoiceOption, FieldDef, OptionSource, ResolvedField } from "../fields/types";
 import { RecordError } from "../records/errors";
 import type { RequiredLevel } from "../permissions/types";
 
-import { canCreate, canDelete, idColumnOf, pageSizesOf, type ModelRegistry } from "./registry";
+import {
+  canCreate,
+  canDelete,
+  canUpdate,
+  idColumnOf,
+  pageSizesOf,
+  type ModelRegistry,
+} from "./registry";
 import type { FormSection, ModelDefinition, ModelFieldDef, SortDirection } from "./types";
 
 /** A custom field as its source delivers it (core/custom-fields: from the metadata table). */
@@ -61,7 +69,11 @@ export interface ModelSchema {
     readonly columns: readonly ResolvedField[];
     readonly defaultSort: { readonly field: string; readonly direction: SortDirection };
     readonly pageSizes: readonly number[];
+    /** An image data column shown as a thumbnail (model definition `list.thumbnail`). */
+    readonly thumbnail: string | undefined;
   };
+  /** Image data columns of the model (record page image cards, /api/images). */
+  readonly images: readonly string[];
   /** Form sections; custom fields follow in their own section (design.md 11.4). */
   readonly form: readonly FormSection[];
   readonly custom: readonly ResolvedField[];
@@ -83,6 +95,11 @@ export interface SchemaResolverDeps {
   readonly can: Can;
   /** False for a model of a disabled module (1.7). Default: every model is available. */
   readonly isAvailable?: (subject: string) => boolean;
+  /**
+   * The options of a named source for the actor (choice fields with `optionsFrom`). Default:
+   * none.
+   */
+  readonly options?: (actor: Actor, source: OptionSource) => Promise<readonly ChoiceOption[]>;
 }
 
 export interface SchemaResolver {
@@ -114,6 +131,7 @@ export function createSchemaResolver({
   customFields,
   can,
   isAvailable = () => true,
+  options = async () => [],
 }: SchemaResolverDeps): SchemaResolver {
   const cache = new WeakMap<Actor, Map<string, Promise<ModelSchema>>>();
   let generation = 0;
@@ -127,7 +145,9 @@ export function createSchemaResolver({
       customFields.fieldsOf(subject, actor),
     ]);
 
-    const builtin = models.builtinFields(subject);
+    const builtin = await withSourcedOptions(models.builtinFields(subject), (source) =>
+      options(actor, source),
+    );
     const hidden = new Set<string>();
     await Promise.all(
       Object.entries(definition.fields).map(async ([key, def]: [string, ModelFieldDef]) => {
@@ -179,7 +199,11 @@ export function createSchemaResolver({
         columns: pick([...definition.list.columns, ...customKeys((f) => f.showInList === true)]),
         defaultSort: sortField,
         pageSizes: pageSizesOf(definition),
+        thumbnail: definition.list.thumbnail,
       },
+      images: Object.entries(definition.dataColumns ?? {})
+        .filter(([, column]) => column.image)
+        .map(([column]) => column),
       form: sections,
       custom: customFieldsResolved,
       search: pick([
@@ -193,7 +217,7 @@ export function createSchemaResolver({
       access: {
         read,
         create: write && canCreate(definition),
-        update: write && fields.some((field) => field.writable),
+        update: write && canUpdate(definition) && fields.some((field) => field.writable),
         delete: remove && canDelete(definition),
         export: read,
       },

@@ -14,6 +14,12 @@ export type ChangeItemInput =
       readonly patch: Readonly<Record<string, unknown>>;
       /** The values the caller saw (grid "before"); differences are flagged, not refused. */
       readonly expected?: Readonly<Record<string, unknown>>;
+      /**
+       * The record's version the caller saw (`RecordRow.version`): a record written since is
+       * flagged `changedSinceLoaded` — the same version the record service's stale-write check
+       * compares (a single save refuses; a change set flags, and the preview shows it).
+       */
+      readonly expectedVersion?: string;
     }
   | {
       readonly op: "create";
@@ -44,6 +50,7 @@ export type PlannedItem =
   | {
       readonly op: "create";
       readonly subject: string;
+      /** The validated values in stored form (by column). */
       readonly values: Readonly<Record<string, unknown>>;
     }
   | { readonly op: "delete"; readonly subject: string; readonly id: string }
@@ -169,5 +176,7 @@ export interface ApplyResult {
     readonly subject: string;
     readonly id: string;
     readonly action: RecordAction;
+    /** The record's version after the write (stale-write check: what the next save carries). */
+    readonly version?: string;
   }[];
 }

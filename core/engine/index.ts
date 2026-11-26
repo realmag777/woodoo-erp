@@ -9,7 +9,8 @@
 import "server-only";
 
 import { createAuditService, type AuditService } from "../audit/service";
-import type { Actor } from "../db";
+import { withActor, type Actor } from "../db";
+import { loadOptionSource } from "../fields/option-sources";
 import { createChangeEngine, type ChangeEngine } from "../changes";
 import { createDataService, type DataService } from "../data/service";
 import {
@@ -145,6 +146,8 @@ export async function createEngine(
     ...models.all().map((definition) =>
       createModelAdapter(definition, {
         fields: models.builtinFields(definition.subject),
+        // Options of choice fields from a source (tax rates), read in the write's transaction.
+        optionSource: loadOptionSource,
         // The same definitions the resolver shows, read in the write's own transaction.
         customFields: async (tx) =>
           (customFields.fieldsIn ? await customFields.fieldsIn(tx, definition.subject) : []).map(
@@ -168,7 +171,13 @@ export async function createEngine(
         ? all.get(subject)
         : undefined,
   };
-  const resolver = createSchemaResolver({ models, customFields, can, isAvailable });
+  const resolver = createSchemaResolver({
+    models,
+    customFields,
+    can,
+    isAvailable,
+    options: (actor, source) => withActor(actor, (tx) => loadOptionSource(tx, source)),
+  });
   const engineChanges = createChangeEngine({
     adapters,
     hooks: modules.hooks,

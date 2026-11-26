@@ -30,6 +30,11 @@ export function canCreate(definition: ModelDefinition): boolean {
   return definition.operations?.create ?? true;
 }
 
+/** False for an append-only model (`operations.update: false`). */
+export function canUpdate(definition: ModelDefinition): boolean {
+  return definition.operations?.update ?? true;
+}
+
 export function canDelete(definition: ModelDefinition): boolean {
   return definition.operations?.delete ?? definition.softDelete;
 }

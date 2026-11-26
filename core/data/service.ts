@@ -18,6 +18,7 @@ import {
 } from "../fields/registry";
 import { Fragment, ident, join, sql } from "../fields/sql";
 import type { ResolvedField } from "../fields/types";
+import { versionExpression } from "../models/adapter";
 import { runQuery } from "../models/query";
 import { idColumnOf, MAX_PAGE_SIZE, type ModelRegistry } from "../models/registry";
 import type { ModelSchema, SchemaResolver } from "../models/resolver";
@@ -36,12 +37,21 @@ export const CSV_MAX_ROWS = 50_000;
 const CSV_BATCH = 500;
 const ID = "__id";
 const CUSTOM = "__custom";
+const VERSION = "__version";
+const IMAGE_PREFIX = "__image_";
 
 export interface RecordRow {
   readonly id: string;
   /** Values by field key, in canonical form (fields/registry fromDb). */
   readonly values: Readonly<Record<string, unknown>>;
   readonly title: string;
+  /**
+   * The record's version (`updated_at` in microseconds): what a form or a board carries back
+   * with a save, for the stale-write check (`SaveInput.expectedVersion`).
+   */
+  readonly version: string;
+  /** Object names of the model's image data columns (`ModelSchema.images`), by column. */
+  readonly images: Readonly<Record<string, string | null>>;
 }
 
 export interface ListResult {
@@ -131,6 +141,10 @@ function selectList(schema: ModelSchema): Fragment {
       sql`${ident(TABLE_ALIAS, schema.idColumn)} as ${ident(ID)}`,
       ...columns,
       sql`${ident(TABLE_ALIAS, "custom")} as ${ident(CUSTOM)}`,
+      sql`${versionExpression(TABLE_ALIAS)} as ${ident(VERSION)}`,
+      ...schema.images.map(
+        (column) => sql`${ident(TABLE_ALIAS, column)} as ${ident(IMAGE_PREFIX + column)}`,
+      ),
     ],
     ", ",
   );
@@ -186,7 +200,19 @@ function toRow(schema: ModelSchema, raw: Record<string, unknown>): RecordRow {
     );
   }
   const title = values[schema.titleField];
-  return { id: String(raw[ID]), values, title: typeof title === "string" ? title : "" };
+  const images = Object.fromEntries(
+    schema.images.map((column) => {
+      const name = raw[IMAGE_PREFIX + column];
+      return [column, typeof name === "string" && name !== "" ? name : null];
+    }),
+  );
+  return {
+    id: String(raw[ID]),
+    values,
+    title: typeof title === "string" ? title : "",
+    version: String(raw[VERSION] ?? ""),
+    images,
+  };
 }
 
 export function createDataService({ models, resolver }: DataServiceDeps): DataService {

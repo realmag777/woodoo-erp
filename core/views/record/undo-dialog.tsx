@@ -22,6 +22,8 @@ import { toast } from "@/core/ui/toast";
 
 import type { ApplyUndoState, UndoPreviewView } from "../save-state";
 
+import { announceWritten } from "./written";
+
 export type PreviewUndoAction = (operationId: string) => Promise<UndoPreviewView>;
 export type ApplyUndoAction = (input: { token: string; count: number }) => Promise<ApplyUndoState>;
 
@@ -38,7 +40,8 @@ export function UndoDialog({
   onClose: () => void;
   previewUndo: PreviewUndoAction;
   applyUndo: ApplyUndoAction;
-  onApplied?: () => void;
+  /** After an applied undo, with what it wrote (records and their new versions). */
+  onApplied?: (result: ApplyUndoState) => void;
   /**
    * Where the focus goes when the dialog closes, for a dialog opened from a menu item (whose
    * trigger Base UI no longer knows): the element, or null to let the dialog decide.
@@ -85,7 +88,9 @@ export function UndoDialog({
       if (result.status === "applied") {
         toast.add({ title: result.message, type: "success" });
         close();
-        onApplied?.();
+        // What the page shows follows at once (versions), the refresh brings the rest.
+        announceWritten(result.records ?? []);
+        onApplied?.(result);
         router.refresh();
       } else {
         setError(result.message);

@@ -9,6 +9,7 @@ import {
   columnTotals,
   isOverdue,
   moveCard,
+  withCardVersion,
   type PipelineColumn,
 } from "../pipeline";
 
@@ -19,6 +20,7 @@ const card = (id: string, value: number | null) => ({
   value,
   close: null,
   owner: null,
+  version: "1",
 });
 
 const board: PipelineColumn[] = [
@@ -43,6 +45,17 @@ describe("pipeline totals", () => {
   it("stay exact for large sums (integer cents)", () => {
     const cards = Array.from({ length: 1000 }, (_, i) => card(String(i), 999_999_99));
     expect(columnTotals(cards).value).toBe(99_999_999_000);
+  });
+});
+
+describe("pipeline versions", () => {
+  it("replace one card's version and change the board's identity with it", () => {
+    const saved = withCardVersion(board, "b", "2");
+    expect(saved[1]?.cards.map((c) => c.version)).toEqual(["2", "1"]);
+    expect(saved[0]).toBe(board[0]);
+    // A deal edited elsewhere (same columns, new version) is a new board from the server.
+    expect(boardSignature(saved)).not.toBe(boardSignature(board));
+    expect(boardSignature(withCardVersion(board, "zz", "9"))).toBe(boardSignature(board));
   });
 });
 

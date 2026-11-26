@@ -2,7 +2,7 @@
 // cache (the registry's 10 s), as the effective enabled set. A failed read answers null — the
 // proxy then lets the request through, and the page checks again — and is logged as a warning,
 // since a 404 the proxy should give is then missed until the read works again.
-import type { Logger } from "../log-core";
+import type { Logger } from "../logger";
 
 import { effectiveEnabled } from "./enabled";
 import type { ModuleManifest } from "./types";

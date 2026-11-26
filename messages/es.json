@@ -49,6 +49,7 @@
       "invalid": "Algunos valores no son válidos. Revisa los campos marcados.",
       "locked": "Este registro ya no se puede modificar.",
       "conflict": "Otro registro ya usa alguno de estos valores.",
+      "stale": "Alguien ha cambiado este registro mientras lo editabas. Recarga la página para ver los cambios y vuelve a hacer los tuyos.",
       "outboxWithoutTransaction": "El evento «{event}» se emitió fuera de una escritura.",
       "unsupported": "Este tipo de registro no admite esta acción."
     },
@@ -431,6 +432,25 @@
       },
       "created": "Creado",
       "deleted": "Eliminado"
+    },
+    "images": {
+      "alt": "Imagen de {title}",
+      "none": "Sin imagen",
+      "help": "PNG, JPEG o WebP, hasta {max} KB. No se admite SVG. Una imagen nueva sustituye a la actual.",
+      "file": "Archivo de imagen",
+      "choose": "Elegir archivo",
+      "noFile": "Ningún archivo elegido",
+      "upload": "Subir imagen",
+      "saved": "Imagen guardada",
+      "set": "Imagen",
+      "invalid": "Esta referencia de imagen no es válida.",
+      "thumbnail": "Imagen",
+      "refused": {
+        "empty": "Elige un archivo de imagen.",
+        "too_large": "El archivo supera los {max} KB. Usa una imagen más pequeña.",
+        "not_an_image": "El archivo no es una imagen PNG, JPEG o WebP. No se admite SVG.",
+        "unsafe": "El archivo contiene código además de la imagen y no se admite."
+      }
     },
     "undo": {
       "title": "Deshacer cambios",

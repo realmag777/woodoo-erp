@@ -19,6 +19,14 @@ const supabase = {
     "Supabase is used only in core/auth (server only); use requireUser() / getCurrentUser().",
 };
 
+// The logger's core without the server-only marker exists for proxy.ts alone (it runs where
+// "server-only" cannot be imported); everything else logs through core/logger.ts (carried over
+// from 3b).
+const logCore = {
+  group: ["**/log-core", "**/log-core.*"],
+  message: "Log through @/core/logger; only core/logger.ts and proxy.ts import core/log-core.",
+};
+
 const baseUi = {
   group: ["@base-ui/*", "@base-ui/**"],
   message: "Modules use the components of @/core/ui, not Base UI directly (docs/design.md 2.2).",
@@ -56,8 +64,16 @@ const eslintConfig = defineConfig([
     files: ["**/*.{ts,tsx,mts,cts,js,mjs,cjs,jsx}"],
     ignores: ["core/db/**", "tests/**", "e2e/**", "**/*.test.{ts,tsx}"],
     rules: {
-      "no-restricted-imports": ["error", { paths: dbPaths, patterns: [...dbPatterns, supabase] }],
+      "no-restricted-imports": [
+        "error",
+        { paths: dbPaths, patterns: [...dbPatterns, supabase, logCore] },
+      ],
     },
+  },
+  {
+    // core/db, tests and e2e: only the logger rule.
+    files: ["core/db/**/*.{ts,tsx}", "tests/**", "e2e/**", "**/*.test.{ts,tsx}"],
+    rules: { "no-restricted-imports": ["error", { patterns: [logCore] }] },
   },
   {
     // Modules build UI from core/ui only, never from the primitive library (docs/design.md 2.2).
@@ -66,7 +82,7 @@ const eslintConfig = defineConfig([
     rules: {
       "no-restricted-imports": [
         "error",
-        { paths: dbPaths, patterns: [...dbPatterns, supabase, baseUi] },
+        { paths: dbPaths, patterns: [...dbPatterns, supabase, baseUi, logCore] },
       ],
     },
   },
@@ -82,7 +98,14 @@ const eslintConfig = defineConfig([
     ],
     ignores: ["**/*.test.{ts,tsx}"],
     rules: {
-      "no-restricted-imports": ["error", { paths: dbPaths, patterns: dbPatterns }],
+      "no-restricted-imports": ["error", { paths: dbPaths, patterns: [...dbPatterns, logCore] }],
+    },
+  },
+  {
+    // The two files that may import core/log-core (the rules above, without that pattern).
+    files: ["core/logger.ts", "proxy.ts"],
+    rules: {
+      "no-restricted-imports": ["error", { paths: dbPaths, patterns: [...dbPatterns, supabase] }],
     },
   },
   {

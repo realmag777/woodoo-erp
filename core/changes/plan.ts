@@ -23,11 +23,15 @@ export type PlanRequest =
       readonly id: string;
       readonly patch: Readonly<Record<string, unknown>>;
       readonly expected?: Readonly<Record<string, unknown>>;
+      readonly expectedVersion?: string;
+      /** Values in stored form (by column): a planned item checked again at apply. */
+      readonly stored?: boolean;
     }
   | {
       readonly op: "create";
       readonly subject: string;
       readonly values: Readonly<Record<string, unknown>>;
+      readonly stored?: boolean;
     }
   | { readonly op: "delete"; readonly subject: string; readonly id: string }
   | {
@@ -68,7 +72,10 @@ export interface PlanOptions {
   readonly strict: boolean;
 }
 
-/** The request that re-checks a planned item at apply time. */
+/**
+ * The request that re-checks a planned item at apply time. Its values are in stored form (by
+ * column, `stored`): the model validates them again as such.
+ */
 export function requestOf(item: PlannedItem): PlanRequest {
   if (item.op === "update") {
     return {
@@ -77,8 +84,10 @@ export function requestOf(item: PlannedItem): PlanRequest {
       id: item.id,
       patch: item.patch,
       expected: item.before,
+      stored: true,
     };
   }
+  if (item.op === "create") return { ...item, stored: true };
   return item;
 }
 
@@ -163,8 +172,11 @@ function planOne(
     },
   });
 
+  // A planned item checked again (apply) holds stored values, keyed by column.
+  const validation: ValidationContext =
+    "stored" in request && request.stored ? { ...context, stored: true } : context;
   if (request.op === "create") {
-    const result = adapter.validate(request.values, "create", undefined, context);
+    const result = adapter.validate(request.values, "create", undefined, validation);
     if (!result.ok) return exclude("invalid", { issues: result.issues });
     return entry(
       { op: "create", subject: request.subject, values: result.values },
@@ -188,7 +200,7 @@ function planOne(
 
   switch (request.op) {
     case "update": {
-      const result = adapter.validate(request.patch, "update", record, context);
+      const result = adapter.validate(request.patch, "update", record, validation);
       if (!result.ok) return exclude("invalid", { issues: result.issues });
       const patch = strict ? changedEntries(record.values, result.values) : result.values;
       if (Object.keys(patch).length === 0) return exclude("no_change");
@@ -196,11 +208,14 @@ function planOne(
         Object.keys(patch).map((key) => [key, record.values[key] ?? null]),
       );
       const expected = request.expected;
+      // Changed since the caller loaded it: another value in a field it changes, or (with the
+      // version it saw) any write of the record since — the stale-write check's own version.
       const flagged =
-        expected !== undefined &&
-        Object.keys(expected).some(
-          (key) => key in before && !sameValue(expected[key], before[key]),
-        );
+        (expected !== undefined &&
+          Object.keys(expected).some(
+            (key) => key in before && !sameValue(expected[key], before[key]),
+          )) ||
+        (request.expectedVersion !== undefined && record.version !== request.expectedVersion);
       return entry(
         { op: "update", subject: request.subject, id: request.id, patch, before },
         changesOf(patch, record.values),

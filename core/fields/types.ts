@@ -120,9 +120,21 @@ export interface BooleanFieldDef extends BaseFieldDef {
   readonly type: "boolean";
 }
 
+/**
+ * Named lists of options a choice field may take from the data instead of from code: the core
+ * loads them per request for the schema (forms, filters, labels) and per write for validation
+ * (core/fields/option-sources.ts). `core.tax_rates`: the company's tax rates from Settings (9.1),
+ * by id.
+ */
+export const optionSources = ["core.tax_rates"] as const;
+export type OptionSource = (typeof optionSources)[number];
+
 export interface ChoiceFieldDef extends BaseFieldDef {
   readonly type: "choice" | "multichoice";
+  /** Code-defined options; empty when they come from `optionsFrom`. */
   readonly options: readonly ChoiceOption[];
+  /** Options from a named source instead (built-in fields only). */
+  readonly optionsFrom?: OptionSource;
 }
 
 /** A link to a record of another model (built-in fields only; custom links are roadmap). */

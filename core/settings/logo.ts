@@ -8,6 +8,7 @@ import "server-only";
 import type { Actor } from "../db";
 import type { Engine } from "../engine";
 import { logger } from "../logger";
+import { FILE_RESPONSE_POLICY } from "../security/headers";
 import { checkImage, randomObjectName, sniffImage, imageKinds } from "../storage/images";
 import type { ImageMime, ImageRefusal } from "../storage/images";
 import { readObject, removeObject, storeObject } from "../storage/store";
@@ -82,7 +83,7 @@ export function logoHeaders(logo: Pick<LogoFile, "mime" | "ext">): Record<string
   return {
     "Content-Type": logo.mime,
     "X-Content-Type-Options": "nosniff",
-    "Content-Security-Policy": "default-src 'none'; sandbox",
+    "Content-Security-Policy": FILE_RESPONSE_POLICY,
     "Content-Disposition": `inline; filename="logo.${logo.ext}"`,
     "Cross-Origin-Resource-Policy": "same-origin",
     // Per person (it sits behind the session); short, so a new logo shows up soon.

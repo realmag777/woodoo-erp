@@ -11,6 +11,7 @@ import type { Actor } from "../db";
 import { listInputFromSearchParams, searchParamsOf } from "../data/query";
 import type { Engine } from "../engine";
 import { formatDateText } from "../fields/dates";
+import { hasOptionSource } from "../fields/option-sources";
 import type { ModelSchema } from "../models/resolver";
 import { can } from "../permissions/can";
 import { describeNoteChanges } from "../timeline/describe-note";
@@ -120,8 +121,14 @@ export function actorText(
   return context.t("audit.keyOf", { key: row.keyName ?? "—", person });
 }
 
+/**
+ * An operation kind in words: the core's from its catalog; a module's (`<module>_<name>`, e.g.
+ * `inventory_adjust`) from the module's catalog, key `<module>.kinds.<kind>`; else the kind.
+ */
 export function kindLabel(kind: string, context: Pick<ViewContext, "t">): string {
-  return knownKinds.has(kind) ? context.t(`audit.kinds.${kind}`) : kind;
+  if (knownKinds.has(kind)) return context.t(`audit.kinds.${kind}`);
+  const owner = /^([a-z][a-z0-9]*)_[a-z0-9_]+$/.exec(kind)?.[1];
+  return (owner && translated(context, `${owner}.kinds.${kind}`)) || kind;
 }
 
 export function statusLabel(status: string | null, context: Pick<ViewContext, "t">): string | null {
@@ -275,7 +282,11 @@ export function describeModelOf(
   const definition = engine.models.get(subject);
   if (!schema || !definition) return null;
   return {
-    builtin: engine.models.builtinFields(subject),
+    // A choice whose options come from the data (a tax rate, `optionsFrom`) takes them from the
+    // schema, which loaded them: its values show by their names, not their ids.
+    builtin: engine.models
+      .builtinFields(subject)
+      .map((field) => (hasOptionSource(field) ? (schema.field(field.key) ?? field) : field)),
     visible: new Set(schema.fields.map((field) => field.key)),
     custom: schema.custom,
     ...(definition.dataColumns ? { dataColumns: definition.dataColumns } : {}),

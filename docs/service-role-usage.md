@@ -178,6 +178,27 @@ already calls as `anon`). Not a system job and not privileged: no RLS is bypasse
   deal of an activity past RLS, to keep their rules whatever the writer may read; they never
   return data, only refuse a write by constraint name.
 
+Stage 4a (`supabase/migrations/20261202120000_core_append_only_uploads.sql`,
+`supabase/migrations/20261202130000_inventory_schema.sql`):
+
+- The inventory guards (triggers, `SECURITY DEFINER`) read past RLS to keep their rules whatever
+  the writer may read, and never return data — they only refuse a write by constraint name:
+  `app.inventory_products_guard` reads `app.core_settings` (the tax rate is one of the company's),
+  `app.inventory_categories` (an active category) and `app.inventory_stock_moves` (a product with
+  moves keeps its kind); `app.inventory_categories_guard` reads `app.inventory_products` and
+  `app.inventory_categories` (a category in use is not deleted; a parent is active and not a
+  descendant); `app.inventory_stock_moves_guard` reads `app.inventory_products`,
+  `app.inventory_warehouses` and `app.inventory_stock_moves` (an active product and warehouse; a
+  reversal is the exact opposite of its move).
+- `app.inventory_document_move_allowed(kind, source_subject, source_id)` is not `SECURITY DEFINER`:
+  used by the insert policy of `app.inventory_stock_moves`, it runs `app.can` as the caller and
+  lets a sales document (an order or a delivery note, with write on it) reserve, release or issue
+  stock without write on stock moves.
+- `app.unreferenced_uploads(window_days, limit)` (not `SECURITY DEFINER`, no grant to anyone but
+  its owner) reads `storage.objects`, the columns registered in `app.core_upload_columns` and
+  `app.core_audit_log`: executed only by the system job `uploads-cleanup` below. It returns object
+  names and writes nothing.
+
 Not counted as uses: `core/db/` itself (the definition) and test code (`tests/`, `*.test.ts`), which
 creates fixture users through its own connection (`tests/helpers/db.ts`) and is never shipped.
 
@@ -191,3 +212,6 @@ creates fixture users through its own connection (`tests/helpers/db.ts`) and is 
 | `core/storage/store.ts` / `readObject` | `company-logo-read` | Serves the logo through `/api/settings/logo`, which first requires a signed-in person (`getCurrentUser`) and reads the logo's object name from the settings row **as that person**; the transaction checks that the object exists in `storage.objects`, then downloads it with the **secret key**. Reads one object; writes nothing | reads `storage.objects`; Storage object of bucket `company` | 2.6a |
 | `core/users/auth-admin.ts` / `createAccount`, `removeAccount` | `users-create` | Supabase Auth has no acting user of ours: accounts are created only with the **secret (service-role) key** through the Auth admin API (`auth.admin.createUser` with a password, or `auth.admin.inviteUserByEmail`, which sends the password-setup e-mail), sign-up being off. Called only by `core/users/service.ts` `createUser` **after** the app checks, as the signed-in administrator, the `users` capability and write on `core.user`, and validates the input (Zod). The profile is then written as the administrator through the record service (one audited operation); `removeAccount` (`auth.admin.deleteUser`) only removes an account just created when that write failed. Before creating, the transaction reads whether an account with that e-mail exists (an invitation to an existing account would re-send its e-mail and hand it back) | reads one row of `auth.users` by e-mail; `auth.users` (admin API) | 2.6b |
 | `core/users/auth-admin.ts` / `sendRecoveryEmail` | `users-password-reset` | Sends the password reset e-mail of another person: called only by `core/users/service.ts` `sendPasswordReset` **after** the same checks, for an active user whose e-mail the administrator reads as themselves; rate-limited per administrator and per user. Uses the **secret key** client (`auth.resetPasswordForEmail`, implicit flow: the link's token hash is verified on our server) | Supabase Auth recovery e-mail (no table written by us) | 2.6b |
+| `core/storage/store.ts` / `storeObject`, `removeObject` (via `core/storage/record-images.ts` `uploadRecordImage`) | `record-image-store` | Images of records (stage 4a: product images, bucket `inventory`, private with no policy for `anon` or `authenticated`, DIRECTRICES 14.5). Called only **after** the app checks write on the record's model (its schema's update access, as the person) and the file's content (PNG / JPEG / WebP, the column's limit — 1 MB for products —, no markup); the object gets a random name in the column's folder. Uses the **secret key** for the Storage API. The record is then written as the person through the record service (audited, undoable); `removeObject` only removes an object just stored when that write failed | Storage objects of the image columns' buckets (`inventory/products/…`) | 4a |
+| `core/storage/store.ts` / `readObject` (via `core/storage/record-images.ts` `readRecordImage`) | `record-image-read` | Serves record images through `/api/images/<subject>/<id>/<column>`, which first requires a signed-in person, read on the model, and reads the object name from the record **as that person** (RLS: an id the person cannot see answers 404); the transaction checks that the object exists in `storage.objects`, then downloads it with the **secret key**. Reads one object; writes nothing | reads `storage.objects`; Storage objects of the image columns' buckets | 4a |
+| `core/storage/cleanup.ts` / `cleanupUnreferencedUploads` (`scripts/storage/cleanup-uploads.mts`, `npm run storage:cleanup`) | `uploads-cleanup` | A scheduled job with no acting user (carried over from 2.6a): uploads are never deleted when a row gets a new one, so an undo can put the old one back. It lists, with `app.unreferenced_uploads`, the objects of the registered buckets (`app.core_upload_columns`: `company` logo, `inventory` product images) older than the undo window (30 days) that no current row and no audit entry of the window references, and removes them with the **secret key** (`removeObjects`, batches of 100). Logs bucket and count only | reads `storage.objects`, the registered tables, `app.core_audit_log`; removes Storage objects of the registered buckets | 4a |

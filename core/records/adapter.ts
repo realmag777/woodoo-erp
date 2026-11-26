@@ -5,7 +5,7 @@
 import type { ChangeSetInput } from "../changes/types";
 import type { Tx } from "../db";
 import type { ErrorParams } from "../errors";
-import type { ResolvedField } from "../fields/types";
+import type { ChoiceOption, ResolvedField } from "../fields/types";
 import { isSubject } from "../models/subject";
 
 import { RecordError } from "./errors";
@@ -25,6 +25,12 @@ export interface AdapterRecord {
   readonly deleted: boolean;
   /** Short display name for previews and warnings (e.g. the record's title field). */
   readonly title?: string;
+  /**
+   * The record's version: changes on every write of it (generated adapters: `updated_at` in
+   * microseconds). A save that carries the version the person saw is refused when it differs
+   * (stale-write check, `SaveInput.expectedVersion`).
+   */
+  readonly version?: string;
 }
 
 export type ValidationMode = "create" | "update";
@@ -35,6 +41,14 @@ export type ValidationMode = "create" | "update";
  */
 export interface ValidationContext {
   readonly customFields?: readonly ResolvedField[];
+  /** Options of built-in choice fields that take them from a source (`optionsFrom`), by key. */
+  readonly sourcedOptions?: ReadonlyMap<string, readonly ChoiceOption[]>;
+  /**
+   * The input is in stored form — keyed by column, as `validate` returned it (a planned change
+   * checked again at apply) — instead of by field key: a field with its own column (a relation
+   * such as `contact` → `contact_id`) is read under its column.
+   */
+  readonly stored?: boolean;
 }
 
 /** A field-level validation problem: an i18n key, never a raw message (DIRECTRICES 2.5, 4.1). */
@@ -56,6 +70,14 @@ export type ValidationResult =
  */
 export type UndoStrategy =
   "restore" | { readonly compensate: ChangeSetInput } | { readonly refuse: string };
+
+/** What an undo strategy is told besides the record and its values. */
+export interface UndoStrategyContext {
+  /** The operation being undone (compensating records link to it). */
+  readonly operationId: string;
+  /** `insert`: the operation created the record (`before` is empty). */
+  readonly action: "insert" | "update";
+}
 
 export interface ModelAdapter {
   /** Permission and audit subject of the model: `<module>.<model>` (core/models/subject). */
@@ -122,8 +144,27 @@ export interface ModelAdapter {
    * profile): undo of its creation is refused at preview. Default: it can.
    */
   readonly cancelsCreate?: boolean;
-  /** Default "restore". `before` / `after` are the operation's values of the changed columns. */
-  undoStrategy?(record: AdapterRecord, before: FieldValues, after: FieldValues): UndoStrategy;
+  /**
+   * Default "restore" (and cancel for a created record). `before` / `after` are the operation's
+   * values of the changed columns. A model that answers for creations too (`context.action`
+   * "insert") may compensate a creation instead of cancelling it (append-only stock moves).
+   */
+  undoStrategy?(
+    record: AdapterRecord,
+    before: FieldValues,
+    after: FieldValues,
+    context: UndoStrategyContext,
+  ): UndoStrategy;
+  /**
+   * Append-only (model `operations.update: false`): `update` and `restore` are refused; the
+   * record service and change sets refuse updates and deletes before writing.
+   */
+  readonly appendOnly?: boolean;
+  /**
+   * False when the generic create is off (model `operations.create: false`): only an internal
+   * insert (a module's service, a compensating undo) creates records.
+   */
+  readonly creatable?: boolean;
   /** An i18n key when the record may no longer change (issued invoice, 9.2); else null. */
   lockedReason?(record: AdapterRecord): string | null;
 }

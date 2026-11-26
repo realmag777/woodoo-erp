@@ -21,6 +21,9 @@ import { firstTimelinePage } from "@/core/timeline/view";
 import { StatusBadge } from "@/core/ui/status-badge";
 
 import type { ViewContext } from "../format";
+import { recordImageUrl } from "@/core/storage/image-url";
+
+import type { CommandAction, RecordSlotProps } from "../module-page";
 import { componentOf, SlotOutlet } from "../slot-outlet";
 import { PermissionDenied } from "../states";
 
@@ -29,6 +32,7 @@ import { buildFormData } from "./form-data";
 import { operationParam } from "../operation-param";
 import { OperationNotice } from "./operation-notice";
 import { FormView, type SaveAction } from "./form-view";
+import { RecordImageCard, type ImageAction } from "./record-image-card";
 import type { ApplyUndoAction, PreviewUndoAction } from "./undo-dialog";
 
 export interface RecordViewProps {
@@ -62,6 +66,13 @@ export interface RecordViewProps {
    * header's "More actions" menu to people with the delete level on a model that deletes.
    */
   readonly remove?: DeleteAction;
+  /**
+   * Runs a module's command (manifest `commands`): handed to the entries of the slot
+   * `record.<subject>.actions` with the other record actions (`RecordSlotProps`).
+   */
+  readonly command?: CommandAction;
+  /** Uploads an image of an image data column: the record's image cards (Details tab). */
+  readonly uploadImage?: ImageAction;
 }
 
 /** What a `record.<subject>.tabs` component receives to render its tab's content. */
@@ -104,6 +115,7 @@ export async function RecordView(props: RecordViewProps) {
 
   const result = await engine.data.get(actor, subject, id);
   if (!result) notFound();
+  const definition = engine.models.get(subject);
   const { record, relationTitles } = result;
   const formatContext = { ...context, relationTitles };
   const status = schema.statusField ? schema.field(schema.statusField) : undefined;
@@ -160,7 +172,19 @@ export async function RecordView(props: RecordViewProps) {
             engine={engine}
             actor={actor}
             slot={`record.${subject}.actions`}
-            props={{ subject, recordId: id }}
+            props={
+              {
+                subject,
+                recordId: id,
+                actions: {
+                  save: props.save,
+                  previewUndo: props.previewUndo,
+                  applyUndo: props.applyUndo,
+                  ...(props.remove ? { remove: props.remove } : {}),
+                  ...(props.command ? { command: props.command } : {}),
+                },
+              } satisfies RecordSlotProps
+            }
           />
           {props.actions}
           {props.remove && schema.access.delete ? (
@@ -261,6 +285,29 @@ export async function RecordView(props: RecordViewProps) {
         )}
       >
         {props.notice}
+        {props.uploadImage
+          ? schema.images.map((column) => {
+              const spec = definition?.dataColumns?.[column];
+              const name = record.images[column] ?? null;
+              return spec?.image ? (
+                <RecordImageCard
+                  key={column}
+                  subject={subject}
+                  recordId={id}
+                  column={column}
+                  label={context.label(spec.label)}
+                  title={record.title}
+                  src={name ? recordImageUrl(subject, id, column, name) : null}
+                  maxKb={Math.floor(spec.image.maxBytes / 1024)}
+                  canEdit={schema.access.update}
+                  version={record.version}
+                  upload={props.uploadImage as ImageAction}
+                  previewUndo={props.previewUndo}
+                  applyUndo={props.applyUndo}
+                />
+              ) : null;
+            })
+          : null}
         <FormView
           subject={subject}
           recordId={id}
@@ -268,6 +315,7 @@ export async function RecordView(props: RecordViewProps) {
           fields={fields}
           values={record.values}
           displays={displays}
+          version={record.version}
           context={{ locale: context.locale, timeZone: context.timeZone }}
           canEdit={schema.access.update}
           save={props.save}

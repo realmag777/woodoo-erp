@@ -1,0 +1,190 @@
+{
+  "module": {
+    "name": "Products and inventory"
+  },
+  "menu": {
+    "products": "Products",
+    "categories": "Categories",
+    "moves": "Stock moves",
+    "lowStock": "Low stock"
+  },
+  "palette": {
+    "newProduct": "New product",
+    "newCategory": "New category"
+  },
+  "tabs": {
+    "stock": "Stock",
+    "moves": "Move history"
+  },
+  "kinds": {
+    "inventory_adjust": "Stock adjustment"
+  },
+  "operations": {
+    "adjust": "Stock adjustment of {product}"
+  },
+  "units": {
+    "ud": "pcs",
+    "kg": "kg",
+    "l": "l",
+    "m": "m",
+    "h": "h"
+  },
+  "category": {
+    "singular": "Category",
+    "plural": "Categories",
+    "fields": {
+      "name": "Name",
+      "parent": "Parent category"
+    },
+    "help": {
+      "parent": "Optional: the category this one belongs to."
+    },
+    "sections": {
+      "category": "Category"
+    }
+  },
+  "warehouse": {
+    "singular": "Warehouse",
+    "plural": "Warehouses",
+    "fields": {
+      "name": "Name",
+      "code": "Code"
+    },
+    "sections": {
+      "warehouse": "Warehouse"
+    }
+  },
+  "product": {
+    "singular": "Product",
+    "plural": "Products",
+    "fields": {
+      "sku": "SKU",
+      "name": "Name",
+      "category": "Category",
+      "kind": "Type",
+      "unit": "Unit",
+      "sale_price": "Sale price",
+      "cost": "Cost",
+      "tax_rate": "VAT rate",
+      "active": "Active",
+      "min_stock": "Minimum stock",
+      "on_hand": "On hand",
+      "available": "Available",
+      "description": "Description",
+      "image": "Product image"
+    },
+    "help": {
+      "sku": "The product's unique code.",
+      "kind": "Services have no stock.",
+      "tax_rate": "One of the rates in Settings. Empty: the company's default rate.",
+      "min_stock": "Below this available quantity, the product shows in “Low stock”.",
+      "available": "On hand less what orders have reserved."
+    },
+    "kinds": {
+      "product": "Product",
+      "service": "Service"
+    },
+    "sections": {
+      "product": "Product",
+      "prices": "Prices",
+      "stock": "Stock",
+      "stockHelp": "Stock changes only through moves: use “Adjust stock”.",
+      "more": "More"
+    }
+  },
+  "move": {
+    "singular": "Stock move",
+    "plural": "Stock moves",
+    "fields": {
+      "product": "Product",
+      "warehouse": "Warehouse",
+      "kind": "Type",
+      "quantity": "Quantity",
+      "reason": "Reason",
+      "sourceSubject": "Source document",
+      "sourceId": "Document id",
+      "reverses": "Reverses move",
+      "createdAt": "Date"
+    },
+    "kinds": {
+      "in": "In",
+      "out": "Out",
+      "adjustment": "Adjustment",
+      "reservation": "Reservation",
+      "release": "Release"
+    },
+    "sections": {
+      "move": "Move",
+      "source": "Source"
+    }
+  },
+  "errors": {
+    "categoryInUse": "This category holds products or subcategories. Move them before deleting it.",
+    "parentInactive": "The parent must be an active category.",
+    "parentCycle": "A category cannot be inside itself.",
+    "taxRate": "Choose one of the VAT rates in Settings.",
+    "categoryInactive": "The category must be an active category.",
+    "kindLocked": "This product already has stock moves: its type cannot change.",
+    "serviceStock": "Services have no stock.",
+    "moveSign": "The quantity does not have the sign of its move type.",
+    "moveProduct": "Moves need an active product (services have no stock).",
+    "moveWarehouse": "Moves need an active warehouse.",
+    "moveReversal": "A reversal must be the exact opposite of the move it reverses.",
+    "moveSource": "The source document is not valid.",
+    "moveNotUndoable": "This move cannot be undone.",
+    "quantity": "The quantity must be positive, with at most 3 decimals.",
+    "reason": "Give a reason (at most 500 characters)."
+  },
+  "adjust": {
+    "open": "Adjust stock",
+    "title": "Stock adjustment",
+    "description": "{product}: {onHand} on hand.",
+    "mode": "How to adjust",
+    "modes": {
+      "set": "New quantity (count)",
+      "delta": "Add or remove"
+    },
+    "quantitySet": "Counted quantity",
+    "quantityDelta": "Quantity to add (negative to remove)",
+    "helpSet": "The quantity in the warehouse now.",
+    "helpDelta": "For example 5 or -2.5.",
+    "reason": "Reason",
+    "cancel": "Cancel",
+    "confirm": "Adjust",
+    "saved": "Stock adjusted",
+    "failed": "The stock could not be adjusted. Try again.",
+    "done": "Stock adjusted: from {from} to {to} {unit}",
+    "errors": {
+      "quantity": "Enter a quantity, with at most 3 decimals.",
+      "negative": "Stock cannot go below zero.",
+      "reason": "Give the reason for the adjustment.",
+      "reasonLong": "The reason takes at most 500 characters.",
+      "noChange": "With this quantity the stock does not change."
+    }
+  },
+  "stock": {
+    "levels": "Stock levels",
+    "onHand": "On hand",
+    "reserved": "Reserved",
+    "available": "Available",
+    "minimum": "Minimum",
+    "belowMinimum": "Available stock is below the minimum.",
+    "service": "Services have no stock."
+  },
+  "lowStock": {
+    "title": "Low stock",
+    "description": "Active products whose available stock is below their minimum.",
+    "emptyTitle": "No product below its minimum",
+    "emptyText": "Every product with a minimum has enough stock.",
+    "shortfall": "Short",
+    "card": "{sku} · available {available} · minimum {minimum}"
+  },
+  "widgets": {
+    "lowStock": {
+      "title": "Low stock",
+      "none": "No product below its minimum.",
+      "item": "{available} / min. {minimum}"
+    },
+    "viewAll": "View all"
+  }
+}

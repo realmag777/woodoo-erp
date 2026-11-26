@@ -172,6 +172,27 @@ test("the signed-in 404 page carries the headers, a nonce on every script, and n
   expect(problems.filter((text) => !text.includes(expected))).toEqual([]);
 });
 
+test("routes that serve uploaded files keep their own sandboxed policy", async ({ page }) => {
+  await signIn(page, demoUser("admin"));
+  // A record image (none uploaded: the JSON answer), the company logo, and a guest's 401: the
+  // proxy gives these routes their own policy, never the page policy with its nonce.
+  const answers = [
+    await page.request.get(
+      "/api/images/inventory.product/7b3f0000-0000-4000-8000-000000000001/image_path",
+    ),
+    await page.request.get("/api/settings/logo"),
+    await page.context().request.get("/api/images/inventory.product/x/image_path", {
+      headers: { cookie: "" },
+    }),
+  ];
+  for (const answer of answers) {
+    expect(answer.headers()["content-security-policy"], answer.url()).toBe(
+      "default-src 'none'; sandbox",
+    );
+    expect(answer.headers()["x-content-type-options"]).toBe("nosniff");
+  }
+});
+
 test("a production build sends session cookies with Secure", async ({ page }) => {
   test.skip(test.info().project.name !== "prod", "production build only (prod project)");
 

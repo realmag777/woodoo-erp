@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   contentSecurityPolicy,
   createNonce,
+  FILE_RESPONSE_POLICY,
   runtimeMode,
+  servesUploadedFiles,
   staticSecurityHeaders,
 } from "@/core/security/headers";
 
@@ -78,6 +80,22 @@ describe("staticSecurityHeaders", () => {
         "X-Frame-Options": "DENY",
         "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
       });
+    }
+  });
+});
+
+describe("routes that serve uploaded files", () => {
+  it("get the sandboxed policy that lets nothing load", () => {
+    expect(directives(FILE_RESPONSE_POLICY)).toEqual(
+      new Map([
+        ["default-src", "'none'"],
+        ["sandbox", ""],
+      ]),
+    );
+    expect(servesUploadedFiles("/api/images/inventory.product/x/image_path")).toBe(true);
+    expect(servesUploadedFiles("/api/settings/logo")).toBe(true);
+    for (const path of ["/api/images", "/inventory/products", "/api/settings/logo/x", "/"]) {
+      expect(servesUploadedFiles(path), path).toBe(false);
     }
   });
 });

@@ -8,6 +8,11 @@
 // service (one operation): the card moves at once, the toast "Moved to …" offers Undo (the undo
 // preview), and a refusal puts the card back with the reason. Moving into a lost stage first asks
 // for the lost reason. The board scrolls sideways inside itself, so the page never does.
+// Every move carries the deal's version (stale-write check); the board keeps versions current
+// itself — after its own saves and after an applied undo of one of its moves, which puts the card
+// back at once — so the next move is never refused for a refresh that has not landed yet. After a
+// move the card's menu button takes the focus once the card is in its new column and the menu that
+// chose the move has closed (a focus request the card honours, design.md 13.6).
 import {
   DndContext,
   KeyboardSensor,
@@ -54,13 +59,14 @@ import {
   type ApplyUndoAction,
   type PreviewUndoAction,
 } from "@/core/views/record/undo-dialog";
-import { initialSaveState } from "@/core/views/save-state";
+import { initialSaveState, type WrittenRecordView } from "@/core/views/save-state";
 
 import {
   columnOf,
   columnTotals,
   isOverdue,
   moveCard,
+  withCardVersion,
   type PipelineCard,
   type PipelineColumn,
 } from "../pipeline";
@@ -80,6 +86,26 @@ export interface PipelineBoardProps {
   readonly save: SaveAction;
   readonly previewUndo: PreviewUndoAction;
   readonly applyUndo: ApplyUndoAction;
+}
+
+/** "Focus the menu button of this card": a new request per move (`at`). */
+interface FocusRequest {
+  readonly cardId: string;
+  readonly at: number;
+}
+
+/**
+ * Whether the focus is somewhere a person put it: not lost to the page (a removed element, the
+ * body) and not inside a menu that is closing or one of its focus guards.
+ */
+function focusIsSettled(active: Element | null): boolean {
+  return (
+    active instanceof HTMLElement &&
+    active.isConnected &&
+    active !== document.body &&
+    !active.hasAttribute("data-floating-ui-focus-guard") &&
+    active.closest('[role="menu"]') === null
+  );
 }
 
 /** A move waiting for its lost reason. */
@@ -125,9 +151,12 @@ export function PipelineBoard(props: PipelineBoardProps) {
   );
 
   const [columns, setColumns] = React.useState(props.columns);
-  // A new board from the server (after a save, an undo, a refresh) replaces the local one.
+  // A new board from the server (after a save, an undo, a refresh) replaces the local one — but
+  // not in the middle of a drag: a refresh landing then would reflow the columns under the lifted
+  // card (dnd-kit measures them while it moves); it is applied when the card is dropped.
   const [seen, setSeen] = React.useState(props.signature);
-  if (seen !== props.signature) {
+  const [dragging, setDragging] = React.useState(false);
+  if (seen !== props.signature && !dragging) {
     setSeen(props.signature);
     setColumns(props.columns);
   }
@@ -136,14 +165,14 @@ export function PipelineBoard(props: PipelineBoardProps) {
   const [reasonError, setReasonError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
   const [undoOf, setUndoOf] = React.useState<string | null>(null);
-  // After a move the card is in another column: its menu button gets the focus back (13.6).
-  const focusCard = React.useRef<string | null>(null);
-  React.useLayoutEffect(() => {
-    const id = focusCard.current;
-    if (!id) return;
-    focusCard.current = null;
-    document.querySelector<HTMLElement>(`[data-card-menu="${CSS.escape(id)}"]`)?.focus();
-  }, [columns]);
+  // The moves this board saved, by operation: an applied undo of one puts the card back at once,
+  // with the version the undo answered (before the refresh lands, design.md 13.3).
+  const saved = React.useRef(new Map<string, { cardId: string; from: string }>());
+  // After a move the card is in another column, remounted: its menu button takes the focus once
+  // it is there and the menu that chose the move has closed (13.6). A request per move, honoured
+  // by the card (Card `focusRequest`).
+  const [focusRequest, setFocusRequest] = React.useState<FocusRequest | null>(null);
+  const requestFocus = (cardId: string) => setFocusRequest({ cardId, at: Date.now() });
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -169,24 +198,39 @@ export function PipelineBoard(props: PipelineBoardProps) {
   };
 
   /** Saves the move; the card is already in its new column, and goes back on a refusal. */
-  async function commit(cardId: string, toColumn: string, lostReason: string | null) {
-    const before = columns;
-    const target = columns.find((column) => column.id === toColumn);
-    setColumns(moveCard(columns, cardId, toColumn));
-    focusCard.current = cardId;
+  async function commit(
+    cardId: string,
+    toColumn: string,
+    lostReason: string | null,
+    base: readonly PipelineColumn[] = columns,
+  ) {
+    const before = base;
+    const target = base.find((column) => column.id === toColumn);
+    const origin = columnOf(base, cardId);
+    const version = base
+      .flatMap((column) => column.cards)
+      .find((card) => card.id === cardId)?.version;
+    setColumns(moveCard(base, cardId, toColumn));
+    // A move from the lost reason's dialog gets the focus back from the dialog (its finalFocus).
+    if (lostReason === null) requestFocus(cardId);
     const form = new FormData();
     form.set("__subject", "crm.deal");
     form.set("__id", cardId);
     form.set("__fields", lostReason === null ? "stage" : "stage,lost_reason");
     form.set("stage", toColumn);
+    // The version the person saw: a deal changed meanwhile is refused (stale-write check).
+    if (version) form.set("__version", version);
     if (lostReason !== null) form.set("lost_reason", lostReason);
     setSaving(true);
     try {
       const state = await props.save(initialSaveState, form);
       if (state.status === "saved" || state.status === "unchanged") {
         setAsking(null);
+        const newVersion = state.version;
+        if (newVersion) setColumns((current) => withCardVersion(current, cardId, newVersion));
         if (state.operationId) {
           const operationId = state.operationId;
+          if (origin) saved.current.set(operationId, { cardId, from: origin.id });
           const toastId: string = toast.add({
             title: t("moved", { stage: target?.name ?? "" }),
             type: "success",
@@ -195,6 +239,7 @@ export function PipelineBoard(props: PipelineBoardProps) {
               children: tf("undo"),
               onClick: () => {
                 toast.close(toastId);
+                undoCard.current = cardId;
                 setUndoOf(operationId);
               },
             },
@@ -204,13 +249,13 @@ export function PipelineBoard(props: PipelineBoardProps) {
         return;
       }
       setColumns(before);
-      focusCard.current = cardId;
       const fieldError = state.fieldErrors?.lost_reason?.[0];
       if (lostReason !== null && fieldError) {
         setReasonError(fieldError);
         return;
       }
       setAsking(null);
+      if (lostReason === null) requestFocus(cardId);
       const message =
         Object.values(state.fieldErrors ?? {})
           .flat()
@@ -226,22 +271,53 @@ export function PipelineBoard(props: PipelineBoardProps) {
     }
   }
 
-  function move(cardId: string, toColumn: string) {
-    const from = columnOf(columns, cardId);
-    const target = columns.find((column) => column.id === toColumn);
+  function move(cardId: string, toColumn: string, base: readonly PipelineColumn[] = columns) {
+    const from = columnOf(base, cardId);
+    const target = base.find((column) => column.id === toColumn);
     if (!from || !target || from.id === toColumn) return;
     if (target.kind === "lost") {
       setReason("");
       setReasonError(null);
+      lostCard.current = cardId;
       setAsking({ cardId, toColumn });
       return;
     }
-    void commit(cardId, toColumn, null);
+    void commit(cardId, toColumn, null, base);
+  }
+
+  /** The board a drop moves on: the server's, when one arrived during the drag. */
+  function afterDrag(): readonly PipelineColumn[] {
+    setDragging(false);
+    if (seen === props.signature) return columns;
+    setSeen(props.signature);
+    setColumns(props.columns);
+    return props.columns;
   }
 
   function onDragEnd(event: DragEndEvent) {
-    if (event.over) move(String(event.active.id), String(event.over.id));
+    const base = afterDrag();
+    if (event.over) move(String(event.active.id), String(event.over.id), base);
   }
+
+  /** An applied undo of one of this board's moves: the card goes back with its new version. */
+  function undone(operationId: string, records: readonly WrittenRecordView[]) {
+    const moved = saved.current.get(operationId);
+    if (!moved) return;
+    saved.current.delete(operationId);
+    const record = records.find((written) => written.id === moved.cardId);
+    setColumns((current) => {
+      const back = moveCard(current, moved.cardId, moved.from);
+      return record?.version ? withCardVersion(back, moved.cardId, record.version) : back;
+    });
+  }
+
+  /** The menu button of a card where it is now (a dialog's finalFocus), or the dialog's default. */
+  const menuOf = (cardId: string | null) =>
+    (cardId && document.querySelector<HTMLElement>(`[data-card-menu="${CSS.escape(cardId)}"]`)) ||
+    true;
+  // The card a dialog is about: the lost reason's, the undo's.
+  const lostCard = React.useRef<string | null>(null);
+  const undoCard = React.useRef<string | null>(null);
 
   const asked = asking ? columns.find((column) => column.id === asking.toColumn) : undefined;
   const askedCard = asking
@@ -255,7 +331,9 @@ export function PipelineBoard(props: PipelineBoardProps) {
         id="pipeline-board"
         sensors={sensors}
         collisionDetection={collision}
+        onDragStart={() => setDragging(true)}
         onDragEnd={onDragEnd}
+        onDragCancel={() => void afterDrag()}
         accessibility={{
           announcements,
           screenReaderInstructions: { draggable: t("instructions") },
@@ -278,6 +356,8 @@ export function PipelineBoard(props: PipelineBoardProps) {
               formatDate={(date) => formatters.date(`${date}T12:00:00Z`)}
               formatMoney={formatters.money}
               onMove={move}
+              focusRequest={focusRequest}
+              onFocused={() => setFocusRequest(null)}
             />
           ))}
         </div>
@@ -289,7 +369,11 @@ export function PipelineBoard(props: PipelineBoardProps) {
           if (!open) setAsking(null);
         }}
       >
-        <DialogContent closeLabel={tc("close")} className="md:max-w-[480px]">
+        <DialogContent
+          closeLabel={tc("close")}
+          className="md:max-w-[480px]"
+          finalFocus={() => menuOf(lostCard.current)}
+        >
           <DialogTitle>{t("lost.title", { stage: asked?.name ?? "" })}</DialogTitle>
           <DialogDescription>{t("lost.text", { title: askedCard?.title ?? "" })}</DialogDescription>
           <form
@@ -354,6 +438,13 @@ export function PipelineBoard(props: PipelineBoardProps) {
         onClose={() => setUndoOf(null)}
         previewUndo={props.previewUndo}
         applyUndo={props.applyUndo}
+        returnFocus={() => {
+          const button = menuOf(undoCard.current);
+          return button === true ? null : button;
+        }}
+        onApplied={(result) => {
+          if (undoOf) undone(undoOf, result.records ?? []);
+        }}
       />
       {saving && !asking ? (
         <p role="status" className="sr-only">
@@ -373,6 +464,8 @@ function Column({
   formatDate,
   formatMoney,
   onMove,
+  focusRequest,
+  onFocused,
 }: {
   column: PipelineColumn;
   columns: readonly PipelineColumn[];
@@ -382,6 +475,8 @@ function Column({
   formatDate: (date: string) => string;
   formatMoney: (cents: number) => string;
   onMove: (cardId: string, toColumn: string) => void;
+  focusRequest: FocusRequest | null;
+  onFocused: () => void;
 }) {
   // A module's catalog: next-intl's types know the core's only (keys checked by tests/i18n).
   const t = useTranslations("crm.pipeline" as never) as unknown as ModuleT;
@@ -430,6 +525,8 @@ function Column({
               formatDate={formatDate}
               formatMoney={formatMoney}
               onMove={onMove}
+              focusRequest={focusRequest?.cardId === card.id ? focusRequest.at : null}
+              onFocused={onFocused}
             />
           ))}
         </ul>
@@ -447,6 +544,8 @@ function Card({
   formatDate,
   formatMoney,
   onMove,
+  focusRequest,
+  onFocused,
 }: {
   card: PipelineCard;
   column: PipelineColumn;
@@ -456,6 +555,9 @@ function Card({
   formatDate: (date: string) => string;
   formatMoney: (cents: number) => string;
   onMove: (cardId: string, toColumn: string) => void;
+  /** Set (a request's time) when this card's menu button should take the focus. */
+  focusRequest: number | null;
+  onFocused: () => void;
 }) {
   // A module's catalog: next-intl's types know the core's only (keys checked by tests/i18n).
   const t = useTranslations("crm.pipeline" as never) as unknown as ModuleT;
@@ -466,6 +568,42 @@ function Card({
   // Mouse and touch from anywhere on the card; the keyboard from its handle (a button).
   const { onKeyDown, ...pointer } = listeners ?? {};
   const value = card.value === null ? null : formatMoney(card.value);
+  const menuButton = React.useRef<HTMLButtonElement>(null);
+  // A move chosen in this card's menu: the menu does not hand the focus back on closing (the card
+  // is leaving its column); the board's focus request does, on the card in its new place.
+  const choseMove = React.useRef(false);
+  const focused = React.useRef(onFocused);
+  React.useEffect(() => {
+    focused.current = onFocused;
+  });
+  React.useEffect(() => {
+    if (focusRequest === null) return;
+    // The card may just have mounted in its new column while the menu that chose the move is
+    // still closing (and may move the focus on its way out): the button takes the focus, and takes
+    // it back while it is lost, until it has held for a few frames — or the person has put the
+    // focus somewhere else.
+    let frame = 0;
+    let held = 0;
+    let handle = 0;
+    const step = () => {
+      const button = menuButton.current;
+      const active = document.activeElement;
+      if (button && active === button) {
+        held += 1;
+        if (held >= 3) return focused.current();
+      } else if (button && !focusIsSettled(active)) {
+        button.focus({ preventScroll: false });
+        held = 0;
+      } else {
+        return focused.current();
+      }
+      frame += 1;
+      if (frame < 60) handle = requestAnimationFrame(step);
+      else focused.current();
+    };
+    step();
+    return () => cancelAnimationFrame(handle);
+  }, [focusRequest]);
   return (
     <li
       ref={setNodeRef}
@@ -503,11 +641,16 @@ function Card({
           ) : null}
         </div>
         {canMove ? (
-          <Menu>
+          <Menu
+            onOpenChange={(open) => {
+              if (open) choseMove.current = false;
+            }}
+          >
             <MenuTrigger
               data-card-menu={card.id}
               render={
                 <Button
+                  ref={menuButton}
                   variant="ghost"
                   size="icon"
                   className="-my-1 -me-1 size-8"
@@ -517,13 +660,19 @@ function Card({
             >
               <MoreHorizontal aria-hidden="true" />
             </MenuTrigger>
-            <MenuContent align="end">
+            <MenuContent align="end" finalFocus={() => !choseMove.current}>
               <MenuGroup>
                 <MenuGroupLabel>{t("moveTo")}</MenuGroupLabel>
                 {columns
                   .filter((other) => other.id !== column.id)
                   .map((other) => (
-                    <MenuItem key={other.id} onClick={() => onMove(card.id, other.id)}>
+                    <MenuItem
+                      key={other.id}
+                      onClick={() => {
+                        choseMove.current = true;
+                        onMove(card.id, other.id);
+                      }}
+                    >
                       {other.name}
                     </MenuItem>
                   ))}

@@ -135,6 +135,10 @@ test.describe("the pipeline board", () => {
       await undo.getByRole("button", { name: one(v.undo.apply) }).click();
       await expect.poll(async () => (await dealState(firstId))?.stage).toBe("Propuesta");
       await expect(column(page, "Propuesta").locator(`li[data-card="${first}"]`)).toBeVisible();
+      // The closed undo dialog hands the focus to the card's menu, in its column again (13.6).
+      await expect(
+        page.getByRole("button", { name: fill(p.menu, { title: first }) }),
+      ).toBeFocused();
 
       // Perdido asks for the reason: an empty one is refused, a real one moves the deal.
       await moveWithMenu(page, second, "Perdido");
@@ -171,6 +175,120 @@ test.describe("the pipeline board", () => {
       await noHorizontalScroll(page);
     });
   }
+});
+
+// Touch drag at 800 px (carried over from 3b: phones move cards through the menu, a tablet drags):
+// a long press lifts the card, a finger drag drops it in another column. Real touch events through
+// the browser's DevTools protocol (Playwright's touchscreen only taps). Desktop project only.
+/**
+ * Holds the page's refreshes (GET of the page's server payload, header `rsc`, not a prefetch)
+ * for `ms`: what the board shows until then is its own.
+ */
+async function slowRefreshes(page: Page, ms: number): Promise<void> {
+  await page.route("**/crm/pipeline*", async (route) => {
+    const request = route.request();
+    const headers = request.headers();
+    if (request.method() === "GET" && headers.rsc === "1" && !headers["next-router-prefetch"]) {
+      await new Promise((resolve) => setTimeout(resolve, ms));
+    }
+    await route.continue().catch(() => undefined);
+  });
+}
+
+// After a toast's Undo the card is back in its column with the version the undo answered at once,
+// not when the refresh lands: moving it again right away is not refused as "changed meanwhile",
+// and a keyboard drag starts from the column the card is really in (design.md 13.3).
+test.describe("the pipeline board after an undo, before the refresh", () => {
+  test.describe.configure({ timeout: 180_000 });
+
+  test("moves the card again at once, by the menu and by a keyboard drag", async ({ page }) => {
+    const title = `${tag} Reforma de oficinas`;
+    const [dealId] = (await seedDeals([title], "Nuevo")) as [string];
+    await signIn(page, sales);
+    await page.goto("/crm/pipeline");
+    await expect(card(page, title)).toBeVisible();
+    await slowRefreshes(page, 5_000);
+
+    const undoLast = async (stage: string) => {
+      const toast = page.getByRole("dialog").filter({ hasText: fill(p.moved, { stage }) });
+      await expect(toast).toBeVisible();
+      await toast.getByRole("button", { name: v.form.undo }).focus();
+      await page.keyboard.press("Enter");
+      const undo = page.getByRole("dialog", { name: v.undo.title });
+      await undo.getByRole("button", { name: one(v.undo.apply) }).click();
+      await expect(undo).toBeHidden();
+      await expect(page.getByRole("button", { name: fill(p.menu, { title }) })).toBeFocused();
+    };
+
+    // Menu: Ganado, Undo, then Propuesta right away.
+    await moveWithMenu(page, title, "Ganado");
+    await expect.poll(async () => (await dealState(dealId))?.stage).toBe("Ganado");
+    await undoLast("Ganado");
+    await expect(column(page, "Nuevo").locator(`li[data-card="${title}"]`)).toBeVisible();
+    await expect.poll(async () => (await dealState(dealId))?.stage).toBe("Nuevo");
+    await moveWithMenu(page, title, "Propuesta");
+    await expect.poll(async () => (await dealState(dealId))?.stage).toBe("Propuesta");
+    await expect(page.getByText(es.errors.records.stale)).toHaveCount(0);
+    // The focus is on the moved card's menu (13.6).
+    await expect(page.getByRole("button", { name: fill(p.menu, { title }) })).toBeFocused();
+
+    if (!isMobile(page)) {
+      // Keyboard drag right after an Undo: from the column the card is really in.
+      await undoLast("Propuesta");
+      await expect(column(page, "Nuevo").locator(`li[data-card="${title}"]`)).toBeVisible();
+      await page.getByRole("button", { name: fill(p.drag, { title }) }).focus();
+      await page.keyboard.press("Space");
+      await expect(page.getByText(fill(p.announce.over, { title, stage: "Nuevo" }))).toBeAttached();
+      await page.keyboard.press("ArrowRight");
+      await expect(
+        page.getByText(fill(p.announce.over, { title, stage: "Calificado" })),
+      ).toBeAttached();
+      await page.keyboard.press("Space");
+      await expect.poll(async () => (await dealState(dealId))?.stage).toBe("Calificado");
+      await expect(page.getByText(es.errors.records.stale)).toHaveCount(0);
+      await expect(
+        page.getByRole("dialog", { name: fill(p.lost.title, { stage: "Perdido" }) }),
+      ).toHaveCount(0);
+    }
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+});
+
+test.describe("the pipeline board on a touch screen", () => {
+  test.use({ viewport: { width: 800, height: 1024 }, hasTouch: true });
+
+  test("moves a deal with a long press and a drag", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "one 800 px touch run is enough");
+    test.setTimeout(120_000);
+    const title = `${tag} Toldo del almacén`;
+    const [dealId] = (await seedDeals([title], "Nuevo")) as [string];
+    await signIn(page, sales);
+    await page.goto("/crm/pipeline");
+    const from = card(page, title);
+    const target = column(page, "Calificado");
+    await expect(from).toBeVisible();
+    await from.scrollIntoViewIfNeeded();
+    const start = await from.boundingBox();
+    const end = await target.boundingBox();
+    if (!start || !end) throw new Error("no boxes");
+    const client = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", x: number, y: number) =>
+      client.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: type === "touchEnd" ? [] : [{ x: Math.round(x), y: Math.round(y) }],
+      });
+    const [x0, y0] = [start.x + start.width / 2, start.y + start.height / 2];
+    const [x1, y1] = [end.x + end.width / 2, end.y + 80];
+    await touch("touchStart", x0, y0);
+    // Longer than the sensor's delay (250 ms): the press lifts the card instead of scrolling.
+    await page.waitForTimeout(450);
+    for (let step = 1; step <= 15; step++) {
+      await touch("touchMove", x0 + ((x1 - x0) * step) / 15, y0 + ((y1 - y0) * step) / 15);
+    }
+    await touch("touchEnd", x1, y1);
+    await expect.poll(async () => (await dealState(dealId))?.stage).toBe("Calificado");
+    await expect(target.locator(`li[data-card="${title}"]`)).toBeVisible();
+  });
 });
 
 test.describe("my activities and the widgets", () => {
@@ -223,7 +341,11 @@ test.describe("my activities and the widgets", () => {
     await noHorizontalScroll(page);
     await page.context().clearCookies();
     await signIn(page, demoUser("warehouse"));
-    await expect(page.getByText(es.shell.dashboard.emptyTitle)).toBeVisible();
+    // The warehouse person reads no deals or activities: only the inventory's widget (stage 4a).
+    await expect(page.getByTestId("widget-low-stock")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 2, name: crmEs.widgets.myOverdue.title }),
+    ).toHaveCount(0);
     await expect(
       page.getByRole("heading", { level: 2, name: crmEs.widgets.openDeals.title }),
     ).toHaveCount(0);

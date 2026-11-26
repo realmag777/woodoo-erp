@@ -3,7 +3,12 @@
 // strategy (restore, compensate or refuse), plus the list of records changed after the
 // operation, which the undo would overwrite.
 import type { Tx } from "../db";
-import { requireAdapter, type AdapterRecord, type AdapterSource } from "../records/adapter";
+import {
+  requireAdapter,
+  type AdapterRecord,
+  type AdapterSource,
+  type UndoStrategy,
+} from "../records/adapter";
 import type { OperationRow } from "../records/operations";
 import { CUSTOM_COLUMN, customDiff } from "../records/values";
 import { CUSTOM_FIELD_KIND, CUSTOM_FIELD_SUBJECT } from "../custom-fields/types";
@@ -138,7 +143,7 @@ export async function buildUndoPlan(
   tx: Tx,
   adapters: AdapterSource,
   entries: readonly AuditEntry[],
-  operation: Pick<OperationRow, "kind">,
+  operation: Pick<OperationRow, "kind" | "id">,
 ): Promise<UndoPlan> {
   const removedValues = operation.kind === CUSTOM_FIELD_KIND;
   // Last change first; for a custom field operation the definition first, so a refused
@@ -182,6 +187,20 @@ export async function buildUndoPlan(
     if (locked) throw new ChangeError("undo_refused", { reason: locked, subject });
 
     const first = recordEntries[0] as AuditEntry;
+    if (first.action === "insert" && adapter.undoStrategy) {
+      // A model may compensate a creation instead of cancelling it (append-only stock moves get
+      // an opposite move linked to this operation, DIRECTRICES 3.5, 3.6).
+      const after = (recordEntries.at(-1) as AuditEntry).after ?? {};
+      const strategy = adapter.undoStrategy(record, {}, after, {
+        operationId: operation.id,
+        action: "insert",
+      });
+      if (strategy !== "restore") {
+        touched.set(key, new Set());
+        pushStrategy(requests, strategy, subject);
+        continue;
+      }
+    }
     if (first.action === "insert") {
       // A record that can be neither cancelled nor soft-deleted (a user's profile) stays.
       if (adapter.cancelsCreate === false) {
@@ -205,7 +224,9 @@ export async function buildUndoPlan(
       touchedFields.push(...Object.keys(keys).map(customFieldName));
     }
     touched.set(key, new Set(touchedFields));
-    const strategy = adapter.undoStrategy ? adapter.undoStrategy(record, before, after) : "restore";
+    const strategy = adapter.undoStrategy
+      ? adapter.undoStrategy(record, before, after, { operationId: operation.id, action: "update" })
+      : "restore";
     if (removedValues && subject !== CUSTOM_FIELD_SUBJECT) {
       // The values a field's hard delete removed (unset_custom changes nothing but `custom`):
       // they go back even into a soft-deleted record, and only on this path (planner).
@@ -221,16 +242,26 @@ export async function buildUndoPlan(
       });
     } else if (strategy === "restore") {
       requests.push({ op: "restore", subject, id: recordId, values: restored });
-    } else if ("refuse" in strategy) {
-      throw new ChangeError("undo_refused", { reason: strategy.refuse, subject });
     } else {
-      const parsed = changeSetSchema.parse(strategy.compensate);
-      for (const item of parsed.items) {
-        requests.push({ ...item, subject: item.subject ?? parsed.subject } as PlanRequest);
-      }
+      pushStrategy(requests, strategy, subject);
     }
   }
   return { requests, touched, titles };
+}
+
+/** A refusal throws; a compensation adds its change set's items (validated like any input). */
+function pushStrategy(
+  requests: PlanRequest[],
+  strategy: Exclude<UndoStrategy, "restore">,
+  subject: string,
+): void {
+  if ("refuse" in strategy) {
+    throw new ChangeError("undo_refused", { reason: strategy.refuse, subject });
+  }
+  const parsed = changeSetSchema.parse(strategy.compensate);
+  for (const item of parsed.items) {
+    requests.push({ ...item, subject: item.subject ?? parsed.subject } as PlanRequest);
+  }
 }
 
 /**

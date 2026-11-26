@@ -16,7 +16,8 @@ import {
   TABLE_ALIAS,
 } from "../fields/registry";
 import { Fragment, ident, join, sql } from "../fields/sql";
-import type { ResolvedField } from "../fields/types";
+import { hasOptionSource } from "../fields/option-sources";
+import type { ChoiceOption, OptionSource, ResolvedField } from "../fields/types";
 import { checkValue, isEmptyValue, issueParams, type ValidationKey } from "../fields/validate";
 import type {
   AdapterRecord,
@@ -31,10 +32,16 @@ import { RecordError } from "../records/errors";
 import { CUSTOM_COLUMN, isBag } from "../records/values";
 
 import { runQuery } from "./query";
-import { canCreate, canDelete, idColumnOf } from "./registry";
+import { canCreate, canDelete, canUpdate, idColumnOf } from "./registry";
 import type { ModelDefinition } from "./types";
 
 const ID_ALIAS = "__id";
+const VERSION_ALIAS = "__version";
+
+/** The version of a row: `updated_at` in microseconds since the epoch, independent of time zones. */
+export function versionExpression(alias: string): Fragment {
+  return sql`((extract(epoch from ${ident(alias, "updated_at")}) * 1000000)::bigint)::text`;
+}
 
 export interface ModelAdapterOptions {
   /** Built-in fields, resolved (the model registry provides them). */
@@ -45,6 +52,11 @@ export interface ModelAdapterOptions {
    * rules as the built-in fields (DIRECTRICES 11.3).
    */
   readonly customFields?: (tx: Tx) => Promise<readonly ResolvedField[]>;
+  /**
+   * The options of a named source (core/fields/option-sources.ts), read in the write's
+   * transaction: choice fields with `optionsFrom` are validated against them.
+   */
+  readonly optionSource?: (tx: Tx, source: OptionSource) => Promise<readonly ChoiceOption[]>;
 }
 
 type Row = Record<string, unknown>;
@@ -84,6 +96,11 @@ export function createModelAdapter(
   const writableByKey = new Map(
     options.fields.filter((field) => field.writable).map((field) => [field.key, field]),
   );
+  const writableByColumn = new Map(
+    [...writableByKey.values()]
+      .filter((field) => field.storage.kind === "column")
+      .map((field) => [(field.storage as { column: string }).column, field]),
+  );
   // Columns that are not fields (e.g. JSONB settings), validated by their own parse.
   const dataColumns = new Map(Object.entries(definition.dataColumns ?? {}));
   const ownedColumns = new Set([
@@ -106,6 +123,7 @@ export function createModelAdapter(
         (column) => sql`${ident(TABLE_ALIAS, column)} as ${ident(column)}`,
       ),
       sql`${ident(TABLE_ALIAS, "custom")} as ${ident("custom")}`,
+      sql`${versionExpression(TABLE_ALIAS)} as ${ident(VERSION_ALIAS)}`,
       ...(definition.softDelete
         ? [sql`to_jsonb(${ident(TABLE_ALIAS, "deleted_at")}) #>> '{}' as ${ident("deleted_at")}`]
         : []),
@@ -128,6 +146,7 @@ export function createModelAdapter(
       values,
       deleted: definition.softDelete && row.deleted_at !== null && row.deleted_at !== undefined,
       ...(typeof title === "string" && title !== "" ? { title } : {}),
+      ...(typeof row[VERSION_ALIAS] === "string" ? { version: row[VERSION_ALIAS] } : {}),
     };
   }
 
@@ -205,8 +224,11 @@ export function createModelAdapter(
         customPatch[key] = isEmptyValue(check.value) || check.value === false ? null : check.value;
     };
 
-    for (const [key, raw] of Object.entries(input as Record<string, unknown>)) {
-      // Stored form (a planned write checked again at apply): `custom` as a per-key patch.
+    for (const [name, raw] of Object.entries(input as Record<string, unknown>)) {
+      // Stored form (a planned write checked again at apply): a column names its field.
+      const columnField = context?.stored ? writableByColumn.get(name) : undefined;
+      const key = columnField ? columnField.key : name;
+      // Stored form: `custom` as a per-key patch.
       if (key === CUSTOM_COLUMN && isBag(raw)) {
         for (const [customKey, value] of Object.entries(raw)) takeCustom(customKey, value);
         continue;
@@ -218,11 +240,18 @@ export function createModelAdapter(
         else issues.push(...parsed.issues);
         continue;
       }
-      const field = writableByKey.get(key);
-      if (!field) {
+      const declared = writableByKey.get(key);
+      if (!declared) {
         takeCustom(key, raw);
         continue;
       }
+      // Options from a source: those of this transaction (none without them: nothing passes).
+      const field = hasOptionSource(declared)
+        ? ({
+            ...declared,
+            options: context?.sourcedOptions?.get(declared.key) ?? [],
+          } as ResolvedField)
+        : declared;
       const check = checkValue(field, raw);
       if (!check.ok) {
         invalid(field, check.key ?? "invalid");
@@ -239,7 +268,12 @@ export function createModelAdapter(
 
     if (mode === "create") {
       for (const field of writableByKey.values()) {
-        if (field.required && !Object.hasOwn(input, field.key)) {
+        const given =
+          Object.hasOwn(input, field.key) ||
+          (context?.stored === true &&
+            field.storage.kind === "column" &&
+            Object.hasOwn(input, field.storage.column));
+        if (field.required && !given) {
           issues.push({ field: field.key, messageKey: "validation.required" });
         }
       }
@@ -265,6 +299,8 @@ export function createModelAdapter(
     : sql``;
   const byId = (id: string) => sql`${ident(TABLE_ALIAS, idColumn)} = ${id}::uuid`;
   const unsupported = () => new RecordError("unsupported", { subject: definition.subject });
+  // Append-only: nothing changes a written record (the database has no update grant either).
+  const appendOnly = !canUpdate(definition);
 
   function markDeleted(tx: Tx, id: string): Promise<AdapterRecord | null> {
     if (!definition.softDelete) return Promise.reject(unsupported());
@@ -282,14 +318,26 @@ export function createModelAdapter(
     statusDef?.type === "choice" && statusDef.options.some((o) => o.value === "cancelled");
 
   const loadCustomFields = options.customFields;
+  const loadOptions = options.optionSource;
+  const sourced = options.fields.filter(hasOptionSource);
+  async function prepare(tx: Tx): Promise<ValidationContext> {
+    const sourcedOptions = new Map<string, readonly ChoiceOption[]>();
+    if (loadOptions) {
+      for (const field of sourced) {
+        sourcedOptions.set(field.key, await loadOptions(tx, field.optionsFrom));
+      }
+    }
+    return {
+      ...(loadCustomFields ? { customFields: await loadCustomFields(tx) } : {}),
+      ...(sourced.length > 0 ? { sourcedOptions } : {}),
+    };
+  }
   const adapter: ModelAdapter = {
     subject: definition.subject,
     validate,
     ...(definition.selfEdit ? { selfFields: definition.selfEdit.fields } : {}),
     ...(definition.serviceWrites ? { internalOnly: true } : {}),
-    ...(loadCustomFields
-      ? { prepare: async (tx: Tx) => ({ customFields: await loadCustomFields(tx) }) }
-      : {}),
+    ...(loadCustomFields || sourced.length > 0 ? { prepare } : {}),
     async read(tx, ids, readOptions) {
       if (ids.length === 0) return [];
       const rows = await runQuery<Row>(
@@ -333,6 +381,7 @@ export function createModelAdapter(
       return record as AdapterRecord;
     },
     update(tx, id, patch) {
+      if (appendOnly) return Promise.reject(unsupported());
       checkOwned(patch);
       if (Object.keys(patch).length === 0) {
         return one(
@@ -351,6 +400,7 @@ export function createModelAdapter(
       return markDeleted(tx, id);
     },
     restore(tx, id, columns) {
+      if (appendOnly) return Promise.reject(unsupported());
       checkOwned(columns);
       return one(
         tx,
@@ -372,6 +422,8 @@ export function createModelAdapter(
       return markDeleted(tx, id);
     },
     cancelsCreate: definition.softDelete || cancelsByStatus,
+    ...(appendOnly ? { appendOnly: true } : {}),
+    ...(canCreate(definition) ? {} : { creatable: false }),
     cancelSoftDeletes: definition.softDelete && !cancelsByStatus,
     ...(definition.lockedReason ? { lockedReason: definition.lockedReason } : {}),
     ...(definition.undoStrategy ? { undoStrategy: definition.undoStrategy } : {}),

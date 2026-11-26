@@ -15,7 +15,7 @@ import type { Engine } from "@/core/engine";
 import { ident, join, sql } from "@/core/fields/sql";
 import type { ResolvedField } from "@/core/fields/types";
 import { runQuery } from "@/core/models/query";
-import { canCreate, canDelete, idColumnOf } from "@/core/models/registry";
+import { canCreate, canDelete, canUpdate, idColumnOf } from "@/core/models/registry";
 import type { ModelDefinition } from "@/core/models/types";
 import { coreCapabilityDefaults, roles, type PermissionLevel, type Role } from "@/core/permissions";
 import { asSystem, createTestUser, type TestUser } from "@/tests/helpers/db";
@@ -50,8 +50,9 @@ export function expectedAccess(definition: ModelDefinition, role: Role): Record<
     get: level >= rank.read,
     export: level >= rank.read,
     create: level >= rank.write && canCreate(definition),
-    // A model written only through its own service refuses the generic paths, admin included.
-    update: level >= rank.write && !definition.serviceWrites,
+    // A model written only through its own service refuses the generic paths, admin included;
+    // an append-only model (stock moves) is never updated by anyone.
+    update: level >= rank.write && !definition.serviceWrites && canUpdate(definition),
     delete: level >= rank.delete && canDelete(definition),
   };
 }
@@ -66,7 +67,8 @@ export function expectedDatabase(definition: ModelDefinition, role: Role) {
   return {
     read: level >= rank.read,
     create: level >= rank.write,
-    update: level >= rank.write,
+    // Append-only: no update policy and no update grant at all.
+    update: level >= rank.write && canUpdate(definition),
     softDelete: level >= rank.delete,
   };
 }

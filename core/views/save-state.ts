@@ -11,6 +11,8 @@ export interface SaveFormState {
   readonly recordId?: string;
   /** Changes on every completed save, so the form reacts to each one. */
   readonly savedAt?: number;
+  /** The record's version after the save, carried by the next save (stale-write check). */
+  readonly version?: string;
 }
 
 export const initialSaveState: SaveFormState = { status: "idle" };
@@ -47,7 +49,21 @@ export type DeleteState =
   | { readonly status: "deleted"; readonly operationId: string }
   | { readonly status: "error"; readonly message: string };
 
+/** A record an applied undo wrote, with its version after it (core/views/record/written.ts). */
+export interface WrittenRecordView {
+  readonly subject: string;
+  readonly id: string;
+  /** `create` for a compensating record (e.g. an opposite stock move). */
+  readonly action: "create" | "update" | "delete" | "restore" | "cancel";
+  readonly version?: string;
+}
+
 export interface ApplyUndoState {
   readonly status: "applied" | "error";
   readonly message: string;
+  /**
+   * The records the undo wrote (applied only): what the page shows can follow at once — a form's
+   * version, a board's card — before the refresh lands, so the next save is not refused as stale.
+   */
+  readonly records?: readonly WrittenRecordView[];
 }

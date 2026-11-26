@@ -203,6 +203,21 @@ describe("planning", () => {
     expect(plan.planned[0]?.preview).toMatchObject({ changedSinceLoaded: true, title: "A" });
   });
 
+  it("flags a record whose version differs from the one the caller saw", async () => {
+    const versioned = createAdapterRegistry([
+      memoryAdapter("t_v", [{ ...record(A, { name: "A", qty: 7 }), version: "2" }]),
+    ]);
+    const request = (expectedVersion: string) =>
+      planRequests(
+        tx,
+        versioned,
+        [{ op: "update", subject: "t_v", id: A, patch: { qty: 9 }, expectedVersion }],
+        { lock: false, strict: true },
+      );
+    expect((await request("1")).planned[0]?.preview.changedSinceLoaded).toBe(true);
+    expect((await request("2")).planned[0]?.preview.changedSinceLoaded).toBeUndefined();
+  });
+
   it("re-checks a planned update against its preview-time values", () => {
     expect(
       requestOf({ op: "update", subject: "t_x", id: A, patch: { qty: 2 }, before: { qty: 1 } }),
@@ -212,6 +227,14 @@ describe("planning", () => {
       id: A,
       patch: { qty: 2 },
       expected: { qty: 1 },
+      // Stored values (by column): the model validates them as such.
+      stored: true,
+    });
+    expect(requestOf({ op: "create", subject: "t_x", values: { qty: 2 } })).toEqual({
+      op: "create",
+      subject: "t_x",
+      values: { qty: 2 },
+      stored: true,
     });
     const restore = { op: "restore", subject: "t_x", id: A, values: {} } as const;
     expect(requestOf(restore)).toBe(restore);
@@ -244,7 +267,7 @@ describe("planning", () => {
 });
 
 describe("undo planning", () => {
-  const save = { kind: "save" };
+  const save = { kind: "save", id: "6b0f0000-0000-4000-8000-0000000000aa" };
   const operation = (overrides: Partial<OperationRow>): OperationRow => ({
     id: A,
     kind: "bulk",
@@ -344,6 +367,54 @@ describe("undo planning", () => {
       save,
     );
     expect(plan.requests).toEqual([{ op: "update", subject: "t_x", id: A, patch: { qty: 11 } }]);
+  });
+
+  it("compensates a creation when the model's strategy says so, and tells it the operation", async () => {
+    const seen: unknown[] = [];
+    const strategy = (
+      current: AdapterRecord,
+      before: Record<string, unknown>,
+      after: Record<string, unknown>,
+      context: { operationId: string; action: string },
+    ): UndoStrategy => {
+      seen.push({ before, after, context });
+      return {
+        compensate: {
+          subject: "t_x",
+          items: [{ op: "create", values: { qty: -Number(after.qty), reverses: current.id } }],
+        },
+      };
+    };
+    const adapters = createAdapterRegistry([
+      memoryAdapter("t_x", [record(A, { qty: 3 })], { undoStrategy: strategy }),
+    ]);
+    const plan = await buildUndoPlan(
+      tx,
+      adapters,
+      [entry(1, A, "insert", null, { qty: 3 }, ["qty"])],
+      save,
+    );
+    expect(plan.requests).toEqual([
+      { op: "create", subject: "t_x", values: { qty: -3, reverses: A } },
+    ]);
+    expect(seen).toEqual([
+      { before: {}, after: { qty: 3 }, context: { operationId: save.id, action: "insert" } },
+    ]);
+    // No field is written back, so there is nothing an undo would overwrite.
+    expect([...(plan.touched.get(`t_x:${A}`) ?? [])]).toEqual([]);
+  });
+
+  it("still cancels a creation when the strategy answers restore", async () => {
+    const adapters = createAdapterRegistry([
+      memoryAdapter("t_x", [record(A, { qty: 3 })], { undoStrategy: () => "restore" }),
+    ]);
+    const plan = await buildUndoPlan(
+      tx,
+      adapters,
+      [entry(1, A, "insert", null, { qty: 3 }, ["qty"])],
+      save,
+    );
+    expect(plan.requests).toEqual([{ op: "cancel_create", subject: "t_x", id: A }]);
   });
 
   it.each([

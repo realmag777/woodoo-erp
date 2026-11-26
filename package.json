@@ -27,6 +27,7 @@
     "db:seed-users": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx scripts/seed-users.mts",
     "db:seed-modules": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx scripts/db/seed-modules.mts",
     "env:local": "node scripts/env-local.mjs",
+    "storage:cleanup": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx scripts/storage/cleanup-uploads.mts",
     "security": "npm run security:secrets && npm run security:audit && npm run security:tests",
     "security:secrets": "node scripts/security/secrets.mts",
     "security:audit": "node scripts/security/audit.mts",

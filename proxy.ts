@@ -12,7 +12,13 @@ import { logger } from "@/core/log-core";
 import { coreModels } from "@/core/models/core";
 import { createProxyModuleStates } from "@/core/modules/proxy-states";
 import { resolveModuleRoute } from "@/core/modules/routes";
-import { contentSecurityPolicy, createNonce, runtimeMode } from "@/core/security/headers";
+import {
+  contentSecurityPolicy,
+  createNonce,
+  FILE_RESPONSE_POLICY,
+  runtimeMode,
+  servesUploadedFiles,
+} from "@/core/security/headers";
 import { modules } from "@/modules";
 
 // Base paths of the core models' record pages (`<recordPath>/<uuid>`).
@@ -76,7 +82,11 @@ export async function proxy(request: NextRequest) {
             request: { headers: requestHeaders },
           })
         : NextResponse.next({ request: { headers: requestHeaders } });
-  response.headers.set("Content-Security-Policy", csp);
+  // A route serving uploaded files keeps its stricter policy (nothing loads, sandboxed).
+  response.headers.set(
+    "Content-Security-Policy",
+    servesUploadedFiles(pathname) ? FILE_RESPONSE_POLICY : csp,
+  );
   for (const { name, value, options } of session.cookies)
     response.cookies.set(name, value, options);
   // Responses that set session cookies must not be cached anywhere (@supabase/ssr headers).

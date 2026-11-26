@@ -10,6 +10,8 @@ export interface Written {
   readonly subject: string;
   readonly id: string;
   readonly action: RecordAction;
+  /** The record's version after the write. */
+  readonly version?: string;
 }
 
 const actions: Record<PlannedItem["op"], RecordAction> = {
@@ -27,6 +29,7 @@ export async function writeItem(
   tx: Tx,
   adapters: AdapterSource,
   item: PlannedItem,
+  options: { readonly undo?: boolean } = {},
 ): Promise<Written | null> {
   const adapter = requireAdapter(adapters, item.subject);
   let record: AdapterRecord | null;
@@ -35,7 +38,9 @@ export async function writeItem(
       record = await adapter.update(tx, item.id, item.patch);
       break;
     case "create":
-      record = await adapter.insert(tx, item.values);
+      // An undo creates records only to compensate (a model's undo strategy, e.g. an opposite
+      // stock move): allowed where the generic create is off.
+      record = await adapter.insert(tx, item.values, { internal: options.undo === true });
       break;
     case "delete":
       record = await adapter.softDelete(tx, item.id);
@@ -56,5 +61,11 @@ export async function writeItem(
       });
       break;
   }
-  return record ? { subject: item.subject, id: record.id, action: actions[item.op] } : null;
+  if (!record) return null;
+  return {
+    subject: item.subject,
+    id: record.id,
+    action: actions[item.op],
+    ...(record.version ? { version: record.version } : {}),
+  };
 }

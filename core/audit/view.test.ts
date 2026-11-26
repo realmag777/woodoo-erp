@@ -75,6 +75,11 @@ describe("audit rows in words", () => {
   it("labels known kinds and statuses, and shows unknown ones as they are", () => {
     expect(kindLabel("save", context)).toBe("Guardado");
     expect(kindLabel("crm_merge", context)).toBe("crm_merge");
+    // A module's kind from the module's catalog.
+    const withModule = {
+      t: (key: string) => (key === "inventory.kinds.inventory_adjust" ? "Ajuste" : key),
+    };
+    expect(kindLabel("inventory_adjust", withModule)).toBe("Ajuste");
     expect(statusLabel("undone", context)).toBe("deshecha");
     expect(statusLabel("weird", context)).toBeNull();
     expect(statusLabel(null, context)).toBeNull();
