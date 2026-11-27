@@ -11,6 +11,7 @@ Depends on `sales` (and through it `crm`, `inventory`). SPEC "Module: Facturaci�
 - `invoicing.invoice.overdue`: status computed on read; the event is a stub (or emitted by a daily job in stage 8). Drop "emitted when first detected on read/scan".
 - Keep: the 20-parallel-issue numbering test and the issued-invoice lock trigger.
 - Reuse the stage-5 PDF template. Full e2e on desktop; mobile/tablet layout + smoke.
+- **Split into two tasks:** **6a** — invoice + lines models, counters and gap-free numbering on issue (`invoicing_issue` capability), customer snapshot, issued-invoice lock (trigger + `lockedReason` + undo refused), invoice from an order (+ `sales.order.locked_reason`), manual invoices, PDF, events `issued`, list/record UI, the 2.6a counter carry-over. **6b** — payments (partial → paid), computed overdue, rectifying invoice (series R, negative copy), dashboard widget, customer tab "Facturas", timeline entry if cheap, seed, the e2e flow end to end.
 
 ## Decisions already made
 
