@@ -159,9 +159,9 @@ The shared foundation of WooDoo. It knows nothing about specific modules (DIRECT
   `app.valid_tax_rates` / `app.valid_invoice_series` (the same rules as `settings/rules.ts`).
   Every signed-in actor reads it; writing needs the `settings` capability and write on
   `core.settings` (admin), never a key (`core.settings` is refused to keys by name, like
-  `core.user`). A guard keeps invoice counters (`next_number`, kept by invoicing in stage 6)
-  from going down and numbered series from disappearing — an undo included; system jobs are
-  exempt. `app.default_language()` gives guests (role `anon`) the default language. Audited.
+  `core.user`). A series says how a number looks (code, prefix, padding, rectifying, active);
+  its counters belong to invoicing (`app.invoicing_series_counters`, stage 6a —
+  `20261206120000_core_invoice_series_counters.sql` dropped `next_number`). `app.default_language()` gives guests (role `anon`) the default language. Audited.
 - `fields/tax-id.ts` — Spanish NIF / NIE / CIF format and check character (a demo validator,
   9.4); text fields take it with `format: "es_tax_id"` (validation key `invalidTaxId`, value
   stored normalised).
@@ -181,7 +181,7 @@ The shared foundation of WooDoo. It knows nothing about specific modules (DIRECT
   claims `system`: no permission, no operation, and the audit trigger refuses the write.
 - `settings/` — `model.ts` (`core.settings`), `rules.ts` (tax rates, series, invoice number
   format; shared with the browser), `service.ts` (read, `canChangeSettings`, `saveTaxRates`,
-  `saveInvoiceSeries` keeping counters), `logo.ts` (upload, read, the response of
+  `saveInvoiceSeries`), `logo.ts` (upload, read, the response of
   `/api/settings/logo`), `language.ts` (the default language, cached per request),
   `sections.ts` (the core's entries of the slot `settings.sections`), `view.ts` (localized
   results for the server actions) and `components/` (navigation, editors, logo card).
@@ -452,6 +452,16 @@ Generic additions made with the sales module, none of them module-specific:
 - Generated access suite: a `serviceWrites` model is refused the generic delete too (like its
   update); seeders for an order (its number comes from the database) and an order line (a sourced
   tax rate).
+
+## What the fourth module needs from the core (stage 6a)
+
+- `views/record/record-view.tsx`: a record whose model's `lockedReason` answers (an issued
+  invoice, a validated delivery note) is shown read-only — no form inputs, no delete, no image
+  upload — with the reason as a notice; the record service and undo refuse it anyway.
+- Invoice numbering has one source of truth: invoicing's counters, per series code and year.
+  The settings' invoice series no longer carry `next_number` (the counter guard,
+  `checkCountersKept` and the "reload" of the Invoice series page are gone): removing or
+  renaming a series loses no counter, and a number text already used is refused when issuing.
 
 ## Documents, a module's own filters (stage 5b)
 

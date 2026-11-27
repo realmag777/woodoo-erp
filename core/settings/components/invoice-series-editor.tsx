@@ -3,8 +3,8 @@
 // Invoice series (DIRECTRICES 9.2, docs/design.md 11.8, 13.5): one card per series — code,
 // prefix with the year tokens, digits, rectifying, active — with an example of its first number
 // this year. The whole list is saved at once (one operation, "Undo" in the toast). Numbering
-// itself belongs to invoicing (stage 6): a series that already numbered invoices cannot be
-// removed here, only deactivated. Checked with the server's own rules (core/settings/rules.ts).
+// itself belongs to invoicing, which keeps its counters per series code and year. Checked with the
+// server's own rules (core/settings/rules.ts).
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -19,13 +19,7 @@ import { Switch } from "@/core/ui/switch";
 import type { ApplyUndoAction, PreviewUndoAction } from "@/core/views/record/undo-dialog";
 import { useFocusFirstInvalid } from "@/core/views/use-focus-first-invalid";
 
-import {
-  checkInvoiceSeries,
-  formatInvoiceNumber,
-  seriesCountersOf,
-  type InvoiceSeries,
-  type SeriesCounters,
-} from "../rules";
+import { checkInvoiceSeries, formatInvoiceNumber, type InvoiceSeries } from "../rules";
 import type { SettingsSaveState } from "../view-types";
 
 import { IssueText, issuesByPath, useIssueText } from "./issues";
@@ -38,8 +32,6 @@ interface Row {
   readonly padding: string;
   readonly rectifying: boolean;
   readonly active: boolean;
-  /** It has numbered invoices: it stays (deactivate it instead). */
-  readonly numbered: boolean;
 }
 
 /** Keys of the rows on screen: by position at first, a counter for rows added later. */
@@ -53,7 +45,6 @@ function rowsOf(series: readonly InvoiceSeries[]): Row[] {
     padding: String(item.padding),
     rectifying: item.rectifying,
     active: item.active,
-    numbered: Object.keys(item.next_number).length > 0,
   }));
 }
 
@@ -67,8 +58,7 @@ export function InvoiceSeriesEditor({
   series: readonly InvoiceSeries[];
   /** The current year, for the example numbers. */
   year: number;
-  /** `loaded`: the counters on screen; a stale page gets `reload` back instead of a failure. */
-  save: (series: InvoiceSeries[], loaded: SeriesCounters) => Promise<SettingsSaveState>;
+  save: (series: InvoiceSeries[]) => Promise<SettingsSaveState>;
   previewUndo: PreviewUndoAction;
   applyUndo: ApplyUndoAction;
 }) {
@@ -80,29 +70,12 @@ export function InvoiceSeriesEditor({
   const focusFirstInvalid = useFocusFirstInvalid(formRef);
   const [rows, setRows] = React.useState<Row[]>(() => rowsOf(series));
   // New series from the server (after a save or an undo) replace the rows; the undo dialog
-  // stays mounted, so the toast's "Undo" still opens it. After a reload (invoicing numbered a
-  // series while the page was open) the person's edits stay, with the numbered flags renewed.
+  // stays mounted, so the toast's "Undo" still opens it.
   const seriesKey = JSON.stringify(series);
   const [loaded, setLoaded] = React.useState(seriesKey);
-  const [reloading, setReloading] = React.useState(false);
   if (loaded !== seriesKey) {
     setLoaded(seriesKey);
-    if (reloading) {
-      setReloading(false);
-      const numbered = new Set(
-        series.filter((item) => Object.keys(item.next_number).length > 0).map((item) => item.code),
-      );
-      setRows((list) => {
-        const kept = list.map((row) => ({ ...row, numbered: numbered.has(row.code) }));
-        // A series numbered meanwhile stays: back on the list if it was removed here.
-        const missing = rowsOf(series)
-          .filter((row) => row.numbered && !kept.some((other) => other.code === row.code))
-          .map((row) => ({ ...row, key: `reloaded-${row.code}` }));
-        return [...kept, ...missing];
-      });
-    } else {
-      setRows(rowsOf(series));
-    }
+    setRows(rowsOf(series));
   }
   const [state, setState] = React.useState<SettingsSaveState>({ status: "idle" });
   const [pending, startTransition] = React.useTransition();
@@ -120,8 +93,6 @@ export function InvoiceSeriesEditor({
       padding: /^\d+$/.test(row.padding.trim()) ? Number(row.padding) : Number.NaN,
       rectifying: row.rectifying,
       active: row.active,
-      // Counters are the server's: it keeps each series' own (core/settings/service.ts).
-      next_number: {},
     }));
     const check = checkInvoiceSeries(list);
     if (!check.ok) {
@@ -130,12 +101,8 @@ export function InvoiceSeriesEditor({
       return;
     }
     startTransition(async () => {
-      const result = await save(check.value, seriesCountersOf(series));
+      const result = await save(check.value);
       setState(result);
-      if (result.reload) {
-        setReloading(true);
-        router.refresh();
-      }
       if (result.status === "error") focusFirstInvalid();
       if (result.status === "saved" && result.operationId) {
         offer(t("saved"), result.operationId);
@@ -181,7 +148,6 @@ export function InvoiceSeriesEditor({
                       value={row.code}
                       maxLength={4}
                       autoCapitalize="characters"
-                      readOnly={row.numbered}
                       aria-invalid={issues[at("code")] ? true : undefined}
                       aria-describedby={id("code-error")}
                       onChange={(event) =>
@@ -244,16 +210,13 @@ export function InvoiceSeriesEditor({
                     size="sm"
                     className="ms-auto"
                     aria-label={t("remove", { name })}
-                    disabled={row.numbered || rows.length === 1}
+                    disabled={rows.length === 1}
                     onClick={() => setRows((list) => list.filter((other) => other.key !== row.key))}
                   >
                     <Trash2 aria-hidden="true" />
                     {t("removeShort")}
                   </Button>
                 </div>
-                {row.numbered ? (
-                  <p className="text-xs text-muted-foreground">{t("numbered")}</p>
-                ) : null}
               </fieldset>
             </li>
           );
@@ -274,7 +237,6 @@ export function InvoiceSeriesEditor({
               padding: "4",
               rectifying: false,
               active: true,
-              numbered: false,
             },
           ])
         }

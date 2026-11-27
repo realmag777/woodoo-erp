@@ -9,11 +9,13 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import es from "../messages/es.json";
 import crmEs from "../modules/crm/i18n/es.json";
 import invEs from "../modules/inventory/i18n/es.json";
+import billEs from "../modules/invoicing/i18n/es.json";
 import salesEs from "../modules/sales/i18n/es.json";
 
 import { closeHelpers, demoUser, signIn } from "./helpers/auth";
 import { seeded } from "./helpers/crm";
 import { seededProducts } from "./helpers/inventory";
+import { seededInvoices } from "./helpers/invoicing";
 import { seededDeliveries, seededOrders } from "./helpers/sales";
 
 const sh = es.shell;
@@ -231,6 +233,47 @@ const salesScreens: Screen[] = [
   },
 ];
 
+// An issued invoice's reference is its number (F<year>-NNNN); a draft's a provisional one.
+const invoiceNumber = /^F\d{4}-\d{4,}$/;
+const draftReference = /^#[0-9A-F]{8}$/;
+
+const invoicingScreens: Screen[] = [
+  {
+    name: "invoices",
+    path: "/invoicing/invoices",
+    heading: billEs.invoice.plural,
+    actions: listActions,
+  },
+  {
+    name: "a draft invoice",
+    path: `/invoicing/invoices/${seededInvoices.draft}`,
+    heading: draftReference,
+    actions: (page) => [
+      button(page, billEs.issue.action),
+      link(page, billEs.pdf.download),
+      ...save(page),
+    ],
+  },
+  {
+    name: "a draft invoice's lines",
+    path: `/invoicing/invoices/${seededInvoices.draft}?tab=lines`,
+    heading: draftReference,
+    actions: (page) => [button(page, billEs.lines.add)],
+  },
+  {
+    name: "an issued invoice",
+    path: `/invoicing/invoices/${seededInvoices.issued}`,
+    heading: invoiceNumber,
+    actions: (page) => [link(page, billEs.pdf.download), page.getByText(billEs.locks.issued)],
+  },
+  {
+    name: "a new invoice",
+    path: "/invoicing/invoices/new",
+    heading: fill(v.create.title, { model: billEs.invoice.singular }),
+    actions: save,
+  },
+];
+
 const settingsScreens: Screen[] = [
   { name: "settings", path: "/settings", heading: es.settings.title },
   { name: "profile", path: "/settings/profile", heading: s.profile.title, actions: save },
@@ -279,6 +322,7 @@ test.describe("layout and smoke", { tag: ["@mobile", "@tablet"] }, () => {
     await navigateByDrawer(page, invEs.menu.lowStock, invEs.lowStock.title);
     await navigateByDrawer(page, salesEs.menu.orders, salesEs.order.plural);
     await navigateByDrawer(page, salesEs.menu.deliveries, salesEs.delivery.plural);
+    await navigateByDrawer(page, billEs.menu.invoices, billEs.invoice.plural);
     await navigateByDrawer(page, sh.menu.settings, es.settings.title);
     await navigateByDrawer(
       page,
@@ -297,6 +341,10 @@ test.describe("layout and smoke", { tag: ["@mobile", "@tablet"] }, () => {
 
   test("the sales screens", async ({ page }) => {
     for (const screen of salesScreens) await checkScreen(page, screen);
+  });
+
+  test("the invoicing screens", async ({ page }) => {
+    for (const screen of invoicingScreens) await checkScreen(page, screen);
   });
 
   test("the settings screens and the audit log", async ({ page }) => {

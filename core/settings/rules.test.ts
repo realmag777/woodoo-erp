@@ -2,13 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   basisPointsOf,
-  checkCountersKept,
   checkInvoiceSeries,
   checkTaxRates,
   formatInvoiceNumber,
   percentOf,
-  sameSeriesCounters,
-  seriesCountersOf,
   type InvoiceSeries,
   type TaxRate,
 } from "./rules";
@@ -26,7 +23,6 @@ const series = (code: string, extra: Partial<InvoiceSeries> = {}): InvoiceSeries
   padding: 4,
   rectifying: false,
   active: true,
-  next_number: {},
   ...extra,
 });
 
@@ -110,17 +106,18 @@ describe("tax rates", () => {
 describe("invoice series", () => {
   it("accepts F and a rectifying R, normalising code and prefix", () => {
     const check = checkInvoiceSeries([
-      series("F"),
+      { ...series("F"), next_number: { "2026": 3 } },
       { ...series("r"), prefix: " R{YYYY}- ", rectifying: true },
     ]);
     expect(check.ok).toBe(true);
     if (check.ok) {
       expect(check.value[1]).toMatchObject({ code: "R", prefix: "R{YYYY}-" });
-      expect(check.value[0]?.next_number).toEqual({});
+      // Counters are invoicing's: an old `next_number` sent by a stale page is dropped.
+      expect(Object.keys(check.value[0] ?? {})).not.toContain("next_number");
     }
   });
 
-  it("checks codes, prefixes, padding, counters and that an ordinary series is active", () => {
+  it("checks codes, prefixes, padding and that an ordinary series is active", () => {
     expect(keysOf(checkInvoiceSeries([series("F"), series("F")]))).toEqual([
       "invoice_series.1.code:settings.errors.codeTaken",
     ]);
@@ -141,10 +138,6 @@ describe("invoice series", () => {
       ]);
     }
     expect(
-      keysOf(checkInvoiceSeries([{ ...series("F"), next_number: { "26": 1, "2026": 0 } }])),
-    ).toEqual(["invoice_series.0.next_number:settings.errors.invalid"]);
-    expect(checkInvoiceSeries([{ ...series("F"), next_number: { "2026": 15 } }]).ok).toBe(true);
-    expect(
       keysOf(
         checkInvoiceSeries([series("F", { active: false }), series("R", { rectifying: true })]),
       ),
@@ -156,28 +149,6 @@ describe("invoice series", () => {
     expect(keysOf(checkInvoiceSeries({ code: "F" }))).toEqual([
       "invoice_series:settings.errors.invalid",
     ]);
-  });
-
-  it("keeps counters exactly as stored and keeps numbered series", () => {
-    const stored = [series("F", { next_number: { "2026": 4 } }), series("R")];
-    expect(checkCountersKept([series("F", { next_number: { "2026": 4 } })], stored)).toEqual([]);
-    expect(
-      checkCountersKept([series("F", { next_number: { "2026": 5 } }), series("R")], stored),
-    ).toEqual([
-      { field: "invoice_series.0.next_number", messageKey: "settings.errors.countersFixed" },
-    ]);
-    expect(checkCountersKept([series("R")], stored)).toEqual([
-      {
-        field: "invoice_series",
-        messageKey: "settings.errors.seriesNumbered",
-        params: { code: "F" },
-      },
-    ]);
-    // A new record (nothing stored): no series may come with counters.
-    expect(
-      checkCountersKept([series("F", { next_number: { "2026": 1 } })], undefined),
-    ).toHaveLength(1);
-    expect(checkCountersKept([series("F")], undefined)).toEqual([]);
   });
 
   it("formats numbers with the year tokens and the padding", () => {
@@ -195,22 +166,5 @@ describe("helpers", () => {
     expect(basisPointsOf(0.07)).toBe(7);
     expect(basisPointsOf(5.555)).toBeNull();
     expect(basisPointsOf(Number.NaN)).toBeNull();
-  });
-});
-
-describe("series counter snapshots (a page's view of the numbering)", () => {
-  const f = { code: "F", next_number: { "2026": 3 } } as unknown as InvoiceSeries;
-  const r = { code: "R", next_number: {} } as unknown as InvoiceSeries;
-
-  it("names every series with its counters", () => {
-    expect(seriesCountersOf([f, r])).toEqual({ F: { "2026": 3 }, R: {} });
-  });
-
-  it("are equal only with the same series and the same counters", () => {
-    const seen = seriesCountersOf([f, r]);
-    expect(sameSeriesCounters(seen, { R: {}, F: { "2026": 3 } })).toBe(true);
-    expect(sameSeriesCounters(seen, { F: { "2026": 4 }, R: {} })).toBe(false);
-    expect(sameSeriesCounters(seen, { F: { "2026": 3 } })).toBe(false);
-    expect(sameSeriesCounters(seen, { ...seen, G: {} })).toBe(false);
   });
 });

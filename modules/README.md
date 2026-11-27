@@ -211,7 +211,12 @@ totals per tax rate, draft → sent → confirmed → cancelled with stock reser
 inventory's events, the lines editor, the customer's "Pedidos" tab — stage 5a; delivery notes
 (partial, validated → stock out, the order partially delivered / delivered), PDFs of quotations,
 orders and delivery notes, the filter `sales.order.locked_reason` and the public API for invoicing —
-stage 5b; depends on crm and inventory). Planned: invoicing.
+stage 5b; depends on crm and inventory), `invoicing` (invoices from a sales order — all its lines,
+one per order, the order then locked — or by hand; their lines with the sales totals through its
+public API; the issue with the `invoicing_issue` capability: gap-free numbers per series and year
+from `app.invoicing_series_counters` taken FOR UPDATE, issue and due dates, the customer's tax data
+snapshotted; an issued invoice locked by a trigger, `lockedReason` and undo; the invoice PDF; the
+event `invoicing.invoice.issued` — stage 6a; depends on sales).
 
 A module's record tab (`record.<subject>.tabs`) receives the page's record actions too
 (`RecordTabProps.actions`), so a tab can run the module's commands (the order's lines editor).

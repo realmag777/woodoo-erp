@@ -18,6 +18,7 @@ import { can } from "@/core/permissions/can";
 import { TimelinePanel, type TimelineActions } from "@/core/timeline/components/timeline-panel";
 import { NOTE_SUBJECT } from "@/core/timeline/types";
 import { firstTimelinePage } from "@/core/timeline/view";
+import { Alert } from "@/core/ui/alert";
 import { StatusBadge } from "@/core/ui/status-badge";
 
 import type { ViewContext } from "../format";
@@ -126,9 +127,12 @@ export async function RecordView(props: RecordViewProps) {
   const status = schema.statusField ? schema.field(schema.statusField) : undefined;
   const statusValue = status ? record.values[status.key] : null;
 
-  const relationOptions = schema.access.update
-    ? await engine.data.relationOptions(actor, subject)
-    : undefined;
+  // A record that may no longer change (an issued invoice, DIRECTRICES 9.2): read-only here as
+  // well, with the reason; the record service refuses its writes anyway.
+  const lockedReason =
+    definition?.lockedReason?.({ id: record.id, values: record.values, deleted: false }) ?? null;
+  const canEdit = schema.access.update && lockedReason === null;
+  const relationOptions = canEdit ? await engine.data.relationOptions(actor, subject) : undefined;
   const { fields, displays, sections } = buildFormData(schema, record, context, {
     relationTitles,
     ...(relationOptions ? { relationOptions } : {}),
@@ -187,7 +191,7 @@ export async function RecordView(props: RecordViewProps) {
             props={{ subject, recordId: id, actions: recordActions } satisfies RecordSlotProps}
           />
           {props.actions}
-          {props.remove && schema.access.delete ? (
+          {props.remove && schema.access.delete && lockedReason === null ? (
             <DeleteRecordMenu
               subject={subject}
               recordId={id}
@@ -286,6 +290,7 @@ export async function RecordView(props: RecordViewProps) {
         )}
       >
         {props.notice}
+        {lockedReason ? <Alert variant="info">{t(lockedReason)}</Alert> : null}
         {props.uploadImage
           ? schema.images.map((column) => {
               const spec = definition?.dataColumns?.[column];
@@ -300,7 +305,7 @@ export async function RecordView(props: RecordViewProps) {
                   title={record.title}
                   src={name ? recordImageUrl(subject, id, column, name) : null}
                   maxKb={Math.floor(spec.image.maxBytes / 1024)}
-                  canEdit={schema.access.update}
+                  canEdit={canEdit}
                   version={record.version}
                   upload={props.uploadImage as ImageAction}
                   previewUndo={props.previewUndo}
@@ -318,7 +323,7 @@ export async function RecordView(props: RecordViewProps) {
           displays={displays}
           version={record.version}
           context={{ locale: context.locale, timeZone: context.timeZone }}
-          canEdit={schema.access.update}
+          canEdit={canEdit}
           save={props.save}
           previewUndo={props.previewUndo}
           applyUndo={props.applyUndo}

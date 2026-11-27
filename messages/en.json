@@ -887,8 +887,7 @@
       "remove": "Remove {name}",
       "removeShort": "Remove",
       "add": "Add series",
-      "saved": "Invoice series saved",
-      "numbered": "This series has numbered invoices: it cannot be removed and its code cannot change; turn it off if you no longer use it."
+      "saved": "Invoice series saved"
     },
     "modules": {
       "description": "Turn installed modules on or off.",
@@ -930,11 +929,7 @@
       "prefixInvalid": "Use capitals, digits, \"-\", \"/\" and '{YYYY}' or '{YY}', at most 24 characters.",
       "paddingOutOfRange": "Enter a number of digits from {min} to {max}.",
       "seriesNoActive": "Keep at least one ordinary (non-rectifying) series active.",
-      "seriesNumbered": "Series {code} has numbered invoices and cannot be removed.",
-      "seriesCounters": "A series that has numbered invoices cannot be removed, nor can its numbering go back.",
-      "labelTooManyLanguages": "Write the name in at most {max} languages.",
-      "countersFixed": "Only invoicing moves the numbering of a series; it cannot be changed here.",
-      "seriesReloaded": "Invoices were numbered while you were editing: the series were reloaded. Check them and save again."
+      "labelTooManyLanguages": "Write the name in at most {max} languages."
     },
     "audit": {
       "description": "Every change is recorded with its author: people, agents (MCP) and integrations (API)."

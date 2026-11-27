@@ -11,6 +11,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import es from "../messages/es.json";
 import invEs from "../modules/inventory/i18n/es.json";
+import billEs from "../modules/invoicing/i18n/es.json";
 import salesEs from "../modules/sales/i18n/es.json";
 
 import { closeHelpers, demoUser, signIn } from "./helpers/auth";
@@ -101,7 +102,9 @@ test("disabling the module hides it everywhere; enabling it brings it back", asy
   await expect(widget).toBeVisible();
   await paletteShows(page, "Martillo", hammer.name, true);
 
-  // Sales needs this module: off first, on again last (DIRECTRICES 1.7).
+  // Sales needs this module (and invoicing needs sales): off first, on again last (DIRECTRICES 1.7).
+  recordSharedChange({ kind: "module", module: "invoicing" });
+  await toggle(page, false, billEs.module.name);
   recordSharedChange({ kind: "module", module: "sales" });
   await toggle(page, false, salesEs.module.name);
   recordSharedChange({ kind: "module", module: "inventory" });
@@ -126,6 +129,7 @@ test("disabling the module hides it everywhere; enabling it brings it back", asy
 
   await toggle(page, true);
   await toggle(page, true, salesEs.module.name);
+  await toggle(page, true, billEs.module.name);
   await eventually(async () => {
     for (const path of modulePaths) {
       const answer = await page.request.get(path, { maxRedirects: 0 });

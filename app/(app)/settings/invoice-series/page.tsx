@@ -1,7 +1,7 @@
 // Invoice series (DIRECTRICES 9.2, docs/design.md 11.8): code, prefix and digits of each series —
 // F for invoices and R for rectifying ones by default. Needs the `settings` capability;
 // everyone else gets the permission-denied state and no data. Saved through the record service;
-// the numbering itself arrives with invoicing (stage 6).
+// the counters belong to invoicing (app.invoicing_series_counters), not to the series.
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getTranslations } from "next-intl/server";

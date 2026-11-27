@@ -10,6 +10,19 @@ import type { Actor } from "@/core/db";
 
 export type { SalesOrderLockTarget, SalesQuotationSentEvent } from "./hooks";
 
+// The totals of sales documents (integer cents, rounding half up per line, totals per tax rate),
+// shared with invoicing so an invoice adds up exactly as its order (pure, no database code).
+export {
+  documentTotals,
+  FiguresError,
+  lineAmounts,
+  toUnits,
+  type AmountLine,
+  type DocumentTotals,
+  type FiguresProblem,
+  type RateTotal,
+} from "./lib/totals";
+
 /** A line as an invoice needs it. Amounts in integer cents (EUR), quantities in decimal text. */
 export interface InvoiceLine {
   readonly orderLineId: string;

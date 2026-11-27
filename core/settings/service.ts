@@ -4,8 +4,6 @@
 // `settings` capability; RLS checks it again with write on `core.settings`.
 import "server-only";
 
-import { z } from "zod";
-
 import { withActor, type Actor } from "../db";
 import type { Engine } from "../engine";
 import { isLocale, type Locale } from "../i18n/config";
@@ -14,14 +12,7 @@ import { RecordError } from "../records/errors";
 import type { SaveResult } from "../records/service";
 
 import { SETTINGS_SUBJECT } from "./model";
-import {
-  checkInvoiceSeries,
-  sameSeriesCounters,
-  seriesCountersOf,
-  type InvoiceSeries,
-  type SeriesCounters,
-  type TaxRate,
-} from "./rules";
+import { checkInvoiceSeries, type InvoiceSeries, type TaxRate } from "./rules";
 
 export interface CompanySettings {
   readonly id: string;
@@ -92,70 +83,24 @@ export async function saveTaxRates(
   return engine.records.save(actor, SETTINGS_SUBJECT, { id, values: { tax_rates: rates } });
 }
 
-/** The i18n key of a save refused because the series changed since the page loaded them. */
-export const SERIES_RELOADED_KEY = "settings.errors.seriesReloaded";
-
-const countersSchema = z.record(
-  z.string().max(4),
-  z.record(z.string().max(4), z.number().int().positive()),
-);
-
-function seriesReloaded(): RecordError {
-  return new RecordError(
-    "invalid",
-    { subject: SETTINGS_SUBJECT },
-    { issues: [{ field: "invoice_series", messageKey: SERIES_RELOADED_KEY }] },
-  );
-}
-
-/** A refusal of the counter rules: a counter moved between our read and our write. */
-function isCounterRefusal(error: unknown): boolean {
-  return (
-    error instanceof RecordError &&
-    error.issues.some(
-      (issue) =>
-        issue.messageKey === "settings.errors.countersFixed" ||
-        issue.messageKey === "settings.errors.seriesCounters",
-    )
-  );
-}
-
 /**
- * Saves the whole list of invoice series. Counters (`next_number`) are never taken from the
- * input: each series keeps its current ones (invoicing moves them, stage 6), and a series that
- * has numbered invoices cannot be removed — deactivate it instead (DIRECTRICES 9.2). `loaded`
- * is the counters the page showed (seriesCountersOf): when invoicing numbered something since,
- * the page's view of which series are numbered is stale, and the save is refused with
- * SERIES_RELOADED_KEY, so the page reloads the series instead of failing on counters the person
- * never touched.
+ * Saves the whole list of invoice series (validated by the model: core/settings/rules.ts). The
+ * counters are not part of it: invoicing keeps them per series code and year
+ * (app.invoicing_series_counters), so removing or renaming a series never loses or reuses a number.
  */
 export async function saveInvoiceSeries(
   engine: Engine,
   actor: Actor,
   series: unknown,
-  loaded?: unknown,
 ): Promise<SaveResult> {
   await requireSettingsWrite(actor);
   const check = checkInvoiceSeries(series);
   if (!check.ok) {
     throw new RecordError("invalid", { subject: SETTINGS_SUBJECT }, { issues: check.issues });
   }
-  const seen = loaded === undefined ? null : countersSchema.safeParse(loaded);
-  if (seen && !seen.success) throw seriesReloaded();
-  const current = await readSettings(actor);
-  const stored: SeriesCounters = seriesCountersOf(current.invoiceSeries);
-  if (seen && !sameSeriesCounters(seen.data, stored)) throw seriesReloaded();
-  // Each series keeps its own counters; the model refuses any change to them and the removal of
-  // a numbered series (core/settings/rules.ts checkCountersKept).
-  const merged = check.value.map((item) => ({ ...item, next_number: stored[item.code] ?? {} }));
-  try {
-    return await engine.records.save(actor, SETTINGS_SUBJECT, {
-      id: current.id,
-      values: { invoice_series: merged },
-    });
-  } catch (error) {
-    // Counters moved between the read above and the write: the same stale view.
-    if (seen && isCounterRefusal(error)) throw seriesReloaded();
-    throw error;
-  }
+  const { id } = await readSettings(actor);
+  return engine.records.save(actor, SETTINGS_SUBJECT, {
+    id,
+    values: { invoice_series: check.value },
+  });
 }

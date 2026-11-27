@@ -5,8 +5,9 @@
 // with the role's claims, and through the HTTP surface (CSV route, form server action). Adding a
 // model adds its cases. Hand-written parts are only the seeding of models whose rows cannot be
 // inserted generically (core.user needs an auth user; a module state, a module id; a role
-// permission, a declared subject; an order, whose number the database assigns; an order line,
-// whose tax rate is one of the company's) and the update of models whose title is not free text. A
+// permission, a declared subject; an order, whose number the database assigns; an order line or
+// an invoice line, whose tax rate is one of the company's; an invoice, whose reference the
+// database assigns) and the update of models whose title is not free text. A
 // required relation gets a record of its target, seeded the same generic way (a person for
 // `core.user`: the admin test user, who reads every model).
 import { randomUUID } from "node:crypto";
@@ -271,6 +272,8 @@ const updatePatches: Readonly<Record<string, Readonly<Record<string, unknown>>>>
   // The title of an order is its number, assigned by the database and never changed.
   "sales.order": { notes: "Cambio" },
   "sales.delivery": { notes: "Cambio" },
+  // An invoice's reference is assigned by the database (its number once issued).
+  "invoicing.invoice": { notes: "Cambio" },
 };
 
 /** The orders of the suite: every one is for the sample customer (seeded or created). */
@@ -286,6 +289,17 @@ async function removeSampleOrders(): Promise<void> {
     await tx`delete from app.sales_order_lines where order_id in
       (select id from app.sales_orders where customer_id = ${customer}::uuid)`;
     await tx`delete from app.sales_orders where customer_id = ${customer}::uuid`;
+  });
+}
+
+/** The invoices of the suite: every one is for the sample customer (seeded or created). */
+async function removeSampleInvoices(): Promise<void> {
+  const customer = relationSamples.get("crm.contact");
+  if (!customer) return;
+  await asSystem(async (tx) => {
+    await tx`delete from app.invoicing_invoice_lines where invoice_id in
+      (select id from app.invoicing_invoices where customer_id = ${customer}::uuid)`;
+    await tx`delete from app.invoicing_invoices where customer_id = ${customer}::uuid`;
   });
 }
 
@@ -370,6 +384,32 @@ const seeders: Readonly<Record<string, () => Promise<Seeded>>> = {
       `,
     );
     return { id: (row as { id: string }).id, restore: removeSampleOrders };
+  },
+  // A draft invoice for the sample customer (its reference comes from the database), removed with
+  // every invoice the suite made for that customer.
+  "invoicing.invoice": async () => {
+    const [row] = await asSystem(
+      (tx) => tx<{ id: string }[]>`
+        insert into app.invoicing_invoices (customer_id, notes)
+        values (${relationSamples.get("crm.contact") ?? null}::uuid, ${`Muestra ${nextSeedName()}`})
+        returning id::text
+      `,
+    );
+    return { id: (row as { id: string }).id, restore: removeSampleInvoices };
+  },
+  // A line's tax rate is one of the company's (a sourced choice has no sample option).
+  "invoicing.invoice_line": async () => {
+    const [row] = await asSystem(
+      (tx) => tx<{ id: string }[]>`
+        insert into app.invoicing_invoice_lines
+          (invoice_id, description, quantity, unit_price, tax_rate_id, tax_rate_bp, amount_net,
+           amount_tax)
+        values (${relationSamples.get("invoicing.invoice") ?? null}::uuid,
+          ${`Muestra ${nextSeedName()}`}, 1, 100, 'iva21', 2100, 100, 21)
+        returning id::text
+      `,
+    );
+    return { id: (row as { id: string }).id, restore: removeSampleInvoices };
   },
   // A role permission on a fixture subject, as the permission sync writes them.
   "core.role_permission": async () => {

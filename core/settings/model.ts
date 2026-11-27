@@ -9,7 +9,7 @@ import { locales } from "../i18n/config";
 import { defineModel } from "../models/define";
 import type { DataColumnCheck } from "../models/types";
 
-import { checkCountersKept, checkInvoiceSeries, checkTaxRates, formatInvoiceNumber } from "./rules";
+import { checkInvoiceSeries, checkTaxRates, formatInvoiceNumber } from "./rules";
 
 const k = (key: string) => `models.core_settings.${key}`;
 
@@ -123,13 +123,8 @@ export const settingsModel = defineModel({
     invoice_series: {
       label: k("data.invoice_series"),
       json: true,
-      // The shape, and counters left exactly as stored (only invoicing moves them, stage 6).
-      parse: (value, current) => {
-        const check = checkInvoiceSeries(value);
-        if (!check.ok) return check;
-        const issues = checkCountersKept(check.value, current);
-        return issues.length > 0 ? { ok: false, issues } : check;
-      },
+      // The shape only: the counters live with invoicing (app.invoicing_series_counters).
+      parse: (value) => checkInvoiceSeries(value),
       describe: (value, context) => {
         const check = checkInvoiceSeries(value);
         if (!check.ok) return "";

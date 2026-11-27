@@ -18,7 +18,6 @@ export interface ConstraintMessage {
  */
 const coreConstraintMessages: Readonly<Record<string, ConstraintMessage>> = {
   core_custom_fields_limit: { messageKey: "errors.customFields.tooManyFields" },
-  core_settings_series_numbered: { messageKey: "settings.errors.seriesCounters" },
   core_profiles_last_admin: { messageKey: "users.errors.lastAdmin" },
   core_role_permissions_admin_kept: { messageKey: "users.errors.adminRoleKept" },
   core_notes_edit_window: { messageKey: "timeline.errors.editWindow" },

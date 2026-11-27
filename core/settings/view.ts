@@ -14,7 +14,7 @@ import { errorText } from "../views/record-actions";
 import type { ViewContext } from "../views/format";
 
 import { LOGO_MAX_BYTES, uploadLogo } from "./logo";
-import { SERIES_RELOADED_KEY, saveInvoiceSeries, saveTaxRates } from "./service";
+import { saveInvoiceSeries, saveTaxRates } from "./service";
 import type { SettingsSaveState } from "./view-types";
 
 const log = logger.child({ area: "settings" });
@@ -37,12 +37,6 @@ function localizedIssues(
 }
 
 function refused(error: unknown, context: ViewContext): SettingsSaveState {
-  if (
-    error instanceof RecordError &&
-    error.issues.some((issue) => issue.messageKey === SERIES_RELOADED_KEY)
-  ) {
-    return { status: "error", message: context.t(SERIES_RELOADED_KEY), reload: true };
-  }
   if (error instanceof RecordError && error.code === "invalid" && error.issues.length > 0) {
     return {
       status: "error",
@@ -82,10 +76,9 @@ export async function saveInvoiceSeriesForView(
   actor: Actor,
   series: unknown,
   context: ViewContext,
-  loaded?: unknown,
 ): Promise<SettingsSaveState> {
   try {
-    return saved(await saveInvoiceSeries(engine, actor, series, loaded));
+    return saved(await saveInvoiceSeries(engine, actor, series));
   } catch (error) {
     return refused(error, context);
   }

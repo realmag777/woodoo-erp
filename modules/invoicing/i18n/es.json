@@ -1,0 +1,186 @@
+{
+  "module": {
+    "name": "Facturación"
+  },
+  "menu": {
+    "invoices": "Facturas"
+  },
+  "palette": {
+    "newInvoice": "Nueva factura"
+  },
+  "tabs": {
+    "lines": "Líneas"
+  },
+  "operations": {
+    "createdFromOrder": "Factura creada desde el pedido {order}",
+    "issued": "Factura emitida a {customer}",
+    "lineAdded": "Línea añadida a la factura {invoice}",
+    "lineChanged": "Línea modificada en la factura {invoice}",
+    "lineRemoved": "Línea eliminada de la factura {invoice}"
+  },
+  "invoice": {
+    "singular": "Factura",
+    "plural": "Facturas",
+    "fields": {
+      "reference": "Referencia",
+      "number": "Número",
+      "customer": "Cliente",
+      "customerName": "Nombre fiscal",
+      "order": "Pedido",
+      "status": "Estado",
+      "paymentTerms": "Plazo de pago (días)",
+      "issueDate": "Fecha de emisión",
+      "dueDate": "Vencimiento",
+      "billTaxId": "NIF/CIF",
+      "billAddress": "Dirección fiscal",
+      "notes": "Notas",
+      "untaxed": "Base imponible",
+      "tax": "IVA",
+      "total": "Total"
+    },
+    "help": {
+      "reference": "El número de la factura al emitirla; mientras es borrador, una referencia provisional.",
+      "paymentTerms": "Días desde la emisión hasta el vencimiento. Si lo dejas vacío, 30."
+    },
+    "statuses": {
+      "draft": "Borrador",
+      "issued": "Emitida",
+      "paid": "Pagada",
+      "cancelled": "Anulada"
+    },
+    "sections": {
+      "invoice": "Factura",
+      "billing": "Datos fiscales del cliente",
+      "billingHelp": "Se copian del contacto al emitir la factura y ya no cambian.",
+      "totals": "Totales",
+      "totalsHelp": "Calculados a partir de las líneas (pestaña Líneas).",
+      "notes": "Notas"
+    }
+  },
+  "line": {
+    "singular": "Línea de factura",
+    "plural": "Líneas de factura",
+    "fields": {
+      "invoice": "Factura",
+      "orderLine": "Línea de pedido",
+      "product": "Producto",
+      "description": "Descripción",
+      "quantity": "Cantidad",
+      "unitPrice": "Precio unitario",
+      "discount": "Descuento",
+      "taxRate": "IVA",
+      "taxRateBp": "Tipo de IVA (puntos básicos)",
+      "net": "Importe",
+      "tax": "IVA de la línea"
+    },
+    "sections": {
+      "line": "Línea"
+    }
+  },
+  "locks": {
+    "issued": "Esta factura ya está emitida y no se puede modificar. Para corregirla, haz una factura rectificativa.",
+    "order": "Este pedido ya tiene factura: no se puede anular ni deshacer."
+  },
+  "undo": {
+    "issued": "La emisión de una factura no se puede deshacer."
+  },
+  "errors": {
+    "statusTransition": "Este cambio de estado de la factura no está permitido.",
+    "customerInactive": "Elige un cliente activo.",
+    "orderStatus": "Solo se facturan pedidos confirmados o entregados, a su propio cliente.",
+    "orderInvoiced": "Este pedido ya tiene factura.",
+    "orderFixed": "Una factura sigue siempre en su pedido.",
+    "numberFixed": "El número, las fechas y los datos fiscales se asignan al emitir la factura.",
+    "noLines": "Añade al menos una línea antes de emitir la factura.",
+    "series": "No hay ninguna serie de factura activa. Revisa Ajustes > Series de factura.",
+    "numberTaken": "Ese número de factura ya existe. Revisa el prefijo de la serie en Ajustes > Series de factura.",
+    "paymentTerms": "El plazo de pago va de 0 a 365 días.",
+    "linesLocked": "Las líneas solo cambian mientras la factura es un borrador.",
+    "lineInvoiceFixed": "Una línea sigue siempre en su factura.",
+    "taxRate": "Elige uno de los tipos de IVA de la empresa.",
+    "description": "Escribe una descripción.",
+    "quantity": "Escribe una cantidad mayor que 0, con hasta 3 decimales.",
+    "price": "Escribe un precio de 0 o más, con hasta 2 decimales.",
+    "discount": "El descuento va de 0 a 100 %, con hasta 2 decimales.",
+    "rate": "El tipo de IVA no es válido.",
+    "amountTooLarge": "El importe de la línea es demasiado grande."
+  },
+  "lines": {
+    "title": "Líneas",
+    "add": "Añadir línea",
+    "locked": "Esta factura está emitida: sus líneas ya no cambian.",
+    "empty": "Todavía no hay líneas",
+    "emptyHelp": "Añade los conceptos que vas a facturar.",
+    "emptyReadonly": "Esta factura no tiene líneas.",
+    "description": "Descripción",
+    "quantity": "Cantidad",
+    "unitPrice": "Precio unitario",
+    "discount": "Dto.",
+    "discountPercent": "Descuento (%)",
+    "taxRate": "IVA",
+    "net": "Importe",
+    "actions": "Acciones",
+    "editLine": "Editar la línea {n}",
+    "removeLine": "Eliminar la línea {n}",
+    "cardFigures": "{quantity} × {price}",
+    "cardDiscount": "dto. {discount}",
+    "totals": "Totales",
+    "rateBase": "Base {rate}",
+    "rateTax": "Cuota {rate}",
+    "untaxed": "Base imponible",
+    "tax": "IVA",
+    "total": "Total",
+    "added": "Línea añadida",
+    "changed": "Línea guardada",
+    "removed": "Línea eliminada",
+    "failed": "No se ha podido guardar. Inténtalo de nuevo.",
+    "removeTitle": "¿Eliminar esta línea?",
+    "removeText": "Se quitará «{description}» de la factura. Puedes deshacerlo justo después.",
+    "keep": "Conservar",
+    "remove": "Eliminar línea",
+    "addTitle": "Añadir línea",
+    "editTitle": "Editar línea",
+    "dialogHelp": "Escribe el concepto, la cantidad, el precio y el IVA.",
+    "priceHelp": "En euros, por unidad, sin IVA.",
+    "discountHelp": "De 0 a 100. Se aplica antes del IVA.",
+    "cancel": "Cancelar",
+    "save": "Guardar línea",
+    "errors": {
+      "description": "Escribe una descripción.",
+      "quantity": "Escribe una cantidad mayor que 0.",
+      "price": "Escribe un precio de 0 o más."
+    }
+  },
+  "issue": {
+    "action": "Emitir factura",
+    "title": "¿Emitir la factura?",
+    "text": "Recibirá el siguiente número de su serie y la fecha de hoy. Después ya no se podrá modificar: solo corregir con una factura rectificativa.",
+    "customer": "Cliente",
+    "total": "Total",
+    "back": "Volver",
+    "apply": "Emitir factura",
+    "done": "Factura {number} emitida",
+    "failed": "No se ha podido emitir. Inténtalo de nuevo.",
+    "needsLines": "Añade al menos una línea para emitirla.",
+    "due": "Vence el {date}"
+  },
+  "fromOrder": {
+    "create": "Crear factura",
+    "created": "Factura creada en borrador",
+    "failed": "No se ha podido crear la factura. Inténtalo de nuevo.",
+    "view": "Factura {reference}"
+  },
+  "pdf": {
+    "download": "Descargar PDF",
+    "customer": "Cliente",
+    "taxId": "NIF/CIF: {taxId}",
+    "invoice": "Factura {number}",
+    "draft": "Borrador de factura {reference}",
+    "issueDate": "Fecha de emisión",
+    "dueDate": "Vencimiento",
+    "paymentTerms": "Plazo de pago",
+    "days": "{days, plural, one {# día} other {# días}}",
+    "notes": "Notas",
+    "page": "Página {page} de {pages}"
+  }
+}

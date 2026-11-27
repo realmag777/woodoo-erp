@@ -1,0 +1,169 @@
+// invoicing.invoice: an invoice of a customer (SPEC "Facturación"), made from a sales order or
+// by hand. A draft has no number and changes freely (customer, payment terms, notes, lines); issuing
+// it — the `invoicing_issue` capability — gives it the next number of its series (`F2026-0001`),
+// its issue and due dates and a snapshot of the customer's tax data, all set by the database
+// (DIRECTRICES 9.2, 9.3). An issued invoice is final: `lockedReason` makes its page read-only, the
+// record service and every undo refuse it, and the database refuses any change. Totals are
+// read-only sums of its lines (integer cents, EUR). Drafts are deleted (soft); issued ones never.
+import { defineModel } from "@/core/models/define";
+import type { UndoStrategy } from "@/core/records";
+
+import { invoiceLockedReason, invoiceStatuses } from "../lib/status";
+
+const k = (key: string) => `invoicing.invoice.${key}`;
+
+export const INVOICE_SUBJECT = "invoicing.invoice";
+export const INVOICE_PATH = "/invoicing/invoices";
+
+const tones = { draft: "draft", issued: "issued", paid: "paid", cancelled: "cancelled" } as const;
+
+/**
+ * Undo of an invoice's operations (DIRECTRICES 3.6, 9.2): an issued invoice is locked
+ * (`lockedReason`), so nothing on it is undone; a change of status — the issue itself — is never
+ * undone, even if the lock were lifted. Everything else on a draft restores its values.
+ */
+export function invoiceUndoStrategy(
+  _record: { readonly values: Readonly<Record<string, unknown>> },
+  _before: Readonly<Record<string, unknown>>,
+  after: Readonly<Record<string, unknown>>,
+): UndoStrategy {
+  return "status" in after && after.status !== "draft"
+    ? { refuse: "invoicing.undo.issued" }
+    : "restore";
+}
+
+export const invoiceModel = defineModel({
+  subject: INVOICE_SUBJECT,
+  table: "app.invoicing_invoices",
+  label: { singular: k("singular"), plural: k("plural") },
+  plural: "invoices",
+  fields: {
+    reference: {
+      type: "text",
+      label: k("fields.reference"),
+      help: k("help.reference"),
+      readOnly: true,
+      max: 40,
+    },
+    number: { type: "text", label: k("fields.number"), readOnly: true, max: 40 },
+    customer: {
+      type: "relation",
+      label: k("fields.customer"),
+      required: true,
+      target: "crm.contact",
+      column: "customer_id",
+    },
+    customer_name: {
+      type: "text",
+      label: k("fields.customerName"),
+      readOnly: true,
+      expression: "coalesce(t.bill_name, app.invoicing_customer_name(t.customer_id))",
+    },
+    // Set only when the invoice is made from an order (the module's action); the database checks
+    // the order and keeps it fixed.
+    order: {
+      type: "relation",
+      label: k("fields.order"),
+      readOnly: true,
+      target: "sales.order",
+      column: "order_id",
+    },
+    status: {
+      type: "choice",
+      label: k("fields.status"),
+      options: invoiceStatuses.map((status) => ({
+        value: status,
+        label: k(`statuses.${status}`),
+        tone: tones[status],
+      })),
+    },
+    payment_terms_days: {
+      type: "number",
+      label: k("fields.paymentTerms"),
+      help: k("help.paymentTerms"),
+      precision: 3,
+      scale: 0,
+      min: 0,
+      max: 365,
+    },
+    issue_date: { type: "date", label: k("fields.issueDate"), readOnly: true },
+    due_date: { type: "date", label: k("fields.dueDate"), readOnly: true },
+    bill_tax_id: { type: "text", label: k("fields.billTaxId"), readOnly: true, max: 20 },
+    bill_address: { type: "longtext", label: k("fields.billAddress"), readOnly: true, max: 600 },
+    notes: { type: "longtext", label: k("fields.notes"), max: 5000 },
+    amount_untaxed: {
+      type: "money",
+      label: k("fields.untaxed"),
+      currency: "EUR",
+      readOnly: true,
+      expression: "app.invoicing_invoice_net(t.id)",
+    },
+    amount_tax: {
+      type: "money",
+      label: k("fields.tax"),
+      currency: "EUR",
+      readOnly: true,
+      expression: "app.invoicing_invoice_tax(t.id)",
+    },
+    amount_total: {
+      type: "money",
+      label: k("fields.total"),
+      currency: "EUR",
+      readOnly: true,
+      expression: "app.invoicing_invoice_total(t.id)",
+    },
+  },
+  list: {
+    columns: ["reference", "customer", "issue_date", "due_date", "status", "amount_total"],
+    defaultSort: { field: "reference", direction: "desc" },
+  },
+  form: {
+    sections: [
+      {
+        title: k("sections.invoice"),
+        rows: [["customer", "order"], ["payment_terms_days"], ["issue_date", "due_date"]],
+      },
+      {
+        title: k("sections.billing"),
+        description: k("sections.billingHelp"),
+        rows: [["customer_name", "bill_tax_id"], ["bill_address"]],
+      },
+      {
+        title: k("sections.totals"),
+        description: k("sections.totalsHelp"),
+        rows: [["amount_untaxed", "amount_tax"], ["amount_total"]],
+      },
+      { title: k("sections.notes"), rows: [["notes"]] },
+    ],
+  },
+  search: ["reference", "customer_name"],
+  filters: ["status", "customer", "issue_date", "due_date", "amount_total"],
+  titleField: "reference",
+  statusField: "status",
+  softDelete: true,
+  // Drafts are deleted by managers; the sales team writes them; issuing is a capability.
+  permissions: { manager: "delete", sales: "write", readonly: "read" },
+  recordPath: INVOICE_PATH,
+  paletteSearch: true,
+  lockedReason: (record) => invoiceLockedReason(record.values.status),
+  undoStrategy: invoiceUndoStrategy,
+  constraintMessages: {
+    invoicing_invoices_locked: { messageKey: "invoicing.locks.issued" },
+    invoicing_invoices_status_transition: { messageKey: "invoicing.errors.statusTransition" },
+    invoicing_invoices_customer_inactive: {
+      messageKey: "invoicing.errors.customerInactive",
+      field: "customer",
+    },
+    invoicing_invoices_order_status: { messageKey: "invoicing.errors.orderStatus" },
+    invoicing_invoices_order_invoiced: { messageKey: "invoicing.errors.orderInvoiced" },
+    invoicing_invoices_order_fixed: { messageKey: "invoicing.errors.orderFixed", field: "order" },
+    invoicing_invoices_number_fixed: { messageKey: "invoicing.errors.numberFixed" },
+    invoicing_invoices_no_lines: { messageKey: "invoicing.errors.noLines" },
+    invoicing_invoices_series: { messageKey: "invoicing.errors.series" },
+    invoicing_invoices_number_taken: { messageKey: "invoicing.errors.numberTaken" },
+    invoicing_invoices_payment_terms: {
+      messageKey: "invoicing.errors.paymentTerms",
+      field: "payment_terms_days",
+    },
+  },
+});

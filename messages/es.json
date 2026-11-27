@@ -887,8 +887,7 @@
       "remove": "Eliminar {name}",
       "removeShort": "Eliminar",
       "add": "Añadir serie",
-      "saved": "Series de factura guardadas",
-      "numbered": "Esta serie ya ha numerado facturas: no se puede eliminar ni cambiar su código; desactívala si ya no la usas."
+      "saved": "Series de factura guardadas"
     },
     "modules": {
       "description": "Activa o desactiva los módulos instalados.",
@@ -930,11 +929,7 @@
       "prefixInvalid": "Usa mayúsculas, cifras, «-», «/» y '{YYYY}' o '{YY}', como máximo 24 caracteres.",
       "paddingOutOfRange": "Escribe un número de dígitos entre {min} y {max}.",
       "seriesNoActive": "Deja al menos una serie ordinaria (no rectificativa) activa.",
-      "seriesNumbered": "La serie {code} ya ha numerado facturas y no se puede eliminar.",
-      "seriesCounters": "Una serie que ya ha numerado facturas no se puede eliminar ni retroceder su numeración.",
-      "labelTooManyLanguages": "Escribe el nombre en {max} idiomas como máximo.",
-      "countersFixed": "La numeración de una serie solo la avanza la facturación; no se cambia desde aquí.",
-      "seriesReloaded": "Se han numerado facturas mientras editabas: las series se han vuelto a cargar. Revísalas y guarda de nuevo."
+      "labelTooManyLanguages": "Escribe el nombre en {max} idiomas como máximo."
     },
     "audit": {
       "description": "Cada cambio queda registrado con su autor: personas, agentes (MCP) e integraciones (API)."

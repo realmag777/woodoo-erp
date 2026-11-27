@@ -1,0 +1,186 @@
+{
+  "module": {
+    "name": "Invoicing"
+  },
+  "menu": {
+    "invoices": "Invoices"
+  },
+  "palette": {
+    "newInvoice": "New invoice"
+  },
+  "tabs": {
+    "lines": "Lines"
+  },
+  "operations": {
+    "createdFromOrder": "Invoice created from order {order}",
+    "issued": "Invoice issued to {customer}",
+    "lineAdded": "Line added to invoice {invoice}",
+    "lineChanged": "Line changed in invoice {invoice}",
+    "lineRemoved": "Line removed from invoice {invoice}"
+  },
+  "invoice": {
+    "singular": "Invoice",
+    "plural": "Invoices",
+    "fields": {
+      "reference": "Reference",
+      "number": "Number",
+      "customer": "Customer",
+      "customerName": "Billing name",
+      "order": "Order",
+      "status": "Status",
+      "paymentTerms": "Payment terms (days)",
+      "issueDate": "Issue date",
+      "dueDate": "Due date",
+      "billTaxId": "Tax ID",
+      "billAddress": "Billing address",
+      "notes": "Notes",
+      "untaxed": "Taxable base",
+      "tax": "VAT",
+      "total": "Total"
+    },
+    "help": {
+      "reference": "The invoice number once issued; a provisional reference while it is a draft.",
+      "paymentTerms": "Days from the issue date to the due date. Left empty, 30."
+    },
+    "statuses": {
+      "draft": "Draft",
+      "issued": "Issued",
+      "paid": "Paid",
+      "cancelled": "Cancelled"
+    },
+    "sections": {
+      "invoice": "Invoice",
+      "billing": "Customer's tax data",
+      "billingHelp": "Copied from the contact when the invoice is issued; they never change afterwards.",
+      "totals": "Totals",
+      "totalsHelp": "Computed from the lines (Lines tab).",
+      "notes": "Notes"
+    }
+  },
+  "line": {
+    "singular": "Invoice line",
+    "plural": "Invoice lines",
+    "fields": {
+      "invoice": "Invoice",
+      "orderLine": "Order line",
+      "product": "Product",
+      "description": "Description",
+      "quantity": "Quantity",
+      "unitPrice": "Unit price",
+      "discount": "Discount",
+      "taxRate": "VAT",
+      "taxRateBp": "VAT rate (basis points)",
+      "net": "Amount",
+      "tax": "Line VAT"
+    },
+    "sections": {
+      "line": "Line"
+    }
+  },
+  "locks": {
+    "issued": "This invoice is issued and can no longer be changed. To correct it, make a rectifying invoice.",
+    "order": "This order already has an invoice: it can no longer be cancelled or undone."
+  },
+  "undo": {
+    "issued": "Issuing an invoice cannot be undone."
+  },
+  "errors": {
+    "statusTransition": "This status change of the invoice is not allowed.",
+    "customerInactive": "Choose an active customer.",
+    "orderStatus": "Only confirmed or delivered orders are invoiced, to their own customer.",
+    "orderInvoiced": "This order already has an invoice.",
+    "orderFixed": "An invoice stays on its order.",
+    "numberFixed": "The number, the dates and the tax data are set when the invoice is issued.",
+    "noLines": "Add at least one line before issuing the invoice.",
+    "series": "There is no active invoice series. Check Settings > Invoice series.",
+    "numberTaken": "That invoice number already exists. Check the series' prefix in Settings > Invoice series.",
+    "paymentTerms": "Payment terms go from 0 to 365 days.",
+    "linesLocked": "Lines change only while the invoice is a draft.",
+    "lineInvoiceFixed": "A line stays on its invoice.",
+    "taxRate": "Choose one of the company's VAT rates.",
+    "description": "Enter a description.",
+    "quantity": "Enter a quantity above 0, with up to 3 decimals.",
+    "price": "Enter a price of 0 or more, with up to 2 decimals.",
+    "discount": "The discount goes from 0 to 100 %, with up to 2 decimals.",
+    "rate": "The VAT rate is not valid.",
+    "amountTooLarge": "The line amount is too large."
+  },
+  "lines": {
+    "title": "Lines",
+    "add": "Add line",
+    "locked": "This invoice is issued: its lines no longer change.",
+    "empty": "No lines yet",
+    "emptyHelp": "Add what you are invoicing.",
+    "emptyReadonly": "This invoice has no lines.",
+    "description": "Description",
+    "quantity": "Quantity",
+    "unitPrice": "Unit price",
+    "discount": "Disc.",
+    "discountPercent": "Discount (%)",
+    "taxRate": "VAT",
+    "net": "Amount",
+    "actions": "Actions",
+    "editLine": "Edit line {n}",
+    "removeLine": "Remove line {n}",
+    "cardFigures": "{quantity} × {price}",
+    "cardDiscount": "disc. {discount}",
+    "totals": "Totals",
+    "rateBase": "Base {rate}",
+    "rateTax": "Tax {rate}",
+    "untaxed": "Taxable base",
+    "tax": "VAT",
+    "total": "Total",
+    "added": "Line added",
+    "changed": "Line saved",
+    "removed": "Line removed",
+    "failed": "It could not be saved. Try again.",
+    "removeTitle": "Remove this line?",
+    "removeText": "“{description}” will be removed from the invoice. You can undo it right after.",
+    "keep": "Keep",
+    "remove": "Remove line",
+    "addTitle": "Add line",
+    "editTitle": "Edit line",
+    "dialogHelp": "Enter the item, the quantity, the price and the VAT.",
+    "priceHelp": "In euros, per unit, before VAT.",
+    "discountHelp": "From 0 to 100. Applied before VAT.",
+    "cancel": "Cancel",
+    "save": "Save line",
+    "errors": {
+      "description": "Enter a description.",
+      "quantity": "Enter a quantity above 0.",
+      "price": "Enter a price of 0 or more."
+    }
+  },
+  "issue": {
+    "action": "Issue invoice",
+    "title": "Issue the invoice?",
+    "text": "It gets the next number of its series and today's date. Afterwards it can no longer be changed, only corrected with a rectifying invoice.",
+    "customer": "Customer",
+    "total": "Total",
+    "back": "Back",
+    "apply": "Issue invoice",
+    "done": "Invoice {number} issued",
+    "failed": "It could not be issued. Try again.",
+    "needsLines": "Add at least one line to issue it.",
+    "due": "Due on {date}"
+  },
+  "fromOrder": {
+    "create": "Create invoice",
+    "created": "Draft invoice created",
+    "failed": "The invoice could not be created. Try again.",
+    "view": "Invoice {reference}"
+  },
+  "pdf": {
+    "download": "Download PDF",
+    "customer": "Customer",
+    "taxId": "Tax ID: {taxId}",
+    "invoice": "Invoice {number}",
+    "draft": "Draft invoice {reference}",
+    "issueDate": "Issue date",
+    "dueDate": "Due date",
+    "paymentTerms": "Payment terms",
+    "days": "{days, plural, one {# day} other {# days}}",
+    "notes": "Notes",
+    "page": "Page {page} of {pages}"
+  }
+}

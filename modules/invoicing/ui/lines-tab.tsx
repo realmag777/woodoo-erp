@@ -1,0 +1,92 @@
+// The "Líneas" tab of an invoice (slot `record.invoicing.invoice.tabs`, docs/design.md 11.3, 11.4):
+// reads the invoice's lines, the company's tax rates and the totals per rate as the signed-in
+// person — all amounts computed on the server with the sales module's totals and formatted in their
+// language — and renders the lines editor. Lines change only while the invoice is a draft, by
+// people with write on lines; everyone else gets the same table, read-only.
+import { withActor } from "@/core/db";
+import { can } from "@/core/permissions/can";
+import type { RecordTabProps } from "@/core/views/record/record-view";
+import { documentTotals } from "@/modules/sales/api";
+
+import { readInvoice, readLines, readTaxRates } from "../invoices";
+import { isDraft } from "../lib/status";
+import { INVOICE_LINE_SUBJECT } from "../models";
+
+import { LinesEditor, type EditorLine, type EditorRate } from "./lines-editor";
+
+export default async function InvoiceLinesTab({
+  actor,
+  recordId,
+  context,
+  actions,
+}: RecordTabProps) {
+  const data = await withActor(actor, async (tx) => {
+    const invoice = await readInvoice(tx, recordId);
+    if (!invoice) return null;
+    return { invoice, lines: await readLines(tx, recordId), rates: await readTaxRates(tx) };
+  });
+  if (!data || !actions) return null;
+  const { invoice, lines } = data;
+  const editable = isDraft(invoice.status);
+  const [canWrite, canRemove] = await Promise.all([
+    can(actor, INVOICE_LINE_SUBJECT, "write"),
+    can(actor, INVOICE_LINE_SUBJECT, "delete"),
+  ]);
+  const f = context.formatters;
+  const input = (value: number, digits: number) =>
+    f.number(value, { maximumFractionDigits: digits, useGrouping: false });
+  const percent = (bp: number) => f.percent(bp / 10_000);
+
+  const rates: EditorRate[] = data.rates.map((rate) => ({
+    id: rate.id,
+    label: `${context.label(rate.label)} (${percent(rate.rate_bp)})`,
+    isDefault: rate.default,
+  }));
+  const rateLabel = (id: string, bp: number) => {
+    const rate = data.rates.find((candidate) => candidate.id === id);
+    return rate ? `${context.label(rate.label)} (${percent(bp)})` : percent(bp);
+  };
+
+  const editorLines: EditorLine[] = lines.map((line) => ({
+    id: line.id,
+    version: line.version,
+    description: line.description,
+    quantity: f.number(line.quantity / 1000, { maximumFractionDigits: 3 }),
+    quantityInput: input(line.quantity / 1000, 3),
+    unitPrice: f.money(line.unitPrice),
+    unitPriceInput: f.number(line.unitPrice / 100, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+      useGrouping: false,
+    }),
+    discount: line.discount > 0 ? f.percent(line.discount / 10_000) : "",
+    discountInput: line.discount > 0 ? input(line.discount / 100, 2) : "",
+    rateId: line.rateId,
+    rate: rateLabel(line.rateId, line.rateBp),
+    net: f.money(line.net),
+  }));
+  const totals = documentTotals(lines);
+
+  return (
+    <LinesEditor
+      invoiceId={invoice.id}
+      lines={editorLines}
+      rates={rates}
+      totals={{
+        byRate: totals.byRate.map((rate) => ({
+          key: `${rate.rateId}:${rate.rateBp}`,
+          label: rateLabel(rate.rateId, rate.rateBp),
+          base: f.money(rate.base),
+          tax: f.money(rate.tax),
+        })),
+        untaxed: f.money(totals.untaxed),
+        tax: f.money(totals.tax),
+        total: f.money(totals.total),
+      }}
+      locked={!editable}
+      canEdit={editable && canWrite && actions.command !== undefined}
+      canRemove={editable && canRemove && actions.command !== undefined}
+      actions={actions}
+    />
+  );
+}

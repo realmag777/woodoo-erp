@@ -37,8 +37,6 @@ export interface InvoiceSeries {
   /** A series of rectifying invoices (DIRECTRICES 9.2). */
   readonly rectifying: boolean;
   readonly active: boolean;
-  /** Next number per year, kept by invoicing (stage 6); never set from Settings. */
-  readonly next_number: Readonly<Record<string, number>>;
 }
 
 export type RuleCheck<T> =
@@ -49,7 +47,6 @@ const rateIdPattern = /^[a-z0-9_-]{1,40}$/;
 const languagePattern = /^[a-z]{2}$/;
 const codePattern = /^[A-Z][A-Z0-9]{0,3}$/;
 const prefixPattern = /^(?:[A-Z0-9/-]|\{YYYY\}|\{YY\}){0,12}$/;
-const yearPattern = /^\d{4}$/;
 
 const issue = (field: string, key: string, params?: FieldIssue["params"]): FieldIssue => ({
   field,
@@ -72,7 +69,6 @@ const seriesSchema = z.object({
   padding: z.number(),
   rectifying: z.boolean(),
   active: z.boolean(),
-  next_number: z.optional(z.record(z.string(), z.number())),
 });
 
 /** A label without empty languages, trimmed; null when no language has text. */
@@ -120,7 +116,8 @@ export function checkTaxRates(value: unknown): RuleCheck<TaxRate[]> {
 /**
  * Checks a list of invoice series: 1–20, codes unique (1–4 capitals and digits), a prefix of
  * capitals, digits, "-", "/" and the {YYYY} / {YY} year tokens, padding 1–8, and at least one
- * active ordinary (non-rectifying) series. `next_number` keeps its shape: {"<year>": n ≥ 1}.
+ * active ordinary (non-rectifying) series. The counters are kept by invoicing
+ * (app.invoicing_series_counters, by series code and year), never here (DIRECTRICES 9.2).
  */
 export function checkInvoiceSeries(value: unknown): RuleCheck<InvoiceSeries[]> {
   const parsed = z.safeParse(z.array(seriesSchema), value);
@@ -145,76 +142,18 @@ export function checkInvoiceSeries(value: unknown): RuleCheck<InvoiceSeries[]> {
     if (!Number.isInteger(series.padding) || series.padding < 1 || series.padding > 8) {
       issues.push(issue(at("padding"), "paddingOutOfRange", { min: 1, max: 8 }));
     }
-    const counters = series.next_number ?? {};
-    const countersValid = Object.entries(counters).every(
-      ([year, next]) => yearPattern.test(year) && Number.isInteger(next) && next >= 1,
-    );
-    if (!countersValid) issues.push(issue(at("next_number"), "invalid"));
     return {
       code,
       prefix,
       padding: series.padding,
       rectifying: series.rectifying,
       active: series.active,
-      next_number: counters,
     };
   });
   if (list.length > 0 && !clean.some((series) => series.active && !series.rectifying)) {
     issues.push(issue("invoice_series", "seriesNoActive"));
   }
   return issues.length > 0 ? { ok: false, issues } : { ok: true, value: clean };
-}
-
-/**
- * Invoice counters (`next_number`) never change through Settings or any generic write: only
- * invoicing moves them (stage 6), and a raised counter would leave a gap in the numbering (9.2).
- * Compared with the stored series (`current`, none for a new record): every series keeps its
- * counters exactly, a new series starts without any, and a series that has numbered invoices
- * stays (deactivate it instead).
- */
-export function checkCountersKept(next: readonly InvoiceSeries[], current: unknown): FieldIssue[] {
-  const stored = new Map(
-    (Array.isArray(current) ? (current as InvoiceSeries[]) : []).map((item) => [item.code, item]),
-  );
-  const issues: FieldIssue[] = [];
-  next.forEach((series, index) => {
-    const kept = stored.get(series.code)?.next_number ?? {};
-    if (!sameCounters(series.next_number, kept)) {
-      issues.push(issue(`invoice_series.${index}.next_number`, "countersFixed"));
-    }
-  });
-  for (const series of stored.values()) {
-    const numbered = Object.keys(series.next_number ?? {}).length > 0;
-    if (numbered && !next.some((item) => item.code === series.code)) {
-      issues.push(issue("invoice_series", "seriesNumbered", { code: series.code }));
-    }
-  }
-  return issues;
-}
-
-function sameCounters(
-  a: Readonly<Record<string, number>>,
-  b: Readonly<Record<string, number>>,
-): boolean {
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-  return [...keys].every((key) => a[key] === b[key]);
-}
-
-/** The counters of every series, by code: what a page saw when it loaded the series. */
-export type SeriesCounters = Readonly<Record<string, Readonly<Record<string, number>>>>;
-
-export function seriesCountersOf(series: readonly InvoiceSeries[]): SeriesCounters {
-  return Object.fromEntries(series.map((item) => [item.code, item.next_number]));
-}
-
-/** Whether two counter snapshots name the same series with the same counters. */
-export function sameSeriesCounters(a: SeriesCounters, b: SeriesCounters): boolean {
-  const codes = new Set([...Object.keys(a), ...Object.keys(b)]);
-  return [...codes].every((code) => {
-    const left = a[code];
-    const right = b[code];
-    return left !== undefined && right !== undefined && sameCounters(left, right);
-  });
 }
 
 /** The number a series gives `number` in `year`: F{YYYY}- with padding 4 → "F2026-0001". */
