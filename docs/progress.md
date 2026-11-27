@@ -4,7 +4,7 @@ Updated: 2026-11-25
 
 ## Current stage
 
-**Stage 6 — Facturación** in progress. Stages 0–5 done (tags `stage-0` … `stage-5`).
+**Stage 6 — Facturación**: 6a done; 6b (payments, overdue, rectifying invoices, widget) in progress. Stages 0–5 done (tags `stage-0` … `stage-5`).
 
 ## Stages
 
@@ -23,6 +23,8 @@ Updated: 2026-11-25
 | 10 | Deployment readiness (prepare only, no cloud) | pending |
 
 ## Done
+
+- 6a Invoicing: drafts, issue with gap-free F2026-NNNN numbering (manager/admin only), customer tax data snapshotted, issued invoices immutable, invoice from an order (locks the order), PDF — Testing PASS in round 2.
 
 - 5b Sales delivery notes (partial and full, stock out on validation, order status follows), shared PDF template for quotation/order/delivery note, lock filter and API for invoicing — Testing PASS in round 1. Stage 5 tagged `stage-5`.
 
@@ -92,6 +94,8 @@ Updated: 2026-11-25
 Ross judged several decisions "robotic" (e.g. the 4b leave guard). An independent audit (`docs/reviews/2026-11-26-process-audit.md`) led to new rules: a strict definition of blocking, no Orchestrator items in FAIL rounds, at most 2 carry-overs per brief, one full e2e + Linux only in the final round, simple product answers first, stubs allowed. Briefs 5–10 got "Simplifications" sections. Next small chore after 4b: narrow the mobile/tablet e2e projects to layout + smoke (R9).
 
 ## Stubs (deliberate simplifications for the localhost demo)
+
+- Invoicing 6a: no invoice from a delivery note and no partial invoicing; manual invoice lines are free text; the series is the first active one (not chosen per invoice); issue date is always today; a sales person cannot undo "Crear factura" (a manager deletes the draft).
 
 - Sales 5b: no undo right after creating a delivery note (cancel the draft instead); validating a note has no stock preview; delivery-note PDF has no prices; no timeline entries for deliveries; PDFs use standard fonts (Spanish characters and € print, non-Latin scripts print "?"); a crafted delivery with the same line twice can create a draft that cannot be validated (cancel it); disabling a module takes up to 10 s (module-state cache).
 

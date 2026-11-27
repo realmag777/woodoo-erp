@@ -122,3 +122,8 @@ Commit: 6e3ce28
 ## 2026-11-27 — 5b Sales delivery notes, PDF documents, invoicing API
 - Round 1: Testing PASS — parallel validations never over-deliver, stock and order statuses consistent through partial delivery, cancel, undo and final delivery; PDF totals equal the UI per rate, NIFs and Spanish characters correct, values printed as text; document route refuses guests, cross-site requests and unreadable records (same 404); all checks green, one full e2e (232 passed), 1978 tests, Linux. (Review restarted once after a machine reboot.)
 Commit: 80a0df0
+
+## 2026-11-27 — 6a Invoicing: issue, gap-free numbering, lock, invoice from order, PDF
+- Round 1: Testing FAIL — test runs used up the demo's invoice numbers (counter at 51 after the checks while only F2026-0001/0002 existed), so the next real invoice would leave a gap. Everything else verified: two series under concurrency with rollbacks, the issued lock on every path, no issue bypass, totals equal to the order, PDF from the snapshot, no compliance wording, IDOR on the document route.
+- Round 2: Testing PASS — cleanups reset counters to the highest issued number; the counter stays at 2 after coverage, e2e (desktop + prod) and Linux.
+Commit: f7eb7a1

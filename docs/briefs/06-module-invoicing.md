@@ -33,6 +33,11 @@ Depends on `sales` (and through it `crm`, `inventory`). SPEC "Module: Facturaci√
 3. Grep of UI/docs/PDF templates: no tax-compliance claims (9.4).
 4. All checks green (typecheck, lint, format:check, test, test:e2e dev + prod, security, build, Linux).
 
+## Carried over from 6a review (do in 6b)
+
+- A draft created from an order lets the customer be changed in the generic form (invoice for order X billed to Y): refuse a customer different from the order's when `order_id` is set (guard or read-only field).
+- Snapshot the company's tax data (name, legal name, NIF, address) on issue too, so an old invoice's PDF does not change when Settings change.
+
 ## Carried over from 2.6a
 
 - Invoice counters: 2.6a keeps `next_number` inside `core_settings.invoice_series` (never writable by the record service; the DB guard refuses lowering it). Pick **one** source of truth for numbering: either advance `core_settings.invoice_series[].next_number` from a `withSystem` invoicing job under a row lock, or keep a separate `app.invoicing_series_counters` table and drop `next_number` from settings (migration + the counter guard and `checkCountersKept` adjusted). No two places.
