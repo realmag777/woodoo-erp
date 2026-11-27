@@ -127,3 +127,7 @@ Commit: 80a0df0
 - Round 1: Testing FAIL — test runs used up the demo's invoice numbers (counter at 51 after the checks while only F2026-0001/0002 existed), so the next real invoice would leave a gap. Everything else verified: two series under concurrency with rollbacks, the issued lock on every path, no issue bypass, totals equal to the order, PDF from the snapshot, no compliance wording, IDOR on the document route.
 - Round 2: Testing PASS — cleanups reset counters to the highest issued number; the counter stays at 2 after coverage, e2e (desktop + prod) and Linux.
 Commit: f7eb7a1
+
+## 2026-11-27 — 6b Invoicing: payments, overdue, rectifying invoices, widgets
+- Round 1: Testing PASS — parallel payments (service and raw SQL) never overpay, undo of a payment consistent, rectifying invoices partial/full/over-limit/wrong-sign checked, R numbering gap-free under 8 parallel issues with rollbacks, the lock relaxation lets nothing else change, widget sums equal SQL, PDF uses both snapshots, counters untouched by test runs; the repeated stale-write failure proven to be load (passes alone with 2 workers and inside the full run); all checks green, 2017 tests, Linux.
+Commit: 107abd5

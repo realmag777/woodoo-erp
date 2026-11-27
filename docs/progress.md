@@ -4,7 +4,7 @@ Updated: 2026-11-25
 
 ## Current stage
 
-**Stage 6 — Facturación**: 6a done; 6b (payments, overdue, rectifying invoices, widget) in progress. Stages 0–5 done (tags `stage-0` … `stage-5`).
+**Stage 7 — MCP gateway** in progress. Stages 0–6 done (tags `stage-0` … `stage-6`).
 
 ## Stages
 
@@ -16,13 +16,15 @@ Updated: 2026-11-25
 | 3 | Module: Contactos / CRM | done |
 | 4 | Module: Productos e Inventario (with bulk editor grid) | done |
 | 5 | Module: Ventas | done |
-| 6 | Module: Facturación | in progress |
-| 7 | MCP gateway | pending |
+| 6 | Module: Facturación | done |
+| 7 | MCP gateway | in progress |
 | 8 | REST API and webhooks | pending |
 | 9 | Dashboard, seed data, demo user, polish | pending |
 | 10 | Deployment readiness (prepare only, no cloud) | pending |
 
 ## Done
+
+- 6b Invoicing payments (partial → paid, undoable), computed overdue, rectifying invoices (series R, cancel = full correction), company/customer snapshots, dashboard KPIs, customer Facturas tab — Testing PASS in round 1. Stage 6 tagged `stage-6`.
 
 - 6a Invoicing: drafts, issue with gap-free F2026-NNNN numbering (manager/admin only), customer tax data snapshotted, issued invoices immutable, invoice from an order (locks the order), PDF — Testing PASS in round 2.
 
@@ -94,6 +96,8 @@ Updated: 2026-11-25
 Ross judged several decisions "robotic" (e.g. the 4b leave guard). An independent audit (`docs/reviews/2026-11-26-process-audit.md`) led to new rules: a strict definition of blocking, no Orchestrator items in FAIL rounds, at most 2 carry-overs per brief, one full e2e + Linux only in the final round, simple product answers first, stubs allowed. Briefs 5–10 got "Simplifications" sections. Next small chore after 4b: narrow the mobile/tablet e2e projects to layout + smoke (R9).
 
 ## Stubs (deliberate simplifications for the localhost demo)
+
+- Invoicing 6b: overpayment refused, no customer credit; one rectifying invoice per invoice, no payments on it; rectifying a paid invoice leaves a negative balance with no "to refund" indicator (ROADMAP); no overdue event; no single-payment delete (Undo takes a payment back); no payment method on the PDF.
 
 - Invoicing 6a: no invoice from a delivery note and no partial invoicing; manual invoice lines are free text; the series is the first active one (not chosen per invoice); issue date is always today; a sales person cannot undo "Crear factura" (a manager deletes the draft).
 

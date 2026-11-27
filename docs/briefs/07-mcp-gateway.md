@@ -10,6 +10,8 @@ DIRECTRICES 6 (MCP), 2.6 (keys), 3.4/3.6 (audit, operations, undo), 14.6 (prompt
 - Key audit: creation and revocation write an audit row; if routing keys through the record service is not cheap, stub it.
 - `crm.deal.won` for a key without stage read (carry-over from 3a): stub, listed in Stubs.
 - Tool titles/descriptions in English only (they are for the model); no per-locale tool titles.
+- **Split into two tasks:** **7a** — the gateway: `/api/mcp` stateless endpoint, key auth + rate limits, generated model tools, core tools (`describe`, `company_get`, `custom_fields_*`, `bulk_preview`, `apply`, `undo`, `operations_list`), data-as-data, `visibleTo` not writable (2.4 carry-over), key audit (2.3 carry-over, or stub), the MCP keys page with presets, the `mcp.tools` filter validated against manifests. **7b** — module tools (sales: create an order with lines and confirm it with the stock-impact preview; invoicing: issue / register payment; inventory: stock adjustment; crm: move deal), the `sales.order.status` read-only carry-over, both showcases as integration tests, the README "Connect your AI" section.
+- Small test-infra fix (7a): `e2e/inventory-modules.spec.ts` fails whenever it runs right after `crm-modules` because a module switch still reads the old state for up to 10 s (module-state cache) — make the module-toggle helper wait until the switch shows the expected state.
 
 ## Decisions already made
 

@@ -13,3 +13,5 @@ Planned after the first release, in this order:
 7. **Email sending** of quotations and invoices.
 8. **Purchases module**, then **connectors** to WooCommerce and Shopify (products, stock, orders sync) built on the REST API and webhooks.
 9. **Returns of delivered goods** — a return note against a validated delivery note (stock back in, the order's delivered quantities down). Until then a validated delivery note is final and cannot be undone (stage 5b).
+
+- Invoicing: show "to refund" when a paid invoice is rectifying (negative balance); refunds and customer credit.
