@@ -4,7 +4,7 @@ Updated: 2026-11-25
 
 ## Current stage
 
-**Stage 5 — Ventas**: 5a done; 5b (delivery notes, PDF, invoicing API) in progress. Stages 0–4 done (tags `stage-0` … `stage-4`).
+**Stage 6 — Facturación** in progress. Stages 0–5 done (tags `stage-0` … `stage-5`).
 
 ## Stages
 
@@ -15,14 +15,16 @@ Updated: 2026-11-25
 | 2 | Core (2.1, 2.2a, 2.2b, 2.3–2.8: shared foundation for UI, MCP and REST; custom fields; timeline) | done |
 | 3 | Module: Contactos / CRM | done |
 | 4 | Module: Productos e Inventario (with bulk editor grid) | done |
-| 5 | Module: Ventas | in progress |
-| 6 | Module: Facturación | pending |
+| 5 | Module: Ventas | done |
+| 6 | Module: Facturación | in progress |
 | 7 | MCP gateway | pending |
 | 8 | REST API and webhooks | pending |
 | 9 | Dashboard, seed data, demo user, polish | pending |
 | 10 | Deployment readiness (prepare only, no cloud) | pending |
 
 ## Done
+
+- 5b Sales delivery notes (partial and full, stock out on validation, order status follows), shared PDF template for quotation/order/delivery note, lock filter and API for invoicing — Testing PASS in round 1. Stage 5 tagged `stage-5`.
 
 - 5a Sales quotations and orders: numbered P2026-NNNN, lines editor, totals per IVA rate, sent → confirmed (stock reserved, impact preview) → cancelled (released), CRM "Pedidos" tab — Testing PASS in round 1.
 
@@ -90,6 +92,8 @@ Updated: 2026-11-25
 Ross judged several decisions "robotic" (e.g. the 4b leave guard). An independent audit (`docs/reviews/2026-11-26-process-audit.md`) led to new rules: a strict definition of blocking, no Orchestrator items in FAIL rounds, at most 2 carry-overs per brief, one full e2e + Linux only in the final round, simple product answers first, stubs allowed. Briefs 5–10 got "Simplifications" sections. Next small chore after 4b: narrow the mobile/tablet e2e projects to layout + smoke (R9).
 
 ## Stubs (deliberate simplifications for the localhost demo)
+
+- Sales 5b: no undo right after creating a delivery note (cancel the draft instead); validating a note has no stock preview; delivery-note PDF has no prices; no timeline entries for deliveries; PDFs use standard fonts (Spanish characters and € print, non-Latin scripts print "?"); a crafted delivery with the same line twice can create a draft that cannot be validated (cancel it); disabling a module takes up to 10 s (module-state cache).
 
 - Sales: a sales person cannot undo their own confirm/cancel (Cancel works; manager/admin can undo); no sales timeline entries; the confirm preview's stock figures can be stale if a line changes between preview and apply (the reservation itself is correct); a confirmed order's customer and dates stay editable in the generic form.
 

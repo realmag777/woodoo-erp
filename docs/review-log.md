@@ -118,3 +118,7 @@ Commit: c514fd7
 ## 2026-11-27 — 5a Sales quotations and orders (lines, totals, confirm/cancel with stock reservation)
 - Round 1: Testing PASS — per-rate totals match a hand calculation, crafted amounts refused, 8 parallel orders numbered consecutively, parallel confirms/cancels reserve and release once, IDOR and crafted command calls refused, forged/foreign stock-move sources refused; all checks green, one full e2e (one load failure outside sales passed on re-run), 1949 tests, Linux. (An earlier attempt was interrupted by a machine reboot before a verdict.)
 Commit: 6e3ce28
+
+## 2026-11-27 — 5b Sales delivery notes, PDF documents, invoicing API
+- Round 1: Testing PASS — parallel validations never over-deliver, stock and order statuses consistent through partial delivery, cancel, undo and final delivery; PDF totals equal the UI per rate, NIFs and Spanish characters correct, values printed as text; document route refuses guests, cross-site requests and unreadable records (same 404); all checks green, one full e2e (232 passed), 1978 tests, Linux. (Review restarted once after a machine reboot.)
+Commit: 80a0df0
