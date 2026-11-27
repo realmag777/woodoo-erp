@@ -8,6 +8,7 @@
 // undo writes back exactly what it read. Writes of `custom` are per-key patches (a key set to
 // null is removed), so writes to different custom fields of a record never overwrite each other.
 import type { Tx } from "../db";
+import { canInTransaction } from "../permissions/can";
 import {
   fromDb,
   fieldTypes,
@@ -100,6 +101,21 @@ export function createModelAdapter(
     [...writableByKey.values()]
       .filter((field) => field.storage.kind === "column")
       .map((field) => [(field.storage as { column: string }).column, field]),
+  );
+  // Fields only the module's own actions write (serviceOnly): writable with context.internal.
+  const serviceOnlyByKey = new Map(
+    options.fields
+      .filter(
+        (field) =>
+          definition.fields[field.key]?.serviceOnly === true && field.storage.kind === "column",
+      )
+      .map((field) => [field.key, field]),
+  );
+  const serviceOnlyByColumn = new Map(
+    [...serviceOnlyByKey.values()].map((field) => [
+      (field.storage as { column: string }).column,
+      field,
+    ]),
   );
   // Columns that are not fields (e.g. JSONB settings), validated by their own parse.
   const dataColumns = new Map(Object.entries(definition.dataColumns ?? {}));
@@ -226,7 +242,10 @@ export function createModelAdapter(
 
     for (const [name, raw] of Object.entries(input as Record<string, unknown>)) {
       // Stored form (a planned write checked again at apply): a column names its field.
-      const columnField = context?.stored ? writableByColumn.get(name) : undefined;
+      const columnField = context?.stored
+        ? (writableByColumn.get(name) ??
+          (context.internal ? serviceOnlyByColumn.get(name) : undefined))
+        : undefined;
       const key = columnField ? columnField.key : name;
       // Stored form: `custom` as a per-key patch.
       if (key === CUSTOM_COLUMN && isBag(raw)) {
@@ -240,7 +259,13 @@ export function createModelAdapter(
         else issues.push(...parsed.issues);
         continue;
       }
-      const declared = writableByKey.get(key);
+      // A field the actor may not see is not writable either (visibleTo, carried over from 2.4).
+      if (context?.hiddenFields?.has(key)) {
+        issues.push({ field: key, messageKey: "validation.notWritable" });
+        continue;
+      }
+      const declared =
+        writableByKey.get(key) ?? (context?.internal ? serviceOnlyByKey.get(key) : undefined);
       if (!declared) {
         takeCustom(key, raw);
         continue;
@@ -320,6 +345,10 @@ export function createModelAdapter(
   const loadCustomFields = options.customFields;
   const loadOptions = options.optionSource;
   const sourced = options.fields.filter(hasOptionSource);
+  // Fields shown only to some actors (e.g. a product's cost): checked as the writing actor.
+  const guarded = Object.entries(definition.fields).flatMap(([key, field]) =>
+    field.visibleTo ? [{ key, rule: field.visibleTo }] : [],
+  );
   async function prepare(tx: Tx): Promise<ValidationContext> {
     const sourcedOptions = new Map<string, readonly ChoiceOption[]>();
     if (loadOptions) {
@@ -327,9 +356,14 @@ export function createModelAdapter(
         sourcedOptions.set(field.key, await loadOptions(tx, field.optionsFrom));
       }
     }
+    const hiddenFields = new Set<string>();
+    for (const { key, rule } of guarded) {
+      if (!(await canInTransaction(tx, rule.subject, rule.level))) hiddenFields.add(key);
+    }
     return {
       ...(loadCustomFields ? { customFields: await loadCustomFields(tx) } : {}),
       ...(sourced.length > 0 ? { sourcedOptions } : {}),
+      ...(hiddenFields.size > 0 ? { hiddenFields } : {}),
     };
   }
   const adapter: ModelAdapter = {
@@ -337,7 +371,7 @@ export function createModelAdapter(
     validate,
     ...(definition.selfEdit ? { selfFields: definition.selfEdit.fields } : {}),
     ...(definition.serviceWrites ? { internalOnly: true } : {}),
-    ...(loadCustomFields || sourced.length > 0 ? { prepare } : {}),
+    ...(loadCustomFields || sourced.length > 0 || guarded.length > 0 ? { prepare } : {}),
     async read(tx, ids, readOptions) {
       if (ids.length === 0) return [];
       const rows = await runQuery<Row>(

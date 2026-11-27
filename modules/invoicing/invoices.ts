@@ -382,7 +382,11 @@ export async function issueInvoice(
       values: { status: "issued" },
       ...(input.expectedVersion ? { expectedVersion: input.expectedVersion } : {}),
     },
-    { summary: { key: "invoicing.operations.issued", params: { customer: invoice.customerName } } },
+    {
+      // The status is serviceOnly: only issuing moves it.
+      internal: true,
+      summary: { key: "invoicing.operations.issued", params: { customer: invoice.customerName } },
+    },
   );
   return { operationId: result.operationId, number: String(result.record.values.number ?? "") };
 }

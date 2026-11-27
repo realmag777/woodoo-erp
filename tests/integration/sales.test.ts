@@ -552,18 +552,29 @@ describe.skipIf(skipDb)("sales module", () => {
       expect(
         await runPreviewConfirm(engine, salesUser.actor, context, { orderId: record.id }),
       ).toMatchObject({ status: "error", message: es.errors.noLines });
-      // The database keeps the rule on its own.
+      // The status is serviceOnly: a generic save is refused before the database…
       await expect(
         engine.records.save(salesUser.actor, "sales.order", {
           id: record.id,
           values: { status: "confirmed" },
         }),
+      ).rejects.toMatchObject({ issues: [{ messageKey: "validation.notWritable" }] });
+      // …and the database keeps the rule on its own, even for a module-level (internal) save.
+      await expect(
+        engine.records.save(
+          salesUser.actor,
+          "sales.order",
+          { id: record.id, values: { status: "confirmed" } },
+          { internal: true },
+        ),
       ).rejects.toMatchObject({ issues: [{ messageKey: "sales.errors.noLines" }] });
       await expect(
-        engine.records.save(salesUser.actor, "sales.order", {
-          id: record.id,
-          values: { status: "delivered" },
-        }),
+        engine.records.save(
+          salesUser.actor,
+          "sales.order",
+          { id: record.id, values: { status: "delivered" } },
+          { internal: true },
+        ),
       ).rejects.toMatchObject({ issues: [{ messageKey: "sales.errors.statusTransition" }] });
       const before = await version(record.id);
       await engine.records.save(salesUser.actor, "sales.order", {

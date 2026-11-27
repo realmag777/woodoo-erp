@@ -28,7 +28,16 @@ export interface FieldVisibility {
   readonly level: RequiredLevel;
 }
 
-export type ModelFieldDef = FieldDef & { readonly visibleTo?: FieldVisibility };
+export type ModelFieldDef = FieldDef & {
+  readonly visibleTo?: FieldVisibility;
+  /**
+   * Written only by the module's own actions (e.g. an order's status, whose moves reserve stock):
+   * read-only on every generic surface — forms, the record service, change sets, bulk, MCP, REST
+   * — and writable only by a save with `internal` or by a change set of the module's own kind
+   * (or an undo).
+   */
+  readonly serviceOnly?: boolean;
+};
 
 /** What a data column's check returns: the normalised value, or problems as i18n keys. */
 export type DataColumnCheck =

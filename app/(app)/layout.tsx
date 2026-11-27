@@ -116,6 +116,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     shell: messages.shell,
     audit: messages.audit,
     timeline: messages.timeline,
+    keys: messages.keys,
     ...moduleNamespaces(messages, modules),
   };
   const appName = t("common.appName");

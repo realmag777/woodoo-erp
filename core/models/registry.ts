@@ -49,7 +49,7 @@ export function resolveBuiltinField(key: string, def: ModelFieldDef): ResolvedFi
     key,
     storage,
     custom: false,
-    writable: !def.readOnly && storage.kind === "column",
+    writable: !def.readOnly && !def.serviceOnly && storage.kind === "column",
   } as ResolvedField;
 }
 

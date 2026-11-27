@@ -282,7 +282,11 @@ test("shows a sales user only what they may open, and no users in the palette", 
   await expect(
     group.getByRole("option", { name: es.settings.sections.profile.title }),
   ).toBeVisible();
-  await expect(group.getByRole("option")).toHaveCount(1);
+  // …and their own access keys (every person manages theirs).
+  await expect(
+    group.getByRole("option", { name: es.settings.sections.accessKeys.title }),
+  ).toBeVisible();
+  await expect(group.getByRole("option")).toHaveCount(2);
   // A user the admin finds by name stays out of sight, and so does the sales user's own profile.
   await page.keyboard.type(demoUser("admin").displayName);
   await expect(

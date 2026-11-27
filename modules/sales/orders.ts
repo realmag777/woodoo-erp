@@ -149,6 +149,8 @@ async function saveStatus(
       ...(input.expectedVersion ? { expectedVersion: input.expectedVersion } : {}),
     },
     {
+      // The status is serviceOnly: only this action moves it.
+      internal: true,
       summary: {
         key: to === "sent" ? "sales.operations.sent" : "sales.operations.cancelled",
         params: { order: order.number },

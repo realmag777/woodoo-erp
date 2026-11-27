@@ -1,7 +1,7 @@
 "use client";
 
 // The user menu (docs/design.md 11.1): avatar with initials, name and role; My profile, My access
-// keys (stages 7/8: shown, not yet available), and Sign out. Below 1024 px it also holds the
+// keys (the MCP keys page, stage 7a), and Sign out. Below 1024 px it also holds the
 // language and theme choices that the top bar shows as their own menus from 1024 px.
 import { KeyRound, LogOut, User } from "lucide-react";
 import Link from "next/link";
@@ -51,17 +51,14 @@ export function UserMenu({ name, role, locale }: { name: string; role: string; l
           <span className="truncate text-xs text-muted-foreground">{role}</span>
         </div>
         <MenuSeparator />
-        <MenuLinkItem render={<Link href="/settings/profile" />}>
+        <MenuLinkItem closeOnClick render={<Link href="/settings/profile" />}>
           <User aria-hidden="true" />
           {t("shell.user.profile")}
         </MenuLinkItem>
-        <MenuItem disabled>
+        <MenuLinkItem closeOnClick render={<Link href="/settings/access-keys?type=mcp" />}>
           <KeyRound aria-hidden="true" />
-          <span className="flex-1">{t("shell.user.accessKeys")}</span>
-          <span className="rounded-full bg-muted px-2 text-xs text-muted-foreground">
-            {t("shell.user.soon")}
-          </span>
-        </MenuItem>
+          {t("shell.user.accessKeys")}
+        </MenuLinkItem>
         {desktop ? null : (
           <>
             <MenuSeparator />

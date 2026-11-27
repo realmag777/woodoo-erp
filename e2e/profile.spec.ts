@@ -45,10 +45,13 @@ test("a sales user changes their own language on My profile, sees it at once, an
     await expect(
       page.getByRole("heading", { level: 1, name: s.sections.profile.title }),
     ).toBeVisible();
-    // Only their own section: nothing else of Settings is theirs.
+    // Only their own sections (My profile, their access keys): nothing else of Settings.
     if (!isMobile(page)) {
       const nav = page.getByRole("navigation", { name: s.nav.label });
-      await expect(nav.getByRole("link")).toHaveCount(1);
+      await expect(nav.getByRole("link")).toHaveCount(2);
+      await expect(
+        nav.getByRole("link", { name: s.sections.accessKeys.title, exact: true }),
+      ).toBeVisible();
     }
 
     // A name cannot be empty.

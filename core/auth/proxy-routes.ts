@@ -85,6 +85,7 @@ export function isMalformedRecordPath(pathname: string, recordPaths: readonly st
 export const corePages: readonly string[] = [
   "/",
   "/settings",
+  "/settings/access-keys",
   "/settings/audit",
   "/settings/company",
   "/settings/custom-fields",

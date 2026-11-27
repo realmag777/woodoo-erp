@@ -70,6 +70,8 @@ export interface PlanOptions {
   readonly lock: boolean;
   /** Exclude changes that change nothing (preview). */
   readonly strict: boolean;
+  /** A module's own change set or an undo: `serviceOnly` fields are writable. */
+  readonly internal?: boolean;
 }
 
 /**
@@ -264,7 +266,8 @@ export async function planRequests(
     const adapter = requireAdapter(adapters, request.subject);
     const record =
       request.op === "create" ? undefined : records.get(`${request.subject}:${request.id}`);
-    const context = contexts.get(request.subject) ?? {};
+    const prepared = contexts.get(request.subject) ?? {};
+    const context = options.internal ? { ...prepared, internal: true } : prepared;
     const outcome = planOne(adapter, context, index, request, record, options.strict);
     if ("planned" in outcome) planned.push(outcome.planned);
     else excluded.push(outcome.excluded);

@@ -36,7 +36,13 @@ export const fixtureBeta = defineModule({
 
     ctx.addFilter("mcp.tools", (tools) => [
       ...tools,
-      { name: "fixture_beta_list", descriptionKey: "fixture_beta.tools.list" },
+      {
+        name: "fixture_beta_list",
+        description: "List the fixture's items. Read-only.",
+        inputSchema: { type: "object", properties: {}, additionalProperties: false },
+        write: false,
+        run: async () => ({ kind: "data", data: { items: ["uno", "dos"] } }),
+      },
     ]);
     ctx.addFilter("rest.routes", (routes) => [
       ...routes,

@@ -61,7 +61,8 @@ export interface SaveOptions {
   readonly summary?: OperationSummary;
   /**
    * The core service of a model written only through it (`serviceWrites`, internal-only
-   * adapters) saves with this; every other caller is refused such a model.
+   * adapters) saves with this; every other caller is refused such a model. A module's own
+   * action saves with it too: fields marked `serviceOnly` (an order's status) are writable.
    */
   readonly internal?: boolean;
 }
@@ -232,7 +233,8 @@ export function createRecordService({ adapters, hooks }: RecordServiceDeps): Rec
       if (id !== undefined && adapter.appendOnly) throw new RecordError("unsupported", { subject });
 
       return run(actor, subject, async (tx) => {
-        const context = adapter.prepare ? await adapter.prepare(tx) : {};
+        const prepared = adapter.prepare ? await adapter.prepare(tx) : {};
+        const context = options.internal ? { ...prepared, internal: true } : prepared;
         if (id === undefined) {
           const clean = validated(adapter, context, values, "create");
           const operationId = await beginOperation(tx, {

@@ -16,6 +16,7 @@ export const settingsIcons = [
   "sliders",
   "blocks",
   "history",
+  "key",
 ] as const;
 export type SettingsIcon = (typeof settingsIcons)[number];
 
@@ -40,6 +41,15 @@ export const coreSettingsSections: readonly SettingsSection[] = [
     description: "settings.sections.profile.description",
     icon: "user",
     priority: 1,
+  },
+  {
+    // Everyone manages their own MCP keys (DIRECTRICES 2.6); also in the user menu.
+    id: "access-keys",
+    href: "/settings/access-keys",
+    label: "settings.sections.accessKeys.title",
+    description: "settings.sections.accessKeys.description",
+    icon: "key",
+    priority: 5,
   },
   {
     id: "company",

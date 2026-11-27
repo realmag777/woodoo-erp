@@ -830,6 +830,10 @@
       "audit": {
         "title": "Registro de auditoría",
         "description": "Quién cambió qué y cuándo; deshacer operaciones."
+      },
+      "accessKeys": {
+        "title": "Claves de acceso",
+        "description": "Conecta tu IA con claves MCP."
       }
     },
     "profile": {
@@ -1029,7 +1033,6 @@
       "open": "Menú de {name}",
       "profile": "Mi perfil",
       "accessKeys": "Mis claves de acceso",
-      "soon": "Pronto",
       "signOut": "Cerrar sesión"
     },
     "palette": {
@@ -1224,6 +1227,82 @@
       "editWindow": "Solo quien escribió la nota puede cambiarla, en los 15 minutos siguientes.",
       "deleteWindow": "Solo quien escribió la nota (en 15 minutos) o un administrador puede eliminarla.",
       "mentionInvalid": "Solo puedes mencionar a personas activas que pueden ver este registro."
+    }
+  },
+  "keys": {
+    "title": "Claves de acceso MCP",
+    "description": "Conecta tu propia IA (Claude u otro cliente MCP) a WooDoo. Cada clave actúa en tu nombre y nunca tiene más permisos que tú.",
+    "endpoint": "Dirección del servidor MCP:",
+    "new": "Nueva clave",
+    "listLabel": "Tus claves de acceso MCP",
+    "empty": {
+      "title": "Aún no hay claves",
+      "text": "Crea una clave para conectar tu IA a WooDoo."
+    },
+    "columns": {
+      "prefix": "Prefijo",
+      "created": "Creada",
+      "lastUsed": "Último uso"
+    },
+    "never": "Nunca",
+    "status": {
+      "active": "Activa",
+      "revoked": "Revocada",
+      "disabled": "Desactivada",
+      "expired": "Caducada"
+    },
+    "revoke": "Revocar",
+    "revokeLabel": "Revocar la clave {name}",
+    "revokeTitle": "¿Revocar la clave «{name}»?",
+    "revokeText": "La IA conectada con esta clave pierde el acceso al instante. No se puede deshacer: para volver a conectarla, crea una clave nueva.",
+    "revokeConfirm": "Revocar clave",
+    "revoked": "Clave revocada.",
+    "cancel": "Cancelar",
+    "create": {
+      "title": "Nueva clave MCP",
+      "description": "Elige qué podrá hacer la IA con esta clave. Nunca tendrá más permisos que tu rol.",
+      "name": "Nombre",
+      "namePlaceholder": "Claude de escritorio",
+      "nameRequired": "Escribe un nombre para la clave.",
+      "preset": "Permisos",
+      "presets": {
+        "read": "Solo lectura",
+        "write": "Lectura y escritura",
+        "role": "Igual que mi rol",
+        "custom": "Personalizado"
+      },
+      "tableCaption": "Nivel de acceso por modelo",
+      "model": "Modelo",
+      "level": "Nivel",
+      "levelLabel": "Nivel de {model}",
+      "levels": {
+        "none": "Sin acceso",
+        "read": "Leer",
+        "write": "Escribir",
+        "delete": "Borrar"
+      },
+      "noModels": "Tu rol no puede leer ningún modelo que una clave pueda usar.",
+      "capabilities": "Capacidades",
+      "capability": {
+        "custom_fields": "Campos personalizados",
+        "bulk": "Cambios masivos",
+        "undo": "Deshacer operaciones"
+      },
+      "adminNote": "Las claves nunca administran usuarios, ajustes, módulos ni el registro de auditoría. Todas pueden leer los datos de la empresa.",
+      "submit": "Crear clave"
+    },
+    "created": {
+      "title": "Clave creada",
+      "text": "Copia la clave «{name}» ahora: es la única vez que se muestra. Guárdala en un lugar seguro.",
+      "label": "Clave de acceso",
+      "copy": "Copiar",
+      "copied": "Clave copiada.",
+      "copyFailed": "No se pudo copiar: selecciona la clave y cópiala a mano.",
+      "done": "Hecho"
+    },
+    "errors": {
+      "generic": "No se pudo guardar la clave. Revisa los permisos e inténtalo de nuevo.",
+      "notFound": "La clave no existe o ya está revocada."
     }
   }
 }

@@ -161,16 +161,21 @@ describe("filters", () => {
 
   it("serve the core filters mcp.tools, rest.routes and timeline.entries", async () => {
     const { hooks } = setup();
-    hooks.addFilter("mcp.tools", (tools) => [...tools, { name: "a_b", descriptionKey: "k.d" }]);
+    const tool = {
+      name: "a_b",
+      description: "d",
+      inputSchema: { type: "object" as const },
+      write: false,
+      run: async () => ({ kind: "data" as const, data: null }),
+    };
+    hooks.addFilter("mcp.tools", (tools) => [...tools, tool]);
     hooks.addFilter("rest.routes", (routes) => [...routes, { method: "GET", path: "/x" }]);
     hooks.addFilter("timeline.entries", (entries, target) => [
       ...entries,
       { id: target.recordId, at: "2026-01-01T00:00:00.000Z", kind: "k", summaryKey: "k.s" },
     ]);
 
-    expect(await hooks.applyFilters("mcp.tools", [])).toEqual([
-      { name: "a_b", descriptionKey: "k.d" },
-    ]);
+    expect(await hooks.applyFilters("mcp.tools", [])).toEqual([tool]);
     expect(await hooks.applyFilters("rest.routes", [])).toEqual([{ method: "GET", path: "/x" }]);
     const timeline = await hooks.applyFilters("timeline.entries", [], {
       model: "m",

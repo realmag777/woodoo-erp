@@ -40,6 +40,8 @@ export const deliveryModel = defineModel({
     status: {
       type: "choice",
       label: k("fields.status"),
+      // Moves only through the module's actions (their checks and stock effects).
+      serviceOnly: true,
       options: deliveryStatuses.map((status) => ({
         value: status,
         label: k(`statuses.${status}`),

@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Hash,
   History,
+  KeyRound,
   Languages,
   Percent,
   SlidersHorizontal,
@@ -34,6 +35,7 @@ const icons: Record<SettingsIcon, typeof User> = {
   sliders: SlidersHorizontal,
   blocks: Blocks,
   history: History,
+  key: KeyRound,
 };
 
 const focusRing =

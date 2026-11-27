@@ -81,6 +81,8 @@ export const invoiceModel = defineModel({
     status: {
       type: "choice",
       label: k("fields.status"),
+      // Moves only through the module's actions (their checks and stock effects).
+      serviceOnly: true,
       options: invoiceStatuses.map((status) => ({
         value: status,
         label: k(`statuses.${status}`),

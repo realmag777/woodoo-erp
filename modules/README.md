@@ -63,6 +63,16 @@ recordPath?, lockedReason?, undoStrategy?, dataColumns? })` from `@/core/models/
 - Subjects are `<module>.<model>` everywhere (permissions, audit, operations, events, slots
   `list.<subject>.columns`…). MCP tool names and REST paths drop the dot: `crm_contact_list`,
   `crm/contacts` (`toolName`, `restPath` in `@/core/models/subject`).
+- Every model gets its MCP tools generated (`<model>_list/_get/_create/_update/_delete`, stage
+  7a). A module adds its own tools through the filter `mcp.tools` with an `McpToolDefinition`
+  (`@/core/mcp/types`: English name, title, description, JSON Schema arguments, optional
+  `permission`, `write`, `run`) and declares each name in its manifest's `mcpTools`; an undeclared
+  or dotted name is dropped. A write tool never writes: it answers `{ kind: "preview", preview }`
+  from the change-set engine and the client commits it with `apply`. Keys get a module tool by
+  name in their map (`tools`).
+- A status that only the module's actions may move (their checks and stock effects) is marked
+  `serviceOnly: true` on the field; the action saves with `{ internal: true }` or previews a change
+  set of the module's own kind.
 
 Tables and writes (DIRECTRICES 2.3, 3.3, 3.4, 3.6):
 

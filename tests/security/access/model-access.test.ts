@@ -1,19 +1,23 @@
 // Generated access-control suite (DIRECTRICES 14.1, 2.3, 2.4): every registered model (the
 // core's, the modules', and a fixture model with every field type) × every role × list, get,
 // create, update, delete, CSV export — through the services, directly in the database under RLS,
-// and through the HTTP surface (CSV route handler, form server action) — plus IDOR attempts and
+// through the HTTP surface (CSV route handler, form server action) and through MCP (the tools a key
+// with every level gets: key ∩ role = the role, stage 7a) — plus IDOR attempts and
 // the custom field definitions of every model (capability + model levels, 2.5). The
 // expectation of each case comes from the model definition (expectedAccess). A last test proves
 // the suite is not vacuous: with one permission default changed in a copy of a definition, the
 // same observations no longer match.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { closeDb } from "@/core/db";
+import { closeDb, type Actor } from "@/core/db";
 import { createEngine, type Engine } from "@/core/engine";
 import { formatInput } from "@/core/fields/input";
+import { toolBase } from "@/core/mcp/model-tools";
+import { mcpTextContext } from "@/core/mcp/text";
+import { createToolset, type Toolset } from "@/core/mcp/toolset";
 import { createMemoryModuleStateStore } from "@/core/modules";
 import type { ModelDefinition } from "@/core/models/types";
-import { roles, type Role } from "@/core/permissions";
+import { keyForbiddenSubjects, roles, type Role } from "@/core/permissions";
 import { formFields } from "@/core/views/record-actions";
 import { modules } from "@/modules";
 import { createAllTypesModel, type AllTypesModel } from "@/tests/fixtures/models/all-types";
@@ -22,6 +26,7 @@ import {
   closeFixtureDb,
   createTestUser,
   deleteTestUsers,
+  insertKey,
   skipDb,
   type TestUser,
 } from "@/tests/helpers/db";
@@ -90,6 +95,29 @@ describe.skipIf(skipDb)("generated access-control suite", () => {
   const fixtures = new Map<string, ModelFixture>();
   const outcomes: Outcome[] = [];
   let definitions: ModelDefinition[] = [];
+  // MCP: per role, the toolset of a key whose map grants every model and capability.
+  const toolsets = new Map<Role, { toolset: Toolset; names: Set<string> }>();
+
+  async function mcpTools(role: Role) {
+    let found = toolsets.get(role);
+    if (!found) {
+      const subjects = definitions.map((definition) => definition.subject);
+      const keyId = await insertKey(users[role], "mcp", {
+        models: Object.fromEntries(subjects.map((subject) => [subject, "delete"])),
+        capabilities: { custom_fields: true, bulk: true, undo: true },
+      });
+      const actor: Actor = { kind: "agent", userId: users[role].userId, keyId, keyName: "suite" };
+      const toolset = createToolset({
+        engine,
+        actor,
+        manifests: modules,
+        context: mcpTextContext(modules),
+      });
+      found = { toolset, names: new Set((await toolset.list()).map((tool) => tool.name)) };
+      toolsets.set(role, found);
+    }
+    return found;
+  }
 
   beforeAll(async () => {
     fixtureModel = await createAllTypesModel(fixtureTableName());
@@ -267,6 +295,35 @@ describe.skipIf(skipDb)("generated access-control suite", () => {
       );
     }
     current.user = null;
+
+    // (d) MCP: a key with every level and capability gets exactly the role's tools; a key never
+    // carries the models no key may have (2.6). The get tool answers the record by its id (IDOR:
+    // only to readers, who alone have the tool).
+    const mcp = await mcpTools(role);
+    const base = toolBase(subject);
+    const keyable =
+      definition.keyAccess !== false &&
+      !(keyForbiddenSubjects as readonly string[]).includes(subject);
+    const has = (suffix: string) => mcp.names.has(`${base}_${suffix}`);
+    results.push(record("mcp", "list", has("list"), keyable && expected.list));
+    let got = false;
+    if (has("get")) {
+      const tool = await mcp.toolset.find(`${base}_get`);
+      const answer = await tool?.run({ id: fixture.targetId });
+      got =
+        (answer?.data as { record?: { id?: string } } | undefined)?.record?.id === fixture.targetId;
+    }
+    results.push(record("mcp", "get", got, keyable && expected.get));
+    results.push(
+      record(
+        "mcp",
+        "create",
+        has("create"),
+        keyable && expected.create && !definition.serviceWrites,
+      ),
+    );
+    results.push(record("mcp", "update", has("update"), keyable && expected.update));
+    results.push(record("mcp", "delete", has("delete"), keyable && expected.delete));
     return results;
   }
 
@@ -294,6 +351,10 @@ describe.skipIf(skipDb)("generated access-control suite", () => {
     expect(outcomes.filter((o) => o.surface === "service")).toHaveLength(
       definitions.length * roles.length * 6,
     );
+    // …and through MCP (no export tool), with tools given and refused.
+    const mcp = outcomes.filter((o) => o.surface === "mcp");
+    expect(mcp).toHaveLength(definitions.length * roles.length * 5);
+    expect(mcp.some((o) => o.actual) && mcp.some((o) => !o.actual)).toBe(true);
     // Both answers occur: the suite is not all-allowed or all-refused.
     expect(outcomes.some((o) => o.actual)).toBe(true);
     expect(outcomes.some((o) => !o.actual)).toBe(true);

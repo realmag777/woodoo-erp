@@ -19,10 +19,10 @@ import {
   restoreSharedState,
   seeded,
 } from "./helpers/crm";
+import { toggleModule } from "./helpers/modules";
 
 test.describe.configure({ mode: "serial", timeout: 180_000 });
 
-const s = es.settings.modules;
 const moduleName = crmEs.module.name;
 const seededCompany = "Construcciones Levante S.L.";
 
@@ -34,19 +34,9 @@ async function eventually(check: () => Promise<void>): Promise<void> {
   await expect(check).toPass({ timeout: 45_000, intervals: [1_000, 2_000, 3_000] });
 }
 
+/** Turns the module on or off once the page shows its current state (helpers/modules.ts). */
 async function toggle(page: Page, enabled: boolean, name = moduleName): Promise<void> {
-  await page.goto("/settings/modules");
-  const control = page.getByRole("switch", { name: s.switch.replace("{name}", name) });
-  await expect(control).toHaveAttribute("aria-checked", enabled ? "false" : "true");
-  await control.click();
-  if (!enabled) {
-    const dialog = page.getByRole("dialog", { name: s.disableTitle.replace("{name}", name) });
-    await dialog.getByRole("button", { name: s.disableConfirm.replace("{name}", name) }).click();
-  }
-  await expect(
-    page.getByRole("dialog").filter({ hasText: enabled ? s.enabledDone : s.disabledDone }),
-  ).toBeVisible();
-  await expect(control).toHaveAttribute("aria-checked", enabled ? "true" : "false");
+  await toggleModule(page, name, enabled);
 }
 
 /** Types into the palette and checks whether an option shows (a record or a command). */

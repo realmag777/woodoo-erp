@@ -25,7 +25,7 @@ import { noteSharedChange } from "@/tests/helpers/shared-state";
 
 export const actions = ["list", "get", "create", "update", "delete", "export"] as const;
 export type Action = (typeof actions)[number];
-export type Surface = "service" | "database" | "http";
+export type Surface = "service" | "database" | "http" | "mcp";
 
 export interface Outcome {
   readonly model: string;

@@ -102,6 +102,14 @@ function requiredLevels(kind: string, items: readonly { op: string; subject: str
   return levels;
 }
 
+/**
+ * Generic kinds — what forms, bulk, MCP and REST write — never touch `serviceOnly` fields; a
+ * module's own kind (`sales_confirm`) and an undo do.
+ */
+function isInternalKind(kind: string): boolean {
+  return kind !== "save" && kind !== "bulk";
+}
+
 /** Capabilities that come with an operation kind, whatever the number of records. */
 const kindCapabilities: Readonly<Record<string, string>> = {
   undo: "undo",
@@ -360,6 +368,7 @@ export function createChangeEngine({
     const recheck = await planRequests(tx, adapters, planned.items.map(requestOf), {
       lock: false,
       strict: false,
+      internal: isInternalKind(planned.kind),
     });
     await tx`update app.core_previews set used_at = now() where id = ${preview.id}`;
     if (recheck.excluded.length > 0) {
@@ -454,12 +463,14 @@ export function createChangeEngine({
     offset: number,
     undo: boolean,
     unchangedOnly: boolean,
+    internal: boolean,
   ): Promise<Written[]> {
     return withActor(actor, async (tx) => {
       await resumeOperation(tx, operationId);
       const plan = await planRequests(tx, adapters, items.map(requestOf), {
         lock: true,
         strict: false,
+        internal,
       });
       if (plan.excluded.length > 0) {
         throw new BatchRefused(
@@ -523,7 +534,11 @@ export function createChangeEngine({
       if (!(await isOperationKind(tx, kind))) {
         throw new ChangeError("invalid_change_set", { issues: ["kind"] });
       }
-      const plan = await planRequests(tx, adapters, requests, { lock: false, strict: true });
+      const plan = await planRequests(tx, adapters, requests, {
+        lock: false,
+        strict: true,
+        internal: isInternalKind(kind),
+      });
       const planned: PlannedChangeSet = {
         kind,
         subject,
@@ -613,7 +628,11 @@ export function createChangeEngine({
             throw new PermissionError("forbidden", { subject, level: "write" });
           }
         }
-        const plan = await planRequests(tx, adapters, undo.requests, { lock: false, strict: true });
+        const plan = await planRequests(tx, adapters, undo.requests, {
+          lock: false,
+          strict: true,
+          internal: true,
+        });
         const planned: PlannedChangeSet = {
           kind: "undo",
           subject: operation.subject,
@@ -668,6 +687,7 @@ export function createChangeEngine({
               offset,
               planned.undoOf !== undefined,
               planned.unchangedOnly === true,
+              isInternalKind(planned.kind),
             )),
           );
         } catch (error) {
@@ -677,10 +697,14 @@ export function createChangeEngine({
               : batch.map((item, index) => ({
                   index: offset + index,
                   id: item.op === "create" ? null : item.id,
+                  // The refusal's own message when it has one (a guard named by its constraint,
+                  // a field issue, a permission), so the caller can say why.
                   reason:
                     error instanceof RecordError
-                      ? error.messageKey
-                      : (constraintMessageKey(error) ?? batchFailedKey),
+                      ? (error.issues[0]?.messageKey ?? error.messageKey)
+                      : error instanceof PermissionError
+                        ? error.messageKey
+                        : (constraintMessageKey(error) ?? batchFailedKey),
                 }));
           // The whole batch rolled back: every item in it failed.
           const listed = new Set(reasons.map((reason) => reason.index));

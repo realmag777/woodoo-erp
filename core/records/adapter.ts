@@ -49,6 +49,17 @@ export interface ValidationContext {
    * such as `contact` → `contact_id`) is read under its column.
    */
   readonly stored?: boolean;
+  /**
+   * Built-in field keys the actor may not see (`visibleTo`), checked in the write's transaction:
+   * a field hidden from the actor is not writable either (the resolver leaves it out of every
+   * surface; the adapter refuses it as `notWritable`).
+   */
+  readonly hiddenFields?: ReadonlySet<string>;
+  /**
+   * The write comes from a module's own action (a save with `internal`, a change set of the
+   * module's own kind, an undo): fields marked `serviceOnly` are writable too.
+   */
+  readonly internal?: boolean;
 }
 
 /** A field-level validation problem: an i18n key, never a raw message (DIRECTRICES 2.5, 4.1). */

@@ -11,17 +11,12 @@
 //   }
 
 import type { Actor } from "../db/actor";
+import type { McpToolDefinition } from "../mcp/types";
 import type { PaletteCommand } from "../palette/types";
 
 import type { EmitContext } from "./outbox";
 
-/** An MCP tool a module contributes through the `mcp.tools` filter (stage 7 extends it). */
-export interface McpToolDefinition {
-  /** Matches ^[a-zA-Z0-9_-]{1,64}$ — no dots (DIRECTRICES 6.2). */
-  readonly name: string;
-  /** i18n key of the description shown to the AI client (6.5). */
-  readonly descriptionKey: string;
-}
+export type { McpToolDefinition };
 
 export const httpMethods = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 export type HttpMethod = (typeof httpMethods)[number];

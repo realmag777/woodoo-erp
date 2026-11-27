@@ -305,6 +305,12 @@ const invoicingScreens: Screen[] = [
 const settingsScreens: Screen[] = [
   { name: "settings", path: "/settings", heading: es.settings.title },
   { name: "profile", path: "/settings/profile", heading: s.profile.title, actions: save },
+  {
+    name: "access keys",
+    path: "/settings/access-keys?type=mcp",
+    heading: es.keys.title,
+    actions: (page) => [button(page, es.keys.new)],
+  },
   { name: "company", path: "/settings/company", heading: s.company.title, actions: save },
   { name: "languages", path: "/settings/languages", heading: s.languages.title },
   { name: "taxes", path: "/settings/taxes", heading: s.taxes.title },

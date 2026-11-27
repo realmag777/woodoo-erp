@@ -42,12 +42,14 @@ import {
   asSystem,
   closeFixtureDb,
   createTestUser,
+  deleteSubjects,
   deleteTestUsers,
   fixtureDb,
   grantSubject,
   insertKey,
   setProfile,
   skipDb,
+  uniqueSubject,
   type TestUser,
 } from "@/tests/helpers/db";
 
@@ -103,6 +105,7 @@ const allowAll = async () => true;
 
 describe.skipIf(skipDb)("record timeline, notes, mentions and notifications", () => {
   let model: AllTypesModel;
+  const costs = uniqueSubject("t_costs");
   let definition: ModelDefinition;
   let engine: Engine;
   let admin: TestUser;
@@ -151,7 +154,10 @@ describe.skipIf(skipDb)("record timeline, notes, mentions and notifications", ()
       undefined,
       { timeline: true },
     );
-    // A record page, and a field nobody may see (`visibleTo` a capability nobody holds).
+    // A record page, and a field only the manager may see (`visibleTo` a capability only the
+    // manager holds): the manager writes it, nobody else sees it (a hidden field is not
+    // writable either, carried over from 2.4).
+    await grantSubject(costs, "capability", { manager: "write" });
     definition = {
       ...model.definition,
       recordPath: "/t/timeline",
@@ -159,7 +165,7 @@ describe.skipIf(skipDb)("record timeline, notes, mentions and notifications", ()
         ...model.definition.fields,
         price: {
           ...model.definition.fields.price,
-          visibleTo: { subject: "costs_x", level: "read" },
+          visibleTo: { subject: costs, level: "read" },
         },
       },
     } as ModelDefinition;
@@ -203,6 +209,7 @@ describe.skipIf(skipDb)("record timeline, notes, mentions and notifications", ()
     if (model)
       await asSystem((tx) => tx`delete from app.core_notes where subject = ${model.subject}`);
     await model?.drop();
+    await deleteSubjects([costs]);
     await deleteTestUsers([admin, manager, sales, warehouse, readonly, inactive].filter(Boolean));
     await closeFixtureDb();
     await closeDb();
@@ -236,7 +243,7 @@ describe.skipIf(skipDb)("record timeline, notes, mentions and notifications", ()
         before: "Camiseta",
         after: "Camiseta azul",
       });
-      // The price is hidden from everyone: neither label nor values reach the page's change rows
+      // The price is hidden from sales: neither label nor values reach the page's change rows
       // (only the rows: a timestamp of the page may hold the same digits).
       const rows = page.entries.flatMap((entry) => (entry.kind === "change" ? entry.changes : []));
       expect(rows.length).toBeGreaterThan(0);

@@ -365,11 +365,14 @@ describe.skipIf(skipDb)("sales delivery notes", () => {
       validateDelivery(engine, salesUser.actor, { deliveryId: created.deliveryId }),
     ).rejects.toMatchObject({ code: "invalid" });
     // A person cannot set the delivered statuses: they follow the deliveries.
+    // (Checked at a module-level save: a generic one is refused earlier, serviceOnly.)
     await expect(
-      engine.records.save(salesUser.actor, "sales.order", {
-        id: order.id,
-        values: { status: "delivered" },
-      }),
+      engine.records.save(
+        salesUser.actor,
+        "sales.order",
+        { id: order.id, values: { status: "delivered" } },
+        { internal: true },
+      ),
     ).rejects.toMatchObject({ issues: [{ messageKey: "sales.errors.statusTransition" }] });
     // A partially delivered order may still be cancelled: what is still reserved is released.
     const part = await createDelivery(engine, salesUser.actor, {

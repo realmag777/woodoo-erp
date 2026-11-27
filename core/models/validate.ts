@@ -43,6 +43,7 @@ const base = {
     .regex(/^[a-z0-9_.(), ]+$/)
     .max(200)
     .optional(),
+  serviceOnly: z.boolean().optional(),
   visibleTo: z
     .strictObject({
       subject: z.string().max(SUBJECT_MAX_LENGTH),

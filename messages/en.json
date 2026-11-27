@@ -830,6 +830,10 @@
       "audit": {
         "title": "Audit log",
         "description": "Who changed what and when; undo operations."
+      },
+      "accessKeys": {
+        "title": "Access keys",
+        "description": "Connect your AI with MCP keys."
       }
     },
     "profile": {
@@ -1029,7 +1033,6 @@
       "open": "Menu of {name}",
       "profile": "My profile",
       "accessKeys": "My access keys",
-      "soon": "Soon",
       "signOut": "Sign out"
     },
     "palette": {
@@ -1224,6 +1227,82 @@
       "editWindow": "Only the note's author can change it, within 15 minutes.",
       "deleteWindow": "Only the note's author (within 15 minutes) or an admin can delete it.",
       "mentionInvalid": "You can only mention active people who can see this record."
+    }
+  },
+  "keys": {
+    "title": "MCP access keys",
+    "description": "Connect your own AI (Claude or another MCP client) to WooDoo. Each key acts on your behalf and never has more rights than you.",
+    "endpoint": "MCP server address:",
+    "new": "New key",
+    "listLabel": "Your MCP access keys",
+    "empty": {
+      "title": "No keys yet",
+      "text": "Create a key to connect your AI to WooDoo."
+    },
+    "columns": {
+      "prefix": "Prefix",
+      "created": "Created",
+      "lastUsed": "Last used"
+    },
+    "never": "Never",
+    "status": {
+      "active": "Active",
+      "revoked": "Revoked",
+      "disabled": "Disabled",
+      "expired": "Expired"
+    },
+    "revoke": "Revoke",
+    "revokeLabel": "Revoke the key {name}",
+    "revokeTitle": "Revoke the key “{name}”?",
+    "revokeText": "The AI connected with this key loses access at once. This cannot be undone: to connect it again, create a new key.",
+    "revokeConfirm": "Revoke key",
+    "revoked": "Key revoked.",
+    "cancel": "Cancel",
+    "create": {
+      "title": "New MCP key",
+      "description": "Choose what the AI may do with this key. It never has more rights than your role.",
+      "name": "Name",
+      "namePlaceholder": "Claude Desktop",
+      "nameRequired": "Enter a name for the key.",
+      "preset": "Permissions",
+      "presets": {
+        "read": "Read only",
+        "write": "Read and write",
+        "role": "Same as my role",
+        "custom": "Custom"
+      },
+      "tableCaption": "Access level per model",
+      "model": "Model",
+      "level": "Level",
+      "levelLabel": "Level for {model}",
+      "levels": {
+        "none": "No access",
+        "read": "Read",
+        "write": "Write",
+        "delete": "Delete"
+      },
+      "noModels": "Your role cannot read any model a key may use.",
+      "capabilities": "Capabilities",
+      "capability": {
+        "custom_fields": "Custom fields",
+        "bulk": "Bulk changes",
+        "undo": "Undo operations"
+      },
+      "adminNote": "Keys never manage users, settings, modules or the audit log. Every key may read the company data.",
+      "submit": "Create key"
+    },
+    "created": {
+      "title": "Key created",
+      "text": "Copy the key “{name}” now: this is the only time it is shown. Keep it somewhere safe.",
+      "label": "Access key",
+      "copy": "Copy",
+      "copied": "Key copied.",
+      "copyFailed": "Could not copy: select the key and copy it by hand.",
+      "done": "Done"
+    },
+    "errors": {
+      "generic": "The key could not be saved. Check the permissions and try again.",
+      "notFound": "The key does not exist or is already revoked."
     }
   }
 }

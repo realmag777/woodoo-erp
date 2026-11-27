@@ -641,4 +641,55 @@ renders it with its model (inventory: `/inventory/bulk-editor` and its history).
   product, `changes/undo.ts` `inWriteOrder`), so concurrent writers take per-key locks in the same
   order (carried over from 4a).
 
+## MCP gateway and access keys page (stage 7a)
+
+- `/api/mcp` (`app/api/mcp/route.ts` → `mcp/http.ts`): Streamable HTTP with the official SDK
+  (`@modelcontextprotocol/sdk`, pinned), stateless (a new low-level `Server` and transport per
+  request, JSON answers, no sessions, no SSE — GET and DELETE answer 405). `Authorization: Bearer
+wd_mcp_…` → `verifyKey(…, "mcp")` → actor `agent` (key name); a missing, wrong-type, revoked,
+  expired or disabled key, or one of an inactive owner, gets the same 401. Failed attempts are
+  limited per client IP (20 / 5 min), requests per key (120 / min). Endpoint errors are JSON-RPC
+  errors with a stable `data.code` (`unauthorized`, `rate_limited`, `method_not_allowed`,
+  `internal_error`); never a stack trace.
+- `mcp/toolset.ts` builds the actor's tools per request: generated model tools
+  (`mcp/model-tools.ts`: `<model>_list` (≤ 50 rows, total), `_get`, and — with write / delete,
+  not for `serviceWrites` models — `_create`, `_update`, `_delete`; argument schemas from the
+  resolver's JSON Schema, custom fields included; `visibleTo` fields absent), the core tools
+  (`mcp/core-tools.ts`: `describe`, `company_get`, `apply`, `undo`, `operations_list`;
+  `mcp/write-tools.ts`: `custom_fields_list/create/update/archive`, `bulk_preview`) and module
+  tools (`mcp/module-tools.ts`). A tool the key may not use is not listed and answers
+  `unknown_tool` when called, like a name that does not exist. `tools/call` builds only what the
+  called tool needs.
+- Every write tool only previews (change-set engine or the custom field service) and answers
+  `confirmation_token`, `count`, `expires_at`, before → after by field key, exclusions with
+  reasons and side effects; `apply` is the only tool that writes. Tool answers (`mcp/answers.ts`)
+  put record content inside `data` with a note that it is untrusted user data (14.6); tool
+  descriptions and the server instructions say the same. Tool errors: `isError` with
+  `{ error: { code, message, issues? } }` in English (`mcp/text.ts`: the core's and modules'
+  catalogs in English, read without a request).
+- Module tools: the filter `mcp.tools` takes `McpToolDefinition`s (`mcp/types.ts`: name, English
+  title and description, JSON Schema arguments, optional permission, `write`, `run`). Each is
+  checked against the manifest of the module whose callback first returned it (declared in its
+  `mcpTools`, name without dots, not a core or generated name); others are dropped and logged. A
+  key gets a module tool only when its map names it (`tools: { name: true }`,
+  `app.key_tool_allowed`, migration `20261208120000_core_mcp.sql`) and the tool's permission
+  holds. A write tool must answer a preview.
+- `visibleTo` (carried over from 2.4): the generated adapter's `prepare` checks each guarded field
+  as the writing actor (`ValidationContext.hiddenFields`); a hidden field is refused as
+  `validation.notWritable` on every write path (record service, change sets, MCP, later REST).
+- `serviceOnly` fields (model definition; the statuses of orders, delivery notes and invoices):
+  not writable on any generic surface (forms, record service, bulk, MCP, REST); writable only by a
+  save with `internal` (the module's action) or a change set of a module's own kind or an undo
+  (`changes/engine.ts` `isInternalKind`, `ValidationContext.internal`).
+- `operations_list` lists only the key owner's own operations (in person or with any of their
+  keys); a colleague's history needs `audit`, which no key has. JSON-RPC batches, bodies that are
+  not JSON and bodies over 1 MB are refused before the transport. A failed `apply` says why
+  (`message`: the guard's own text).
+- Keys page `/settings/access-keys?type=mcp` (`keys/view.ts`, `keys/components/`): the person's
+  own MCP keys (prefix, created, last used, status), revoke with a confirmation, and "New key": a
+  name, a preset (read only / read and write + undo / same as my role) and one model × level table
+  plus the capabilities `custom_fields`, `bulk`, `undo`, capped at the person's own levels on
+  key-usable models (checked again on the server). The plaintext is shown once with a copy button.
+  Linked from the user menu and Settings.
+
 Core translations live in `messages/` at the repository root.
