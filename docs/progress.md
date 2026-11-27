@@ -1,10 +1,10 @@
 # WooDoo — Progress
 
-Updated: 2026-11-25
+Updated: 2026-11-28
 
 ## Current stage
 
-**Stage 7 — MCP gateway**: 7a done; 7b (module tools, showcases, Connect your AI) in progress. Stages 0–6 done (tags `stage-0` … `stage-6`).
+**Stage 8 — REST API and webhooks** in progress. Stages 0–7 done (tags `stage-0` … `stage-7`).
 
 ## Stages
 
@@ -17,13 +17,14 @@ Updated: 2026-11-25
 | 4 | Module: Productos e Inventario (with bulk editor grid) | done |
 | 5 | Module: Ventas | done |
 | 6 | Module: Facturación | done |
-| 7 | MCP gateway | in progress |
-| 8 | REST API and webhooks | pending |
+| 7 | MCP gateway | done (`stage-7`) |
+| 8 | REST API and webhooks | in progress |
 | 9 | Dashboard, seed data, demo user, polish | pending |
 | 10 | Deployment readiness (prepare only, no cloud) | pending |
 
 ## Done
 
+- 7b MCP module tools (quotation with lines, confirm with stock impact, cancel, invoice from order, payment, stock adjustment — preview only, `apply` commits), keys page module-tools switch, both showcases as integration + e2e tests, Camisetas seed, README "Connect your AI" — Testing PASS in round 2.
 - 7a MCP gateway: /api/mcp with key auth and rate limits, tools generated within key ∩ role, preview → apply → undo, data marked as data, hidden fields and document statuses protected, MCP keys page — Testing PASS in round 2.
 
 - 6b Invoicing payments (partial → paid, undoable), computed overdue, rectifying invoices (series R, cancel = full correction), company/customer snapshots, dashboard KPIs, customer Facturas tab — Testing PASS in round 1. Stage 6 tagged `stage-6`.
@@ -91,7 +92,7 @@ Updated: 2026-11-25
 
 ## Next
 
-- Chore: mobile/tablet e2e projects → layout + smoke (R9); make `bulk-editor.spec.ts:76` pick its own history row. Then stage 5 (`docs/briefs/05-module-sales.md`). From stage 3 on, Develop runs every check once before reporting; the two consecutive full e2e runs and the Linux run are done by Testing (saves time, same gate).
+- Stage 8a: REST endpoints generated from the schema resolver, bulk preview/apply/undo, OpenAPI + docs page, REST keys page (`docs/briefs/08-rest-webhooks.md`). Then 8b webhooks, stage 9 demo polish, stage 10 deploy readiness.
 
 ## Process change (2026-11-26)
 
@@ -99,6 +100,7 @@ Ross judged several decisions "robotic" (e.g. the 4b leave guard). An independen
 
 ## Stubs (deliberate simplifications for the localhost demo)
 
+- MCP 7b: no invoice-issuing tool (issuing stays with people; keys never hold `invoicing_issue`); no delivery-note tools; `crm.deal.won` still reads the stage under the actor (a key without stage read emits none).
 - MCP 7a: key creation/revocation write no audit row (the key row keeps who and when); no key expiry in the UI; no admin "all keys" view; tool answers in English.
 
 - Invoicing 6b: overpayment refused, no customer credit; one rectifying invoice per invoice, no payments on it; rectifying a paid invoice leaves a negative balance with no "to refund" indicator (ROADMAP); no overdue event; no single-payment delete (Undo takes a payment back); no payment method on the PDF.
@@ -137,7 +139,6 @@ Ross judged several decisions "robotic" (e.g. the 4b leave guard). An independen
 - Later: separate tsconfig for tests so test-only hook augmentations are not visible to app code.
 - Secret scanner: name non-secret constants without secret words; tests take passwords from seed/env (see develop.md conventions).
 
-- From 7b review (note): `invoicing_payment_register` schema allows a 200-char reference, DB allows 100 — set `maxLength: 100` (a longer one previews as `nothing_to_apply` with the reason only in `excluded`).
 
 - From 2.6a review (in the briefs): own-profile edits only under `profile_self`, new users get the default language, doc fixes (2.6b); translated file picker (2.7); unreferenced upload cleanup (4); one source of truth for invoice counters (6); company settings readable by every key as an explicit decision with a `company_get` tool (7).
 

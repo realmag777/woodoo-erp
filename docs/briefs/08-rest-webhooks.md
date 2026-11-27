@@ -9,6 +9,7 @@ DIRECTRICES 10 (all), 14.4 (SSRF), 2.6 (keys), 3.4 (actor `integration`), 13.1 (
 - SSRF: check resolved IPs in the HTTP agent's own `lookup` (covers DNS rebinding), no redirects followed; the brief's test list is enough.
 - Locally, webhook delivery runs via `npm run webhooks:deliver` (e2e calls the delivery route directly); the `pg_cron` job is created by the deployment migration (stage 10). DIRECTRICES 10.5 reads "in the cloud; locally by script".
 - No "test delivery" button; keep the delivery log with retry.
+- **Split into two tasks:** **8a** — `/api/v1` generated endpoints (list/get/create/update/delete within key ∩ role, `visibleTo` and `serviceOnly` respected), module endpoints via `rest.routes` validated against manifests, bulk preview → apply → undo, errors, rate limits with headers, OpenAPI 3.1 + simple docs page, REST keys page (`type=rest`, same component and presets), audit actor `integration`. **8b** — webhooks: tables, Settings page, outbox delivery with HMAC signature, retries, delivery log, SSRF checks, `npm run webhooks:deliver`, the e2e with a local receiver.
 
 ## Decisions already made
 
@@ -28,6 +29,11 @@ DIRECTRICES 10 (all), 14.4 (SSRF), 2.6 (keys), 3.4 (actor `integration`), 13.1 (
 4. Webhooks: signature verifiable with the documented algorithm (test computes it), retries schedule, delivery log; SSRF tests: `https://127.0.0.1`, `https://localhost`, `https://169.254.169.254`, `https://10.0.0.1`, a hostname resolving to a private IP (mock resolver), `http://` URL, redirect to a private IP → all refused at save and/or delivery.
 5. E2E: create a REST key, call `GET /api/v1/crm/contacts` from Playwright's request context, create a webhook pointing to a local test receiver (allow-listed in dev), confirm an order → receiver gets a signed `sales.order.confirmed`.
 6. All checks green: typecheck, lint, format:check, test, test:coverage, test:e2e (dev + prod), security, build, Linux.
+
+## Carried over from 7b review (do in 8a)
+
+- The change-set engine trusts the `kind` it is given: `engine.changes.preview(actor, {kind: "sales_quotation", items: [...]})` skips `bulk` and counts as internal (`serviceOnly` writable). No caller path passes a kind today — make `preview` refuse module kinds (leave them to `previewPlan`), so REST cannot ever pass one through.
+- `invoicing_payment_register` accepts a 200-char `reference`, the DB allows 100: set `maxLength: 100` in the tool schema (and the same limit for REST).
 
 ## DIRECTRICES sections
 

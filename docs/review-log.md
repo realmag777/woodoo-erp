@@ -136,3 +136,8 @@ Commit: 107abd5
 - Round 1: Testing FAIL — over real HTTP, `sales_order_update {status:"cancelled"}` cancelled an invoiced order and released its stock (bypassing the lock filter). Orchestrator answer to Testing's question: `operations_list` showing colleagues' operations contradicts the 2.7b audit rule → fix. Everything else held: auth failures, key caps, token rules, IDOR, hidden cost, injection wrapping, rate limits, no secrets in logs.
 - Round 2: Testing PASS — document statuses are `serviceOnly` (also closed generic invoice issue and delivery validation), `operations_list` scoped to the owner, batches refused; UI status flows and undo re-checked on a prod build; all checks green, one full e2e (239 passed, 0 failed), 2056 tests, Linux.
 Commit: 076c716
+
+## 2026-11-28 — 7b MCP module tools, showcases, Connect your AI
+- Round 1: Testing FAIL — `sales_quotation_create` and `invoicing_invoice_from_order` demanded the `bulk` capability (document + lines = several records), so a sales key or any "Lectura y escritura" key was refused although the key listed the tools (tests passed only because their key had `bulk`); the showcase tests left orders, a draft invoice and stock reservations on the demo customer. All checks otherwise green (2063 tests, 240 e2e, Linux). (A first attempt was stopped by machine load from another project and a pause.)
+- Round 2: Testing PASS — sales and manager keys made with the page presets, none with `bulk`, create, confirm, invoice and undo over HTTP on a prod build; generic multi-record saves still need `bulk`; demo counts identical before and after the test file and the Linux run; one full e2e (240 passed), Linux (one flake passed on re-run).
+Commit: 7489773
