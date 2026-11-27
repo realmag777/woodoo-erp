@@ -27,6 +27,8 @@ export interface LineDialogProps {
   /** Null: a new line. */
   readonly line: EditorLine | null;
   readonly rates: readonly EditorRate[];
+  /** A rectifying invoice: quantities are negative (what is taken back). */
+  readonly negative: boolean;
   readonly command: CommandAction;
   readonly onClose: () => void;
   readonly onSaved: (message: string, operationId: string | null | undefined) => void;
@@ -38,7 +40,9 @@ export function LineDialog(props: LineDialogProps) {
   const { line, command } = props;
   const defaultRate = props.rates.find((rate) => rate.isDefault)?.id ?? props.rates[0]?.id ?? "";
   const [description, setDescription] = React.useState(line?.description ?? "");
-  const [quantity, setQuantity] = React.useState(line?.quantityInput ?? "1");
+  const [quantity, setQuantity] = React.useState(
+    line?.quantityInput ?? (props.negative ? "-1" : "1"),
+  );
   const [unitPrice, setUnitPrice] = React.useState(line?.unitPriceInput ?? "");
   const [discount, setDiscount] = React.useState(line?.discountInput ?? "");
   const [taxRateId, setTaxRateId] = React.useState(line?.rateId ?? defaultRate);
@@ -164,6 +168,7 @@ export function LineDialog(props: LineDialogProps) {
             {text("line-quantity", "quantity", t("quantity"), quantity, setQuantity, {
               required: true,
               decimal: true,
+              ...(props.negative ? { help: t("negativeHelp") } : {}),
             })}
             {text("line-price", "unitPrice", t("unitPrice"), unitPrice, setUnitPrice, {
               required: true,

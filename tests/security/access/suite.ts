@@ -297,6 +297,8 @@ async function removeSampleInvoices(): Promise<void> {
   const customer = relationSamples.get("crm.contact");
   if (!customer) return;
   await asSystem(async (tx) => {
+    await tx`delete from app.invoicing_payments where invoice_id in
+      (select id from app.invoicing_invoices where customer_id = ${customer}::uuid)`;
     await tx`delete from app.invoicing_invoice_lines where invoice_id in
       (select id from app.invoicing_invoices where customer_id = ${customer}::uuid)`;
     await tx`delete from app.invoicing_invoices where customer_id = ${customer}::uuid`;
@@ -406,6 +408,18 @@ const seeders: Readonly<Record<string, () => Promise<Seeded>>> = {
            amount_tax)
         values (${relationSamples.get("invoicing.invoice") ?? null}::uuid,
           ${`Muestra ${nextSeedName()}`}, 1, 100, 'iva21', 2100, 100, 21)
+        returning id::text
+      `,
+    );
+    return { id: (row as { id: string }).id, restore: removeSampleInvoices };
+  },
+  // A payment of the sample invoice (a system write: the guard wants an issued invoice of people).
+  "invoicing.payment": async () => {
+    const [row] = await asSystem(
+      (tx) => tx<{ id: string }[]>`
+        insert into app.invoicing_payments (invoice_id, amount, method, reference)
+        values (${relationSamples.get("invoicing.invoice") ?? null}::uuid, 100, 'transfer',
+          ${`Muestra ${nextSeedName()}`})
         returning id::text
       `,
     );

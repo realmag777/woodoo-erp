@@ -84,6 +84,7 @@ export default async function InvoiceLinesTab({
         total: f.money(totals.total),
       }}
       locked={!editable}
+      negative={invoice.kind === "rectifying"}
       canEdit={editable && canWrite && actions.command !== undefined}
       canRemove={editable && canRemove && actions.command !== undefined}
       actions={actions}

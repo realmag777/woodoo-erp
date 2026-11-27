@@ -1,9 +1,14 @@
 // The invoice's actions (slot `record.invoicing.invoice.actions`, docs/design.md 11.3): a server
-// component that reads the invoice as the signed-in person and renders "Download PDF" for every
-// reader and, on a draft, "Issue invoice" for people with the `invoicing_issue` capability and
-// write on invoices. An issued invoice shows its due date instead. The command checks every right
-// again, and the database once more.
+// component that reads the invoice as the signed-in person and renders, besides the state badge of
+// the header:
+// - its links: the invoice a rectifying invoice corrects, or the rectifying invoice of this one;
+// - the due date of an issued invoice and "Download PDF" for every reader;
+// - on a draft, "Issue invoice" for people with the `invoicing_issue` capability and write;
+// - on an issued invoice with something due, "Register payment" for people with write on payments;
+// - on an issued ordinary invoice not yet rectified, "Rectify" for people who write invoices.
+// The commands check every right again, and the database once more.
 import { FileDown } from "lucide-react";
+import Link from "next/link";
 
 import { requireUser } from "@/core/auth/session";
 import { withActor } from "@/core/db";
@@ -13,29 +18,57 @@ import { viewContext } from "@/core/views/format";
 import type { RecordSlotProps } from "@/core/views/module-page";
 
 import { ISSUE_CAPABILITY, readInvoice } from "../invoices";
-import { INVOICE_SUBJECT } from "../models";
+import { rectifiable, takesPayments } from "../lib/status";
+import { INVOICE_LINE_SUBJECT, INVOICE_PATH, INVOICE_SUBJECT, PAYMENT_SUBJECT } from "../models";
 
+import { CreateRectifying } from "./create-rectifying";
 import { IssueButton } from "./issue-button";
+import { RegisterPayment } from "./register-payment";
+
+const linkClass =
+  "rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 export default async function InvoiceActions({ recordId, actions }: RecordSlotProps) {
   const [{ actor }, context] = await Promise.all([requireUser(), viewContext()]);
   const invoice = await withActor(actor, (tx) => readInvoice(tx, recordId));
   if (!invoice) return null;
-  const draft = invoice.status === "draft";
-  const [mayIssue, mayWrite] = draft
-    ? await Promise.all([
-        can(actor, ISSUE_CAPABILITY, "write"),
-        can(actor, INVOICE_SUBJECT, "write"),
-      ])
-    : [false, false];
+  const [mayIssue, writeInvoices, writeLines, writePayments] = await Promise.all([
+    can(actor, ISSUE_CAPABILITY, "write"),
+    can(actor, INVOICE_SUBJECT, "write"),
+    can(actor, INVOICE_LINE_SUBJECT, "write"),
+    can(actor, PAYMENT_SUBJECT, "write"),
+  ]);
+  const command = actions.command !== undefined;
   const f = context.formatters;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date());
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {invoice.dueDate ? (
-        <p className="text-sm text-muted-foreground" data-testid="invoice-due">
-          {context.t("invoicing.issue.due", {
-            date: f.date(`${invoice.dueDate}T12:00:00Z`),
-          })}
+      {invoice.rectifiesId && invoice.rectifiesReference ? (
+        <Link
+          href={`${INVOICE_PATH}/${invoice.rectifiesId}`}
+          className={linkClass}
+          data-testid="invoice-rectifies"
+        >
+          {context.t("invoicing.rectify.rectifies", { invoice: invoice.rectifiesReference })}
+        </Link>
+      ) : null}
+      {invoice.rectifiedById && invoice.rectifiedByReference ? (
+        <Link
+          href={`${INVOICE_PATH}/${invoice.rectifiedById}`}
+          className={linkClass}
+          data-testid="invoice-rectified-by"
+        >
+          {context.t("invoicing.rectify.rectifiedBy", { invoice: invoice.rectifiedByReference })}
+        </Link>
+      ) : null}
+      {invoice.dueDate && invoice.kind === "normal" && invoice.status === "issued" ? (
+        <p
+          className={
+            invoice.state === "overdue" ? "text-sm text-danger" : "text-sm text-muted-foreground"
+          }
+          data-testid="invoice-due"
+        >
+          {context.t("invoicing.issue.due", { date: f.date(`${invoice.dueDate}T12:00:00Z`) })}
         </p>
       ) : null}
       <a
@@ -46,7 +79,7 @@ export default async function InvoiceActions({ recordId, actions }: RecordSlotPr
         <FileDown aria-hidden="true" />
         {context.t("invoicing.pdf.download")}
       </a>
-      {draft && mayIssue && mayWrite && actions.command ? (
+      {command && invoice.status === "draft" && mayIssue && writeInvoices ? (
         <IssueButton
           invoiceId={invoice.id}
           version={invoice.version}
@@ -55,6 +88,22 @@ export default async function InvoiceActions({ recordId, actions }: RecordSlotPr
           lineCount={invoice.lineCount}
           actions={actions}
         />
+      ) : null}
+      {command && writePayments && takesPayments(invoice) ? (
+        <RegisterPayment
+          invoiceId={invoice.id}
+          due={f.money(invoice.amountDue)}
+          dueInput={f.number(invoice.amountDue / 100, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+            useGrouping: false,
+          })}
+          today={today}
+          actions={actions}
+        />
+      ) : null}
+      {command && writeInvoices && writeLines && rectifiable(invoice) ? (
+        <CreateRectifying invoiceId={invoice.id} reference={invoice.reference} actions={actions} />
       ) : null}
     </div>
   );

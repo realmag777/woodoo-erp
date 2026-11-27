@@ -64,7 +64,8 @@ export async function runSaveLine(
   if (input.description.trim() === "") {
     fieldErrors.description = [t("invoicing.errors.description")];
   }
-  if (quantity === null || quantity <= 0) fieldErrors.quantity = [t("invoicing.errors.quantity")];
+  // The sign is the invoice's (negative on a rectifying one): checked by the service.
+  if (quantity === null || quantity === 0) fieldErrors.quantity = [t("invoicing.errors.quantity")];
   if (unitPrice === null || unitPrice < 0) fieldErrors.unitPrice = [t("invoicing.errors.price")];
   if (discount === null || discount < 0 || discount > 10_000) {
     fieldErrors.discount = [t("invoicing.errors.discount")];

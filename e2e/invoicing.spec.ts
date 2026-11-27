@@ -3,6 +3,9 @@
 // it after the confirmation (it gets F<year>-NNNN), download its PDF (company and customer tax data,
 // totals per rate, no compliance wording); the issued invoice has no edit controls, its lines are
 // locked, the order can no longer be cancelled and links to it, and the palette finds it by number.
+// Stage 6b: paid in two parts (issued after the first, paid after the second; more than what is due
+// is refused), the dashboard widgets match the database, and a rectifying invoice for the whole of
+// it — issued in series R — leaves the original cancelled.
 // The sales person sees drafts but cannot issue. Desktop only (full flows); the phone and tablet
 // pass is in layout-smoke.spec.ts. Every record carries this run's tag and is removed afterwards.
 import { readFile } from "node:fs/promises";
@@ -20,6 +23,8 @@ import {
   removeInvoicingRows,
   seedConfirmedOrder,
   seededInvoices,
+  stateOf,
+  widgetFigures,
 } from "./helpers/invoicing";
 import { closeSalesDb, orderOf, removeSalesRows, seedCustomer } from "./helpers/sales";
 import { runTag } from "./helpers/users";
@@ -57,7 +62,7 @@ test.afterAll(async () => {
 test.describe("as the manager", () => {
   test.describe.configure({ timeout: 180_000 });
 
-  test("order → create invoice → issue → PDF; the issued invoice and its order are locked", async ({
+  test("order → invoice → issue → PDF → payments → paid → rectified; the invoice and order locked", async ({
     page,
   }) => {
     test.skip((page.viewportSize()?.width ?? 1280) < 1024, "the full flow runs on the desktop");
@@ -169,6 +174,74 @@ test.describe("as the manager", () => {
     await cancel.getByRole("button", { name: salesEs.status.cancelApply }).click();
     await expect(cancel.getByText(invEs.locks.order)).toBeVisible();
     expect((await orderOf(orderId))?.status).toBe("confirmed");
+
+    // Payments (6b): a partial one leaves it issued, the second makes it paid.
+    await page.goto(`/invoicing/invoices/${invoiceId}`);
+    const badge = (state: string) =>
+      page.getByRole("article").getByText(state, { exact: true }).first();
+    await expect(badge(invEs.invoice.states.issued)).toBeVisible();
+    async function registerPayment(amount: string): Promise<void> {
+      await page.getByRole("main").getByRole("button", { name: invEs.payments.register }).click();
+      const dialog = page.getByRole("dialog", { name: invEs.payments.registerTitle });
+      await dialog.getByLabel(invEs.payments.amount).fill(amount);
+      await dialog.getByRole("button", { name: invEs.payments.apply }).click();
+      await expect(dialog).toBeHidden();
+    }
+    await registerPayment("50,00");
+    await expect.poll(async () => (await stateOf(invoiceId))?.due).toBe(6_821);
+    await expect(badge(invEs.invoice.states.issued)).toBeVisible();
+    // More than what is due: refused in the dialog.
+    await page.getByRole("main").getByRole("button", { name: invEs.payments.register }).click();
+    const tooMuch = page.getByRole("dialog", { name: invEs.payments.registerTitle });
+    await tooMuch.getByLabel(invEs.payments.amount).fill("100,00");
+    await tooMuch.getByRole("button", { name: invEs.payments.apply }).click();
+    await expect(tooMuch.getByText(invEs.errors.overDue)).toBeVisible();
+    await tooMuch.getByRole("button", { name: invEs.payments.cancel }).click();
+    await expect(tooMuch).toBeHidden();
+    await registerPayment("68,21");
+    await expect.poll(async () => (await stateOf(invoiceId))?.state).toBe("paid");
+    await expect(badge(invEs.invoice.states.paid)).toBeVisible();
+    await expect(page.getByRole("button", { name: invEs.payments.register })).toHaveCount(0);
+    await tabs(page).getByRole("link", { name: invEs.tabs.payments }).click();
+    await expect(page.locator("tr[data-payment]")).toHaveCount(2);
+    await expect(page.locator("[data-total='due']")).toHaveText(money(0));
+
+    // The dashboard widgets match the database.
+    await page.goto("/");
+    const figures = await widgetFigures();
+    await expect(page.getByTestId("receivables-amount")).toHaveText(money(figures.unpaid));
+    await expect(page.getByTestId("revenue-amount")).toHaveText(money(figures.month));
+
+    // A rectifying invoice for the whole of it: a negative draft, issued in series R, and the
+    // original then reads as cancelled.
+    await page.goto(`/invoicing/invoices/${invoiceId}`);
+    await page.getByRole("button", { name: invEs.rectify.action }).click();
+    const rectify = page.getByRole("dialog", {
+      name: fill(invEs.rectify.title, { invoice: number }),
+    });
+    await rectify
+      .getByLabel(new RegExp(invEs.rectify.reason))
+      .fill("Pedido devuelto por el cliente");
+    await rectify.getByRole("button", { name: invEs.rectify.apply }).click();
+    await expect(page).not.toHaveURL(new RegExp(invoiceId), { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/invoicing\/invoices\/[0-9a-f-]{36}/);
+    await expect(page.getByTestId("invoice-rectifies")).toHaveText(
+      fill(invEs.rectify.rectifies, { invoice: number }),
+    );
+    await tabs(page).getByRole("link", { name: invEs.tabs.lines }).click();
+    await expect(page.locator("[data-total='total']")).toHaveText(money(-11_821));
+    await page.getByRole("button", { name: invEs.issue.action }).click();
+    await page
+      .getByRole("dialog", { name: invEs.issue.title })
+      .getByRole("button", { name: invEs.issue.apply })
+      .click();
+    await expect(page.getByRole("heading", { level: 1, name: /^R\d{4}-\d{4,}$/ })).toBeVisible();
+    await page.getByTestId("invoice-rectifies").click();
+    await expect(page.getByRole("heading", { level: 1, name: number })).toBeVisible();
+    await expect(badge(invEs.invoice.states.cancelled)).toBeVisible();
+    await expect(page.getByTestId("invoice-rectified-by")).toBeVisible();
+    expect((await stateOf(invoiceId))?.state).toBe("cancelled");
+    await expect(page.getByRole("button", { name: invEs.rectify.action })).toHaveCount(0);
   });
 });
 

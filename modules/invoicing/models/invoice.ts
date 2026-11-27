@@ -5,17 +5,26 @@
 // (DIRECTRICES 9.2, 9.3). An issued invoice is final: `lockedReason` makes its page read-only, the
 // record service and every undo refuse it, and the database refuses any change. Totals are
 // read-only sums of its lines (integer cents, EUR). Drafts are deleted (soft); issued ones never.
+// Stage 6b: the state people see (`state`: paid, overdue…) is computed from the payments and the
+// due date when read; a rectifying invoice (`kind`) corrects an issued one, which becomes
+// cancelled once rectified to zero.
 import { defineModel } from "@/core/models/define";
 import type { UndoStrategy } from "@/core/records";
 
-import { invoiceLockedReason, invoiceStatuses } from "../lib/status";
+import { invoiceKinds, invoiceLockedReason, invoiceStates, invoiceStatuses } from "../lib/status";
 
 const k = (key: string) => `invoicing.invoice.${key}`;
 
 export const INVOICE_SUBJECT = "invoicing.invoice";
 export const INVOICE_PATH = "/invoicing/invoices";
 
-const tones = { draft: "draft", issued: "issued", paid: "paid", cancelled: "cancelled" } as const;
+const tones = {
+  draft: "draft",
+  issued: "issued",
+  paid: "paid",
+  overdue: "overdue",
+  cancelled: "cancelled",
+} as const;
 
 /**
  * Undo of an invoice's operations (DIRECTRICES 3.6, 9.2): an issued invoice is locked
@@ -68,6 +77,7 @@ export const invoiceModel = defineModel({
       target: "sales.order",
       column: "order_id",
     },
+    // What the issue made of it (draft, issued, cancelled); people read `state`.
     status: {
       type: "choice",
       label: k("fields.status"),
@@ -76,6 +86,36 @@ export const invoiceModel = defineModel({
         label: k(`statuses.${status}`),
         tone: tones[status],
       })),
+    },
+    state: {
+      type: "choice",
+      label: k("fields.state"),
+      readOnly: true,
+      expression: "app.invoicing_state(t.id)",
+      options: invoiceStates.map((state) => ({
+        value: state,
+        label: k(`states.${state}`),
+        tone: tones[state],
+      })),
+    },
+    kind: {
+      type: "choice",
+      label: k("fields.kind"),
+      readOnly: true,
+      options: invoiceKinds.map((kind) => ({ value: kind, label: k(`kinds.${kind}`) })),
+    },
+    rectifies: {
+      type: "relation",
+      label: k("fields.rectifies"),
+      readOnly: true,
+      target: INVOICE_SUBJECT,
+      column: "rectifies_id",
+    },
+    rectify_reason: {
+      type: "longtext",
+      label: k("fields.rectifyReason"),
+      readOnly: true,
+      max: 500,
     },
     payment_terms_days: {
       type: "number",
@@ -112,9 +152,16 @@ export const invoiceModel = defineModel({
       readOnly: true,
       expression: "app.invoicing_invoice_total(t.id)",
     },
+    amount_due: {
+      type: "money",
+      label: k("fields.due"),
+      currency: "EUR",
+      readOnly: true,
+      expression: "app.invoicing_amount_due(t.id)",
+    },
   },
   list: {
-    columns: ["reference", "customer", "issue_date", "due_date", "status", "amount_total"],
+    columns: ["reference", "customer", "issue_date", "due_date", "state", "amount_total"],
     defaultSort: { field: "reference", direction: "desc" },
   },
   form: {
@@ -131,15 +178,18 @@ export const invoiceModel = defineModel({
       {
         title: k("sections.totals"),
         description: k("sections.totalsHelp"),
-        rows: [["amount_untaxed", "amount_tax"], ["amount_total"]],
+        rows: [
+          ["amount_untaxed", "amount_tax"],
+          ["amount_total", "amount_due"],
+        ],
       },
       { title: k("sections.notes"), rows: [["notes"]] },
     ],
   },
   search: ["reference", "customer_name"],
-  filters: ["status", "customer", "issue_date", "due_date", "amount_total"],
+  filters: ["state", "kind", "customer", "issue_date", "due_date", "amount_total"],
   titleField: "reference",
-  statusField: "status",
+  statusField: "state",
   softDelete: true,
   // Drafts are deleted by managers; the sales team writes them; issuing is a capability.
   permissions: { manager: "delete", sales: "write", readonly: "read" },
@@ -155,6 +205,15 @@ export const invoiceModel = defineModel({
       field: "customer",
     },
     invoicing_invoices_order_status: { messageKey: "invoicing.errors.orderStatus" },
+    invoicing_invoices_customer_fixed: {
+      messageKey: "invoicing.errors.customerFixed",
+      field: "customer",
+    },
+    invoicing_invoices_rectifies_fixed: { messageKey: "invoicing.errors.rectifiesFixed" },
+    invoicing_invoices_rectifies: { messageKey: "invoicing.errors.rectifies" },
+    invoicing_invoices_already_rectified: { messageKey: "invoicing.errors.alreadyRectified" },
+    invoicing_invoices_over_rectified: { messageKey: "invoicing.errors.overRectified" },
+    invoicing_invoices_reason: { messageKey: "invoicing.errors.reason" },
     invoicing_invoices_order_invoiced: { messageKey: "invoicing.errors.orderInvoiced" },
     invoicing_invoices_order_fixed: { messageKey: "invoicing.errors.orderFixed", field: "order" },
     invoicing_invoices_number_fixed: { messageKey: "invoicing.errors.numberFixed" },

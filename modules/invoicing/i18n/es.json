@@ -9,14 +9,18 @@
     "newInvoice": "Nueva factura"
   },
   "tabs": {
-    "lines": "Líneas"
+    "lines": "Líneas",
+    "payments": "Cobros",
+    "invoices": "Facturas"
   },
   "operations": {
     "createdFromOrder": "Factura creada desde el pedido {order}",
     "issued": "Factura emitida a {customer}",
     "lineAdded": "Línea añadida a la factura {invoice}",
     "lineChanged": "Línea modificada en la factura {invoice}",
-    "lineRemoved": "Línea eliminada de la factura {invoice}"
+    "lineRemoved": "Línea eliminada de la factura {invoice}",
+    "rectifying": "Factura rectificativa de {invoice}",
+    "payment": "Cobro registrado en la factura {invoice}"
   },
   "invoice": {
     "singular": "Factura",
@@ -27,7 +31,7 @@
       "customer": "Cliente",
       "customerName": "Nombre fiscal",
       "order": "Pedido",
-      "status": "Estado",
+      "status": "Emisión",
       "paymentTerms": "Plazo de pago (días)",
       "issueDate": "Fecha de emisión",
       "dueDate": "Vencimiento",
@@ -36,7 +40,12 @@
       "notes": "Notas",
       "untaxed": "Base imponible",
       "tax": "IVA",
-      "total": "Total"
+      "total": "Total",
+      "state": "Estado",
+      "kind": "Tipo",
+      "rectifies": "Rectifica a",
+      "rectifyReason": "Motivo de la rectificación",
+      "due": "Pendiente de cobro"
     },
     "help": {
       "reference": "El número de la factura al emitirla; mientras es borrador, una referencia provisional.",
@@ -45,7 +54,6 @@
     "statuses": {
       "draft": "Borrador",
       "issued": "Emitida",
-      "paid": "Pagada",
       "cancelled": "Anulada"
     },
     "sections": {
@@ -55,6 +63,17 @@
       "totals": "Totales",
       "totalsHelp": "Calculados a partir de las líneas (pestaña Líneas).",
       "notes": "Notas"
+    },
+    "states": {
+      "draft": "Borrador",
+      "issued": "Emitida",
+      "paid": "Pagada",
+      "overdue": "Vencida",
+      "cancelled": "Anulada"
+    },
+    "kinds": {
+      "normal": "Ordinaria",
+      "rectifying": "Rectificativa"
     }
   },
   "line": {
@@ -103,7 +122,21 @@
     "price": "Escribe un precio de 0 o más, con hasta 2 decimales.",
     "discount": "El descuento va de 0 a 100 %, con hasta 2 decimales.",
     "rate": "El tipo de IVA no es válido.",
-    "amountTooLarge": "El importe de la línea es demasiado grande."
+    "amountTooLarge": "El importe de la línea es demasiado grande.",
+    "customerFixed": "Esta factura mantiene el cliente de su pedido o de la factura que rectifica.",
+    "rectifiesFixed": "Una factura rectificativa sigue siempre en la factura que corrige.",
+    "rectifies": "Solo se rectifica una factura emitida, ordinaria y sin anular, a su propio cliente.",
+    "alreadyRectified": "Esta factura ya tiene una factura rectificativa.",
+    "overRectified": "La rectificativa debe restar algo y nunca más de lo que queda de la factura original.",
+    "reason": "Escribe el motivo de la rectificación (hasta 500 caracteres).",
+    "sign": "Las líneas de una rectificativa son negativas; las de una factura ordinaria, positivas.",
+    "quantityNegative": "En una factura rectificativa la cantidad es negativa (lo que se resta).",
+    "paymentAmount": "Escribe un importe mayor que 0, con hasta 2 decimales.",
+    "paymentDraft": "Un borrador no admite cobros: emite antes la factura.",
+    "paymentClosed": "Una factura anulada o rectificativa no admite cobros.",
+    "overDue": "El cobro no puede superar lo pendiente de la factura.",
+    "paymentInvoiceFixed": "Un cobro sigue siempre en su factura.",
+    "paymentReference": "La referencia admite hasta 100 caracteres."
   },
   "lines": {
     "title": "Líneas",
@@ -149,7 +182,8 @@
       "description": "Escribe una descripción.",
       "quantity": "Escribe una cantidad mayor que 0.",
       "price": "Escribe un precio de 0 o más."
-    }
+    },
+    "negativeHelp": "Negativa: lo que la rectificativa resta (por ejemplo, -1)."
   },
   "issue": {
     "action": "Emitir factura",
@@ -181,6 +215,73 @@
     "paymentTerms": "Plazo de pago",
     "days": "{days, plural, one {# día} other {# días}}",
     "notes": "Notas",
-    "page": "Página {page} de {pages}"
+    "page": "Página {page} de {pages}",
+    "rectifying": "Factura rectificativa {number}",
+    "rectifyingDraft": "Borrador de factura rectificativa {reference}",
+    "rectifies": "Rectifica",
+    "reason": "Motivo de la rectificación: {reason}"
+  },
+  "payment": {
+    "singular": "Cobro",
+    "plural": "Cobros",
+    "fields": {
+      "invoice": "Factura",
+      "date": "Fecha",
+      "amount": "Importe",
+      "method": "Forma de pago",
+      "reference": "Referencia"
+    },
+    "methods": {
+      "transfer": "Transferencia",
+      "card": "Tarjeta",
+      "cash": "Efectivo",
+      "direct_debit": "Domiciliación bancaria"
+    },
+    "sections": {
+      "payment": "Cobro"
+    }
+  },
+  "payments": {
+    "title": "Cobros",
+    "empty": "Todavía no hay cobros",
+    "paid": "Cobrado",
+    "due": "Pendiente",
+    "register": "Registrar cobro",
+    "registerTitle": "Registrar cobro",
+    "registerText": "Pendiente de cobro: {due}. El cobro no puede superarlo.",
+    "amount": "Importe (€)",
+    "date": "Fecha",
+    "method": "Forma de pago",
+    "reference": "Referencia",
+    "cancel": "Cancelar",
+    "apply": "Registrar cobro",
+    "registered": "Cobro registrado",
+    "failed": "No se ha podido registrar. Inténtalo de nuevo."
+  },
+  "rectify": {
+    "action": "Rectificar",
+    "title": "¿Rectificar la factura {invoice}?",
+    "text": "Se crea un borrador de factura rectificativa con todas sus líneas en negativo. Puedes ajustarlas antes de emitirla; emitida tal cual, anula la factura original.",
+    "reason": "Motivo",
+    "reasonRequired": "Escribe el motivo de la rectificación.",
+    "back": "Volver",
+    "apply": "Crear rectificativa",
+    "created": "Factura rectificativa creada en borrador",
+    "failed": "No se ha podido crear. Inténtalo de nuevo.",
+    "rectifies": "Rectifica la factura {invoice}",
+    "rectifiedBy": "Rectificada por {invoice}"
+  },
+  "widgets": {
+    "receivables": {
+      "title": "Pendiente de cobro",
+      "count": "{count, plural, one {# factura sin cobrar} other {# facturas sin cobrar}}",
+      "overdue": "{count, plural, one {# vencida} other {# vencidas}} · {amount}"
+    },
+    "revenue": {
+      "title": "Facturado este mes",
+      "count": "{count, plural, one {# factura emitida} other {# facturas emitidas}} · base imponible"
+    },
+    "viewAll": "Ver facturas",
+    "viewOverdue": "Ver vencidas"
   }
 }

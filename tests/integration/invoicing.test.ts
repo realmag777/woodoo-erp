@@ -20,15 +20,19 @@ import coreEs from "@/messages/es.json";
 import { modules } from "@/modules";
 import { runCreateFromOrder, runIssue } from "@/modules/invoicing/commands/invoices";
 import { runRemoveLine, runSaveLine } from "@/modules/invoicing/commands/lines";
+import { runCreateRectifying, runRegisterPayment } from "@/modules/invoicing/commands/payments";
 import { renderInvoicePdf } from "@/modules/invoicing/documents";
 import es from "@/modules/invoicing/i18n/es.json";
 import {
   createFromOrder,
+  createRectifying,
   issueInvoice,
   readInvoice,
   readLines,
 } from "@/modules/invoicing/invoices";
 import { removeLine, saveLine } from "@/modules/invoicing/lines";
+import { readPayments, registerPayment } from "@/modules/invoicing/payments";
+import { monthRevenue, receivables } from "@/modules/invoicing/widgets";
 import { documentTotals } from "@/modules/sales/api";
 import salesEs from "@/modules/sales/i18n/es.json";
 import { cancelOrder } from "@/modules/sales/orders";
@@ -150,6 +154,31 @@ describe.skipIf(skipDb)("invoicing", () => {
     return saved.record.id;
   }
 
+  /** The last number of a series this year. */
+  const counter = async (series: string) => {
+    const [row] = await asSystem(
+      (tx) => tx<{ n: number | null }[]>`
+        select last_number as n from app.invoicing_series_counters
+        where series = ${series} and year = ${year}
+      `,
+    );
+    return row?.n ?? 0;
+  };
+
+  /** Another customer of the run (a system write). */
+  let other: string | null = null;
+  async function otherCustomer(): Promise<string> {
+    if (other) return other;
+    const [row] = await asSystem(
+      (tx) => tx<{ id: string }[]>`
+        insert into app.crm_contacts (kind, name) values ('company', ${`${tag} Otro cliente`})
+        returning id::text
+      `,
+    );
+    other = (row as { id: string }).id;
+    return other;
+  }
+
   const head = (id: string, actor: Actor = admin.actor) =>
     withActor(actor, (tx) => readInvoice(tx, id));
 
@@ -179,8 +208,13 @@ describe.skipIf(skipDb)("invoicing", () => {
 
   afterAll(async () => {
     await asSystem(async (tx) => {
+      await tx`delete from app.invoicing_payments where invoice_id in
+        (select id from app.invoicing_invoices where customer_id = ${customer}::uuid)`;
       await tx`delete from app.invoicing_invoice_lines where invoice_id in
         (select id from app.invoicing_invoices where customer_id = ${customer}::uuid)`;
+      // Rectifying invoices first: they point at the invoices they correct.
+      await tx`delete from app.invoicing_invoices
+        where customer_id = ${customer}::uuid and kind = 'rectifying'`;
       await tx`delete from app.invoicing_invoices where customer_id = ${customer}::uuid`;
       // The numbers this file used go back with its invoices: the demo's numbering is left as it
       // was (DIRECTRICES 9.2), each counter at the highest number still on an invoice.
@@ -188,7 +222,7 @@ describe.skipIf(skipDb)("invoicing", () => {
       await tx`delete from app.sales_order_lines where order_id in
         (select id from app.sales_orders where customer_id = ${customer}::uuid)`;
       await tx`delete from app.sales_orders where customer_id = ${customer}::uuid`;
-      await tx`delete from app.crm_contacts where id = ${customer}::uuid`;
+      await tx`delete from app.crm_contacts where name like ${`${tag}%`}`;
     });
     await deleteTestUsers([admin, manager, salesUser, readonly].filter(Boolean));
     await closeFixtureDb();
@@ -596,5 +630,347 @@ describe.skipIf(skipDb)("invoicing", () => {
       await deleteTestUsers([warehouse]);
     }
     expect(await renderInvoicePdf(engine, readonly.actor, context, randomUUID())).toBeNull();
+  });
+
+  // --- Stage 6b: payments, overdue, rectifying invoices, the 6a review's carry-overs ------------
+
+  /** An issued invoice of the test customer: 2 × 45,50 + 21 % = 110,11 €. */
+  async function issued(description = "Servicio"): Promise<string> {
+    const id = await draft(description);
+    await issueInvoice(engine, manager.actor, { invoiceId: id });
+    return id;
+  }
+
+  const pay = (invoiceId: string, amount: string, actor: Actor = manager.actor) =>
+    runRegisterPayment(engine, actor, context, {
+      invoiceId,
+      date: today,
+      amount,
+      method: "transfer",
+      reference: "TRF 1",
+    });
+
+  it("registers partial payments until paid, refuses overpaying, and an undo drops it back", async () => {
+    const id = await issued();
+    expect(await head(id)).toMatchObject({ state: "issued", amountDue: 11_011, amountPaid: 0 });
+
+    const first = await pay(id, "60,00");
+    expect(first).toMatchObject({ status: "ok", message: es.payments.registered });
+    expect(await head(id)).toMatchObject({ state: "issued", amountDue: 5_011, amountPaid: 6_000 });
+    // More than what is due: refused under the amount, by the service and by the database.
+    expect(await pay(id, "50,12")).toMatchObject({
+      status: "error",
+      fieldErrors: { amount: [es.errors.overDue] },
+    });
+    const over = await withActor(manager.actor, async (tx) => {
+      await beginOperation(tx, {
+        kind: "save",
+        subject: "invoicing.payment",
+        summary: { key: "a.b" },
+      });
+      await tx`insert into app.invoicing_payments (invoice_id, amount, method)
+        values (${id}::uuid, 5012, 'cash')`;
+    }).catch((error: { constraint_name?: string }) => error.constraint_name);
+    expect(over).toBe("invoicing_payments_over_due");
+    // Wrong input: under its field.
+    expect(await pay(id, "0")).toMatchObject({
+      fieldErrors: { amount: [es.errors.paymentAmount] },
+    });
+    // The sales person and the reader may not register payments.
+    expect(await pay(id, "1,00", salesUser.actor)).toMatchObject({
+      status: "error",
+      message: coreEs.errors.permissions.forbidden,
+    });
+    await expect(
+      registerPayment(engine, readonly.actor, {
+        invoiceId: id,
+        date: today,
+        amount: 100,
+        method: "cash",
+        reference: null,
+      }),
+    ).rejects.toBeInstanceOf(PermissionError);
+
+    const second = await pay(id, "50,11");
+    expect(second.status).toBe("ok");
+    expect(await head(id)).toMatchObject({ state: "paid", amountDue: 0, amountPaid: 11_011 });
+    const paidEvents = () =>
+      outbox.records.filter(
+        (record) =>
+          record.event === "invoicing.invoice.paid" &&
+          (record.payload as { invoiceId: string }).invoiceId === id,
+      );
+    expect(paidEvents()).toHaveLength(1);
+    expect(paidEvents()[0]?.payload).toMatchObject({ total: 11_011, customerId: customer });
+    // Fully paid: nothing more is taken.
+    expect(await pay(id, "0,01")).toMatchObject({ status: "error" });
+    expect(await withActor(readonly.actor, (tx) => readPayments(tx, id))).toHaveLength(2);
+
+    // Undo of the last payment: issued again, with what it covered due again.
+    const preview = await engine.changes.previewUndo(
+      manager.actor,
+      (second as { operationId: string }).operationId,
+    );
+    await engine.changes.apply(manager.actor, preview.token as string, preview.count);
+    expect(await head(id)).toMatchObject({ state: "issued", amountDue: 5_011 });
+    expect(paidEvents()).toHaveLength(1);
+  });
+
+  it("serialises two payments of one invoice: only one of two full payments passes", async () => {
+    const id = await issued();
+    const both = await Promise.allSettled([
+      registerPayment(engine, manager.actor, {
+        invoiceId: id,
+        date: today,
+        amount: 11_011,
+        method: "card",
+        reference: null,
+      }),
+      registerPayment(engine, admin.actor, {
+        invoiceId: id,
+        date: today,
+        amount: 11_011,
+        method: "cash",
+        reference: null,
+      }),
+    ]);
+    expect(both.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect((await head(id))?.amountPaid).toBe(11_011);
+  });
+
+  it("refuses payments on a draft and on a rectifying invoice; reads overdue after the due date", async () => {
+    const draftId = await draft();
+    expect(await pay(draftId, "10,00")).toMatchObject({
+      status: "error",
+      message: es.errors.paymentDraft,
+    });
+
+    // Issued by a system job a month and a half ago, due 30 days later: overdue, until paid.
+    const old = await draft("Antiguo");
+    await asSystem(
+      (tx) => tx`update app.invoicing_invoices set status = 'issued', issue_date = '2020-01-15'
+        where id = ${old}::uuid`,
+    );
+    expect(await head(old)).toMatchObject({ state: "overdue", dueDate: "2020-02-14" });
+    const overdueList = await engine.data.list(readonly.actor, INVOICE, {
+      q: tag,
+      filters: [{ field: "state", operator: "in", values: ["overdue"] }],
+    });
+    expect(overdueList.rows.map((row) => row.id)).toContain(old);
+    expect(await pay(old, "110,11")).toMatchObject({ status: "ok" });
+    expect((await head(old))?.state).toBe("paid");
+  });
+
+  it("rectifies an invoice in full: a negative draft, R numbering, the original cancelled", async () => {
+    const original = await issued("Curso de soldadura");
+    // A reason is required; a draft is not rectified.
+    expect(
+      await runCreateRectifying(engine, salesUser.actor, context, {
+        invoiceId: original,
+        reason: " ",
+      }),
+    ).toMatchObject({ status: "error", fieldErrors: { reason: [es.errors.reason] } });
+    expect(
+      await runCreateRectifying(engine, salesUser.actor, context, {
+        invoiceId: await draft(),
+        reason: "x",
+      }),
+    ).toMatchObject({ status: "error", message: es.errors.rectifies });
+
+    const created = await runCreateRectifying(engine, salesUser.actor, context, {
+      invoiceId: original,
+      reason: "Curso anulado <b>por el centro</b>",
+    });
+    expect(created).toMatchObject({ status: "ok", message: es.rectify.created });
+    const rectifying = (created as unknown as { data: { invoiceId: string } }).data.invoiceId;
+    const draftHead = await head(rectifying);
+    expect(draftHead).toMatchObject({
+      kind: "rectifying",
+      status: "draft",
+      rectifiesId: original,
+      rectifyReason: "Curso anulado <b>por el centro</b>",
+      total: -11_011,
+      customerId: customer,
+    });
+    const lines = await withActor(admin.actor, (tx) => readLines(tx, rectifying));
+    expect(lines).toEqual([
+      expect.objectContaining({ quantity: -2_000, unitPrice: 4_550, net: -9_100, tax: -1_911 }),
+    ]);
+    expect((await head(original))?.rectifiedById).toBe(rectifying);
+    // One per invoice; its customer and its original stay.
+    expect(
+      await runCreateRectifying(engine, salesUser.actor, context, {
+        invoiceId: original,
+        reason: "Otra vez",
+      }),
+    ).toMatchObject({ status: "error", message: es.errors.alreadyRectified });
+    await expect(
+      engine.records.save(salesUser.actor, INVOICE, {
+        id: rectifying,
+        values: { customer: (await otherCustomer()) as string },
+      }),
+    ).rejects.toMatchObject({ issues: [{ messageKey: "invoicing.errors.customerFixed" }] });
+    // Its lines are negative: a positive one is refused, by the service and the database.
+    await expect(
+      saveLine(engine, salesUser.actor, {
+        invoiceId: rectifying,
+        description: "Positiva",
+        quantity: 1_000,
+        unitPrice: 100,
+        discount: 0,
+        taxRateId: null,
+      }),
+    ).rejects.toMatchObject({ issues: [{ messageKey: "invoicing.errors.quantityNegative" }] });
+    const positive = await withActor(admin.actor, async (tx) => {
+      await beginOperation(tx, {
+        kind: "save",
+        subject: "invoicing.invoice_line",
+        summary: { key: "a.b" },
+      });
+      await tx`update app.invoicing_invoice_lines set quantity = 2
+        where id = ${lines[0]?.id as string}::uuid`;
+    }).catch((error: { constraint_name?: string }) => error.constraint_name);
+    expect(positive).toBe("invoicing_invoice_lines_sign");
+
+    const before = await counter("R");
+    const done = await issueInvoice(engine, manager.actor, { invoiceId: rectifying });
+    expect(done.number).toBe(`R${year}-${String(before + 1).padStart(4, "0")}`);
+    expect(await head(original)).toMatchObject({ status: "cancelled", state: "cancelled" });
+    expect(await head(rectifying)).toMatchObject({ state: "issued", amountDue: 0 });
+    // A cancelled invoice takes no payments and no other rectification.
+    expect(await pay(original, "1,00")).toMatchObject({
+      status: "error",
+      message: es.errors.paymentClosed,
+    });
+    expect(await pay(rectifying, "1,00")).toMatchObject({ message: es.errors.paymentClosed });
+
+    // The PDF shows what it rectifies and why.
+    const pdf = pdfText(
+      (await renderInvoicePdf(engine, readonly.actor, context, rectifying))?.bytes as Uint8Array,
+    );
+    expect(pdf).toContain(`Factura rectificativa ${done.number}`);
+    expect(pdf).toContain((await head(original))?.number as string);
+    expect(pdf).toContain("Curso anulado <b>por el centro</b>");
+  });
+
+  it("rectifies in part: the rest stays due, and never more than the original", async () => {
+    const original = await issued("Material");
+    const created = await createRectifying(engine, salesUser.actor, {
+      invoiceId: original,
+      reason: "Devolución de una unidad",
+    });
+    const [line] = await withActor(admin.actor, (tx) => readLines(tx, created.invoiceId));
+    // Taking back more than the original: refused when issued.
+    await saveLine(engine, salesUser.actor, {
+      invoiceId: created.invoiceId,
+      lineId: line?.id as string,
+      description: "Devolución",
+      quantity: -3_000,
+      unitPrice: 4_550,
+      discount: 0,
+      taxRateId: "iva21",
+    });
+    await expect(
+      issueInvoice(engine, manager.actor, { invoiceId: created.invoiceId }),
+    ).rejects.toMatchObject({ issues: [{ messageKey: "invoicing.errors.overRectified" }] });
+    // One unit: 45,50 + 21 % = 55,06 taken back.
+    await saveLine(engine, salesUser.actor, {
+      invoiceId: created.invoiceId,
+      lineId: line?.id as string,
+      description: "Devolución",
+      quantity: -1_000,
+      unitPrice: 4_550,
+      discount: 0,
+      taxRateId: "iva21",
+    });
+    await issueInvoice(engine, manager.actor, { invoiceId: created.invoiceId });
+    expect(await head(original)).toMatchObject({ status: "issued", amountDue: 11_011 - 5_506 });
+    expect(await pay(original, "55,05")).toMatchObject({ status: "ok" });
+    expect((await head(original))?.state).toBe("paid");
+  });
+
+  it("keeps the customer of a draft made from an order (6a review)", async () => {
+    const orderId = await confirmedOrder([
+      {
+        description: "Puerta",
+        qty: "1",
+        price: 10_000,
+        rate: "iva21",
+        bp: 2100,
+        net: 10_000,
+        tax: 2_100,
+      },
+    ]);
+    const { invoiceId } = await createFromOrder(engine, salesUser.actor, orderId);
+    const other = (await otherCustomer()) as string;
+    await expect(
+      engine.records.save(salesUser.actor, INVOICE, { id: invoiceId, values: { customer: other } }),
+    ).rejects.toMatchObject({ issues: [{ messageKey: "invoicing.errors.customerFixed" }] });
+    // A manual draft changes its customer freely.
+    const manual = await draft();
+    await engine.records.save(salesUser.actor, INVOICE, {
+      id: manual,
+      values: { customer: other },
+    });
+    expect((await head(manual))?.customerId).toBe(other);
+    await engine.records.save(salesUser.actor, INVOICE, { id: manual, values: { customer } });
+  });
+
+  it("snapshots the company's tax data on issue and the PDF uses it", async () => {
+    const id = await issued();
+    const [settings] = await asSystem(
+      (tx) => tx<{ company_name: string; tax_id: string | null }[]>`
+        select company_name, tax_id from app.core_settings where singleton
+      `,
+    );
+    const invoice = await head(id);
+    expect(invoice?.company).toMatchObject({
+      name: settings?.company_name,
+      taxId: settings?.tax_id ?? null,
+    });
+    const pdf = pdfText(
+      (await renderInvoicePdf(engine, readonly.actor, context, id))?.bytes as Uint8Array,
+    );
+    expect(pdf).toContain(settings?.company_name as string);
+  });
+
+  it("sums what is still due and overdue, and this month's revenue, for readers only", async () => {
+    const expected = await asSystem(
+      (tx) => tx<
+        {
+          unpaid: number;
+          unpaid_amount: string;
+          overdue: number;
+          overdue_amount: string;
+          month: string;
+        }[]
+      >`
+        select
+          count(*) filter (where app.invoicing_state(i.id) in ('issued', 'overdue')
+            and i.kind = 'normal')::int as unpaid,
+          coalesce(sum(app.invoicing_amount_due(i.id)) filter (where app.invoicing_state(i.id)
+            in ('issued', 'overdue') and i.kind = 'normal'), 0)::text as unpaid_amount,
+          count(*) filter (where app.invoicing_state(i.id) = 'overdue')::int as overdue,
+          coalesce(sum(app.invoicing_amount_due(i.id)) filter (where app.invoicing_state(i.id)
+            = 'overdue'), 0)::text as overdue_amount,
+          coalesce(sum(app.invoicing_invoice_net(i.id)) filter (where i.status <> 'draft'
+            and date_trunc('month', i.issue_date) = date_trunc('month',
+              (now() at time zone 'Europe/Madrid'))), 0)::text as month
+        from app.invoicing_invoices i where i.deleted_at is null
+      `,
+    );
+    const row = expected[0];
+    expect(await receivables(readonly.actor)).toEqual({
+      unpaid: { count: row?.unpaid, amount: Number(row?.unpaid_amount) },
+      overdue: { count: row?.overdue, amount: Number(row?.overdue_amount) },
+    });
+    expect((await monthRevenue(readonly.actor))?.amount).toBe(Number(row?.month));
+    const warehouse = await createTestUser("warehouse");
+    try {
+      expect(await receivables(warehouse.actor)).toBeNull();
+      expect(await monthRevenue(warehouse.actor)).toBeNull();
+    } finally {
+      await deleteTestUsers([warehouse]);
+    }
   });
 });

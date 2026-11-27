@@ -11,9 +11,10 @@ import { withActor, type Actor, type Tx } from "@/core/db";
 import type { Engine } from "@/core/engine";
 import { requirePermission } from "@/core/permissions/can";
 import { RecordError, type FieldIssue } from "@/core/records";
-import { FiguresError, lineAmounts } from "@/modules/sales/api";
+import { FiguresError } from "@/modules/sales/api";
 
 import { isUuid, readInvoice, readTaxRates, type InvoiceHead } from "./invoices";
+import { signedAmounts } from "./lib/amounts";
 import { isDraft } from "./lib/status";
 import { INVOICE_LINE_SUBJECT, INVOICE_SUBJECT } from "./models";
 
@@ -24,7 +25,7 @@ export interface LineInput {
   /** The line's version the person saw (an edit). */
   readonly expectedVersion?: string;
   readonly description: string;
-  /** Thousandths. */
+  /** Thousandths; negative on a rectifying invoice, positive on any other. */
   readonly quantity: number;
   /** Cents. */
   readonly unitPrice: number;
@@ -87,10 +88,22 @@ export async function saveLine(
     return { invoice: found, rate: chosen };
   });
   if (!rate) throw invalid([{ field: "tax_rate", messageKey: "invoicing.errors.taxRate" }]);
+  // A rectifying invoice takes back: its lines are negative, every other invoice's positive.
+  if (input.quantity === 0 || input.quantity < 0 !== (invoice.kind === "rectifying")) {
+    throw invalid([
+      {
+        field: "quantity",
+        messageKey:
+          invoice.kind === "rectifying"
+            ? "invoicing.errors.quantityNegative"
+            : "invoicing.errors.quantity",
+      },
+    ]);
+  }
 
   let amounts;
   try {
-    amounts = lineAmounts({
+    amounts = signedAmounts({
       quantity: input.quantity,
       unitPrice: input.unitPrice,
       discount: input.discount,

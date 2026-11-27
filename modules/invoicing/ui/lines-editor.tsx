@@ -63,6 +63,8 @@ export interface LinesEditorProps {
   readonly locked: boolean;
   readonly canEdit: boolean;
   readonly canRemove: boolean;
+  /** A rectifying invoice: its lines are negative. */
+  readonly negative?: boolean;
   readonly actions: RecordSlotProps["actions"];
 }
 
@@ -268,6 +270,7 @@ export function LinesEditor(props: LinesEditorProps) {
           invoiceId={props.invoiceId}
           line={editing === "new" ? null : editing}
           rates={props.rates}
+          negative={props.negative === true}
           command={command}
           onClose={() => setEditing(null)}
           onSaved={(message, operationId) => {

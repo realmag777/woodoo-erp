@@ -176,8 +176,9 @@ export async function deleteSubjects(subjects: readonly string[]): Promise<void>
 
 /**
  * Puts every invoice counter back to the highest number still on an invoice of its series and year
- * (a system write): after a test removed the invoices it issued, the next real invoice follows the
- * last one kept, with no gap (DIRECTRICES 9.2). Never below a number in use, so never a repeat.
+ * (a system write; a counter left at 0 goes): after a test removed the invoices it issued, the next
+ * real invoice follows the last one kept, with no gap (DIRECTRICES 9.2). Never below a number in
+ * use, so never a repeat.
  */
 export async function resetInvoiceCounters(tx: postgres.TransactionSql): Promise<void> {
   await tx`
@@ -187,4 +188,5 @@ export async function resetInvoiceCounters(tx: postgres.TransactionSql): Promise
       where i.series = c.series and i.number_year = c.year
     ), 0)
   `;
+  await tx`delete from app.invoicing_series_counters where last_number = 0`;
 }

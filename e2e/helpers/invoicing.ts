@@ -19,8 +19,13 @@ export async function closeInvoicingDb(): Promise<void> {
 
 /** Ids of the minimal seed (modules/invoicing/seed.mts). */
 export const seededInvoices = {
+  /** Issued and paid (F<year>-0004). */
   issued: "6c1f0000-0000-4000-8000-000000000002",
   draft: "6c1f0000-0000-4000-8000-000000000004",
+  /** Issued, unpaid, past its due date (F<year>-0001). */
+  overdue: "6c1f0000-0000-4000-8000-000000000005",
+  /** The rectifying invoice (R<year>-0001) of a cancelled one. */
+  rectifying: "6c1f0000-0000-4000-8000-000000000007",
 } as const;
 
 export interface OrderLineSeed {
@@ -71,14 +76,21 @@ export async function invoiceOf(
   return row;
 }
 
-/** Removes the invoices (and their lines) of customers named with `tag`, and their numbers. */
+/** Removes the invoices (lines, payments) of customers named with `tag`, and their numbers. */
 export async function removeInvoicingRows(tag: string): Promise<void> {
   const pattern = `%${tag}%`;
   await db().begin(async (tx) => {
     await tx`select set_config('app.actor_type', 'system', true)`;
-    await tx`delete from app.invoicing_invoice_lines where invoice_id in
-      (select i.id from app.invoicing_invoices i join app.crm_contacts c on c.id = i.customer_id
-        where c.name like ${pattern})`;
+    const [found] = await tx<{ ids: string[] }[]>`
+      select array(select i.id::text from app.invoicing_invoices i join app.crm_contacts c
+        on c.id = i.customer_id where c.name like ${pattern}) as ids
+    `;
+    // (A list never empty: postgres.js sends no type for an empty one.)
+    const ids = found?.ids.length ? found.ids : ["00000000-0000-4000-8000-000000000000"];
+    await tx`delete from app.invoicing_payments where invoice_id = any(${ids}::uuid[])`;
+    await tx`delete from app.invoicing_invoice_lines where invoice_id = any(${ids}::uuid[])`;
+    // Rectifying invoices first: they point at the invoices they correct.
+    await tx`delete from app.invoicing_invoices where kind = 'rectifying' and id = any(${ids}::uuid[])`;
     await tx`delete from app.invoicing_invoices where customer_id in
       (select id from app.crm_contacts where name like ${pattern})`;
     // The numbers the run used go back with its invoices (DIRECTRICES 9.2): each counter at the
@@ -90,5 +102,30 @@ export async function removeInvoicingRows(tag: string): Promise<void> {
         where i.series = c.series and i.number_year = c.year
       ), 0)
     `;
+    await tx`delete from app.invoicing_series_counters where last_number = 0`;
   });
+}
+
+/** An invoice's computed state (paid, overdue…) and what is still due, as the database says. */
+export async function stateOf(id: string): Promise<{ state: string; due: number } | undefined> {
+  const [row] = await db()<{ state: string; due: string }[]>`
+    select app.invoicing_state(id) as state, app.invoicing_amount_due(id)::text as due
+    from app.invoicing_invoices where id = ${id}::uuid
+  `;
+  return row ? { state: row.state, due: Number(row.due) } : undefined;
+}
+
+/** What the dashboard widgets should show (cents), computed straight from the tables. */
+export async function widgetFigures(): Promise<{ unpaid: number; month: number }> {
+  const [row] = await db()<{ unpaid: string; month: string }[]>`
+    select
+      coalesce(sum(app.invoicing_amount_due(i.id)) filter (where i.kind = 'normal'
+        and i.status = 'issued' and app.invoicing_state(i.id) in ('issued', 'overdue')), 0)::text
+        as unpaid,
+      coalesce(sum(app.invoicing_invoice_net(i.id)) filter (where i.status <> 'draft'
+        and date_trunc('month', i.issue_date)
+          = date_trunc('month', (now() at time zone 'Europe/Madrid'))), 0)::text as month
+    from app.invoicing_invoices i where i.deleted_at is null
+  `;
+  return { unpaid: Number(row?.unpaid ?? 0), month: Number(row?.month ?? 0) };
 }

@@ -13,7 +13,14 @@ import { RecordError } from "@/core/records";
 import type { TaxRate } from "@/core/settings/rules";
 import { FiguresError, lineAmounts, toUnits } from "@/modules/sales/api";
 
-import { isInvoiceStatus, type InvoiceStatus } from "./lib/status";
+import {
+  isInvoiceState,
+  isInvoiceStatus,
+  type InvoiceKind,
+  type InvoiceState,
+  type InvoiceStatus,
+} from "./lib/status";
+import { signedAmounts } from "./lib/amounts";
 import { INVOICE_LINE_SUBJECT, INVOICE_SUBJECT } from "./models";
 
 export const ISSUE_CAPABILITY = "invoicing_issue";
@@ -29,15 +36,32 @@ export interface InvoiceHead {
   readonly reference: string;
   readonly number: string | null;
   readonly status: InvoiceStatus;
+  /** What people see: paid and overdue are computed (app.invoicing_state). */
+  readonly state: InvoiceState;
+  readonly kind: InvoiceKind;
   readonly customerId: string;
   readonly customerName: string;
   readonly orderId: string | null;
+  /** A rectifying invoice: the invoice it corrects, and why. */
+  readonly rectifiesId: string | null;
+  readonly rectifiesReference: string | null;
+  readonly rectifyReason: string | null;
+  /** The rectifying invoice that corrects this one, if any (not a deleted draft). */
+  readonly rectifiedById: string | null;
+  readonly rectifiedByReference: string | null;
   readonly issueDate: string | null;
   readonly dueDate: string | null;
   readonly paymentTermsDays: number;
   readonly billName: string | null;
   readonly billTaxId: string | null;
   readonly billAddress: string | null;
+  /** The company's tax data when it was issued (6a review); null on a draft. */
+  readonly company: {
+    readonly name: string;
+    readonly legalName: string | null;
+    readonly taxId: string | null;
+    readonly address: string | null;
+  } | null;
   readonly notes: string | null;
   /** The record's version (stale-write check), as the model engine computes it. */
   readonly version: string;
@@ -45,6 +69,9 @@ export interface InvoiceHead {
   readonly lineCount: number;
   /** Cents. */
   readonly total: number;
+  readonly amountPaid: number;
+  /** What is still to be paid (0 for a cancelled or rectifying invoice). */
+  readonly amountDue: number;
 }
 
 /** An invoice the transaction's actor may read (not deleted), or null. */
@@ -56,51 +83,93 @@ export async function readInvoice(tx: Tx, id: string): Promise<InvoiceHead | nul
       reference: string;
       number: string | null;
       status: string;
+      state: string;
+      kind: string;
       customer_id: string;
       customer_name: string | null;
       order_id: string | null;
+      rectifies_id: string | null;
+      rectifies_reference: string | null;
+      rectify_reason: string | null;
+      rectified_by_id: string | null;
+      rectified_by_reference: string | null;
       issue_date: string | null;
       due_date: string | null;
       payment_terms_days: number;
       bill_name: string | null;
       bill_tax_id: string | null;
       bill_address: string | null;
+      company_name: string | null;
+      company_legal_name: string | null;
+      company_tax_id: string | null;
+      company_address: string | null;
       notes: string | null;
       version: string;
       line_count: number;
       total: string;
+      paid: string;
+      due: string;
     }[]
   >`
-    select i.id::text, i.reference, i.number, i.status, i.customer_id::text,
+    select i.id::text, i.reference, i.number, i.status, app.invoicing_state(i.id) as state,
+      i.kind, i.customer_id::text,
       coalesce(i.bill_name, app.invoicing_customer_name(i.customer_id)) as customer_name,
-      i.order_id::text, i.issue_date::text, i.due_date::text, i.payment_terms_days,
-      i.bill_name, i.bill_tax_id, i.bill_address, i.notes,
+      i.order_id::text, i.rectifies_id::text, o.reference as rectifies_reference,
+      i.rectify_reason, r.id::text as rectified_by_id, r.reference as rectified_by_reference,
+      i.issue_date::text, i.due_date::text, i.payment_terms_days,
+      i.bill_name, i.bill_tax_id, i.bill_address,
+      i.company_name, i.company_legal_name, i.company_tax_id, i.company_address, i.notes,
       ((extract(epoch from i.updated_at) * 1000000)::bigint)::text as version,
       (select count(*)::int from app.invoicing_invoice_lines l
         where l.invoice_id = i.id and l.deleted_at is null) as line_count,
-      app.invoicing_invoice_total(i.id)::text as total
+      app.invoicing_invoice_total(i.id)::text as total,
+      app.invoicing_amount_paid(i.id)::text as paid,
+      app.invoicing_amount_due(i.id)::text as due
     from app.invoicing_invoices i
+    left join app.invoicing_invoices o on o.id = i.rectifies_id
+    left join lateral (
+      select x.id, x.reference from app.invoicing_invoices x
+      where x.rectifies_id = i.id and x.deleted_at is null
+      limit 1
+    ) r on true
     where i.id = ${id}::uuid and i.deleted_at is null
   `;
-  if (!row || !isInvoiceStatus(row.status)) return null;
+  if (!row || !isInvoiceStatus(row.status) || !isInvoiceState(row.state)) return null;
   return {
     id: row.id,
     reference: row.reference,
     number: row.number,
     status: row.status,
+    state: row.state,
+    kind: row.kind === "rectifying" ? "rectifying" : "normal",
     customerId: row.customer_id,
     customerName: row.customer_name ?? "",
     orderId: row.order_id,
+    rectifiesId: row.rectifies_id,
+    rectifiesReference: row.rectifies_reference,
+    rectifyReason: row.rectify_reason,
+    rectifiedById: row.rectified_by_id,
+    rectifiedByReference: row.rectified_by_reference,
     issueDate: row.issue_date,
     dueDate: row.due_date,
     paymentTermsDays: row.payment_terms_days,
     billName: row.bill_name,
     billTaxId: row.bill_tax_id,
     billAddress: row.bill_address,
+    company: row.company_name
+      ? {
+          name: row.company_name,
+          legalName: row.company_legal_name,
+          taxId: row.company_tax_id,
+          address: row.company_address,
+        }
+      : null,
     notes: row.notes,
     version: row.version,
     lineCount: row.line_count,
     total: Number(row.total),
+    amountPaid: Number(row.paid),
+    amountDue: Number(row.due),
   };
 }
 
@@ -316,4 +385,91 @@ export async function issueInvoice(
     { summary: { key: "invoicing.operations.issued", params: { customer: invoice.customerName } } },
   );
   return { operationId: result.operationId, number: String(result.record.values.number ?? "") };
+}
+
+export interface RectifyInput {
+  readonly invoiceId: string;
+  /** Why it is corrected (shown on the rectifying invoice and its PDF). */
+  readonly reason: string;
+}
+
+/**
+ * A rectifying invoice of an issued invoice (DIRECTRICES 9.2): a draft copy of every line with the
+ * quantity negated — the full amount, so issuing it as it is cancels the original; its lines may
+ * be changed before (a partial correction). For the same customer, with the reason; one per
+ * invoice (the database keeps it too). Issued in the rectifying series with its own counter. One
+ * operation.
+ */
+export async function createRectifying(
+  engine: Engine,
+  actor: Actor,
+  input: RectifyInput,
+): Promise<{ operationId: string; invoiceId: string; reference: string }> {
+  await requirePermission(actor, INVOICE_SUBJECT, "write");
+  await requirePermission(actor, INVOICE_LINE_SUBJECT, "write");
+  const reason = input.reason.trim();
+  if (reason === "" || reason.length > 500) {
+    throw invalid(INVOICE_SUBJECT, "rectify_reason", "invoicing.errors.reason");
+  }
+  const found = await withActor(actor, async (tx) => {
+    const original = await readInvoice(tx, input.invoiceId);
+    return original ? { original, lines: await readLines(tx, original.id) } : null;
+  });
+  if (!found) throw new RecordError("not_found", { subject: INVOICE_SUBJECT });
+  const { original, lines } = found;
+  if (original.kind !== "normal" || original.status !== "issued") {
+    throw invalid(INVOICE_SUBJECT, "rectifies", "invoicing.errors.rectifies");
+  }
+  if (original.rectifiedById) {
+    throw invalid(INVOICE_SUBJECT, "rectifies", "invoicing.errors.alreadyRectified");
+  }
+
+  const { operationId, result } = await engine.records.operation(
+    actor,
+    {
+      kind: "save",
+      subject: INVOICE_SUBJECT,
+      summary: { key: "invoicing.operations.rectifying", params: { invoice: original.reference } },
+    },
+    async (context) => {
+      const insert = context.insert;
+      if (!insert) throw new Error("an invoice needs a write context of the core");
+      // Kind, original and reason are not fields people write (read-only in the model): the row
+      // is written here, inside this operation and as the actor (RLS, the guard and the audit).
+      const [invoice] = await context.tx<{ id: string; reference: string }[]>`
+        insert into app.invoicing_invoices
+          (customer_id, kind, rectifies_id, rectify_reason, payment_terms_days, notes)
+        values (${original.customerId}::uuid, 'rectifying', ${original.id}::uuid, ${reason},
+          0, null)
+        returning id::text, reference
+      `;
+      if (!invoice) throw new RecordError("not_found", { subject: INVOICE_SUBJECT });
+      for (const line of lines) {
+        const amounts = signedAmounts({
+          quantity: -line.quantity,
+          unitPrice: line.unitPrice,
+          discount: line.discount,
+          rateBp: line.rateBp,
+        });
+        await insert(
+          INVOICE_LINE_SUBJECT,
+          {
+            invoice: invoice.id,
+            product: line.productId,
+            description: line.description,
+            quantity: -line.quantity / 1000,
+            unit_price: line.unitPrice,
+            discount: line.discount / 100,
+            tax_rate: line.rateId,
+            tax_rate_bp: line.rateBp,
+            amount_net: amounts.net,
+            amount_tax: amounts.tax,
+          },
+          { internal: true },
+        );
+      }
+      return invoice;
+    },
+  );
+  return { operationId, invoiceId: result.id, reference: result.reference };
 }

@@ -20,6 +20,7 @@ export {
   type AmountLine,
   type DocumentTotals,
   type FiguresProblem,
+  type LineFigures,
   type RateTotal,
 } from "./lib/totals";
 

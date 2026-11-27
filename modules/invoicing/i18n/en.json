@@ -9,14 +9,18 @@
     "newInvoice": "New invoice"
   },
   "tabs": {
-    "lines": "Lines"
+    "lines": "Lines",
+    "payments": "Payments",
+    "invoices": "Invoices"
   },
   "operations": {
     "createdFromOrder": "Invoice created from order {order}",
     "issued": "Invoice issued to {customer}",
     "lineAdded": "Line added to invoice {invoice}",
     "lineChanged": "Line changed in invoice {invoice}",
-    "lineRemoved": "Line removed from invoice {invoice}"
+    "lineRemoved": "Line removed from invoice {invoice}",
+    "rectifying": "Rectifying invoice of {invoice}",
+    "payment": "Payment registered on invoice {invoice}"
   },
   "invoice": {
     "singular": "Invoice",
@@ -27,7 +31,7 @@
       "customer": "Customer",
       "customerName": "Billing name",
       "order": "Order",
-      "status": "Status",
+      "status": "Issue",
       "paymentTerms": "Payment terms (days)",
       "issueDate": "Issue date",
       "dueDate": "Due date",
@@ -36,7 +40,12 @@
       "notes": "Notes",
       "untaxed": "Taxable base",
       "tax": "VAT",
-      "total": "Total"
+      "total": "Total",
+      "state": "Status",
+      "kind": "Type",
+      "rectifies": "Rectifies",
+      "rectifyReason": "Reason for the rectification",
+      "due": "Still due"
     },
     "help": {
       "reference": "The invoice number once issued; a provisional reference while it is a draft.",
@@ -45,7 +54,6 @@
     "statuses": {
       "draft": "Draft",
       "issued": "Issued",
-      "paid": "Paid",
       "cancelled": "Cancelled"
     },
     "sections": {
@@ -55,6 +63,17 @@
       "totals": "Totals",
       "totalsHelp": "Computed from the lines (Lines tab).",
       "notes": "Notes"
+    },
+    "states": {
+      "draft": "Draft",
+      "issued": "Issued",
+      "paid": "Paid",
+      "overdue": "Overdue",
+      "cancelled": "Cancelled"
+    },
+    "kinds": {
+      "normal": "Ordinary",
+      "rectifying": "Rectifying"
     }
   },
   "line": {
@@ -103,7 +122,21 @@
     "price": "Enter a price of 0 or more, with up to 2 decimals.",
     "discount": "The discount goes from 0 to 100 %, with up to 2 decimals.",
     "rate": "The VAT rate is not valid.",
-    "amountTooLarge": "The line amount is too large."
+    "amountTooLarge": "The line amount is too large.",
+    "customerFixed": "This invoice keeps the customer of its order or of the invoice it rectifies.",
+    "rectifiesFixed": "A rectifying invoice stays on the invoice it corrects.",
+    "rectifies": "Only an issued, ordinary, not cancelled invoice is rectified, to its own customer.",
+    "alreadyRectified": "This invoice already has a rectifying invoice.",
+    "overRectified": "A rectifying invoice must take something back, never more than what is left of the original.",
+    "reason": "Enter the reason for the rectification (up to 500 characters).",
+    "sign": "Lines of a rectifying invoice are negative; those of an ordinary invoice, positive.",
+    "quantityNegative": "On a rectifying invoice the quantity is negative (what is taken back).",
+    "paymentAmount": "Enter an amount above 0, with up to 2 decimals.",
+    "paymentDraft": "A draft takes no payments: issue the invoice first.",
+    "paymentClosed": "A cancelled or rectifying invoice takes no payments.",
+    "overDue": "The payment cannot exceed what is still due on the invoice.",
+    "paymentInvoiceFixed": "A payment stays on its invoice.",
+    "paymentReference": "The reference takes up to 100 characters."
   },
   "lines": {
     "title": "Lines",
@@ -149,7 +182,8 @@
       "description": "Enter a description.",
       "quantity": "Enter a quantity above 0.",
       "price": "Enter a price of 0 or more."
-    }
+    },
+    "negativeHelp": "Negative: what the rectifying invoice takes back (for example, -1)."
   },
   "issue": {
     "action": "Issue invoice",
@@ -181,6 +215,73 @@
     "paymentTerms": "Payment terms",
     "days": "{days, plural, one {# day} other {# days}}",
     "notes": "Notes",
-    "page": "Page {page} of {pages}"
+    "page": "Page {page} of {pages}",
+    "rectifying": "Rectifying invoice {number}",
+    "rectifyingDraft": "Draft rectifying invoice {reference}",
+    "rectifies": "Rectifies",
+    "reason": "Reason for the rectification: {reason}"
+  },
+  "payment": {
+    "singular": "Payment",
+    "plural": "Payments",
+    "fields": {
+      "invoice": "Invoice",
+      "date": "Date",
+      "amount": "Amount",
+      "method": "Method",
+      "reference": "Reference"
+    },
+    "methods": {
+      "transfer": "Bank transfer",
+      "card": "Card",
+      "cash": "Cash",
+      "direct_debit": "Direct debit"
+    },
+    "sections": {
+      "payment": "Payment"
+    }
+  },
+  "payments": {
+    "title": "Payments",
+    "empty": "No payments yet",
+    "paid": "Paid",
+    "due": "Still due",
+    "register": "Register payment",
+    "registerTitle": "Register payment",
+    "registerText": "Still due: {due}. The payment cannot exceed it.",
+    "amount": "Amount (€)",
+    "date": "Date",
+    "method": "Method",
+    "reference": "Reference",
+    "cancel": "Cancel",
+    "apply": "Register payment",
+    "registered": "Payment registered",
+    "failed": "It could not be registered. Try again."
+  },
+  "rectify": {
+    "action": "Rectify",
+    "title": "Rectify invoice {invoice}?",
+    "text": "A draft rectifying invoice is made with all its lines negated. You can adjust them before issuing it; issued as it is, it cancels the original invoice.",
+    "reason": "Reason",
+    "reasonRequired": "Enter the reason for the rectification.",
+    "back": "Back",
+    "apply": "Create rectifying invoice",
+    "created": "Draft rectifying invoice created",
+    "failed": "It could not be created. Try again.",
+    "rectifies": "Rectifies invoice {invoice}",
+    "rectifiedBy": "Rectified by {invoice}"
+  },
+  "widgets": {
+    "receivables": {
+      "title": "Still to collect",
+      "count": "{count, plural, one {# unpaid invoice} other {# unpaid invoices}}",
+      "overdue": "{count} overdue · {amount}"
+    },
+    "revenue": {
+      "title": "Invoiced this month",
+      "count": "{count, plural, one {# invoice issued} other {# invoices issued}} · taxable base"
+    },
+    "viewAll": "View invoices",
+    "viewOverdue": "View overdue"
   }
 }

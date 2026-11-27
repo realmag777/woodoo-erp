@@ -7,7 +7,16 @@ import { describe, expect, it } from "vitest";
 
 import type { ModuleContext } from "@/core/modules";
 
-import { invoiceLockedReason, isDraft, isInvoiceStatus } from "../lib/status";
+import { signedAmounts } from "../lib/amounts";
+import {
+  invoiceLockedReason,
+  isDraft,
+  isInvoiceState,
+  isInvoiceStatus,
+  isPaymentMethod,
+  rectifiable,
+  takesPayments,
+} from "../lib/status";
 import { invoicing } from "../manifest";
 import { invoiceModel, invoiceUndoStrategy } from "../models";
 
@@ -46,14 +55,21 @@ describe("invoicing manifest", () => {
       defaults: { manager: { invoicing_issue: "write" } },
     });
     const names = Object.keys(invoicing.commands ?? {});
-    expect(names).toEqual(["saveLine", "removeLine", "createFromOrder", "issue"]);
+    expect(names).toEqual([
+      "saveLine",
+      "removeLine",
+      "createFromOrder",
+      "issue",
+      "registerPayment",
+      "createRectifying",
+    ]);
     for (const name of names) {
       const loaded = await invoicing.commands?.[name]?.();
       expect(typeof loaded?.default.run, name).toBe("function");
     }
     const pdf = await invoicing.documents?.invoice?.();
     expect(typeof pdf?.default.render).toBe("function");
-    expect(invoicing.webhookEvents).toEqual(["invoicing.invoice.issued"]);
+    expect(invoicing.webhookEvents).toEqual(["invoicing.invoice.issued", "invoicing.invoice.paid"]);
   });
 
   it("registers its menu, tab, actions, palette command, handler and the order lock", async () => {
@@ -62,6 +78,10 @@ describe("invoicing manifest", () => {
     expect(registered.slots.map((entry) => entry.slot)).toEqual([
       "app.menu",
       "record.invoicing.invoice.tabs",
+      "record.invoicing.invoice.tabs",
+      "record.crm.contact.tabs",
+      "dashboard.widgets",
+      "dashboard.widgets",
       "record.invoicing.invoice.actions",
       "record.sales.order.actions",
     ]);
@@ -80,13 +100,15 @@ describe("invoicing manifest", () => {
     expect(await lock?.("sales.other", { orderId: "x" }, {})).toBe("sales.other");
     expect(await lock?.(null, { orderId: "not-a-uuid" }, {})).toBeNull();
 
-    const saved = registered.handlers.get("record.invoicing.invoice.saved");
-    await expect(
-      saved?.(
-        { subject: "invoicing.invoice", recordId: "x", action: "create", operationId: "y" },
-        {},
-      ),
-    ).resolves.toBeUndefined();
+    for (const subject of ["invoice", "payment"]) {
+      const saved = registered.handlers.get(`record.invoicing.${subject}.saved`);
+      await expect(
+        saved?.(
+          { subject: `invoicing.${subject}`, recordId: "x", action: "update", operationId: "y" },
+          {},
+        ),
+      ).resolves.toBeUndefined();
+    }
   });
 });
 
@@ -98,8 +120,19 @@ describe("invoice status rules", () => {
     }
     expect(isDraft("draft")).toBe(true);
     expect(isDraft("issued")).toBe(false);
-    expect(isInvoiceStatus("paid")).toBe(true);
-    expect(isInvoiceStatus("overdue")).toBe(false);
+    expect(isInvoiceStatus("cancelled")).toBe(true);
+    expect(isInvoiceStatus("paid")).toBe(false);
+    expect(isInvoiceState("overdue")).toBe(true);
+    expect(isInvoiceState("lost")).toBe(false);
+    expect(isPaymentMethod("direct_debit")).toBe(true);
+    expect(isPaymentMethod("cheque")).toBe(false);
+    const issued = { status: "issued", kind: "normal", amountDue: 100, rectifiedById: null };
+    expect(takesPayments(issued)).toBe(true);
+    expect(takesPayments({ ...issued, amountDue: 0 })).toBe(false);
+    expect(takesPayments({ ...issued, kind: "rectifying" })).toBe(false);
+    expect(rectifiable(issued)).toBe(true);
+    expect(rectifiable({ ...issued, rectifiedById: "r" })).toBe(false);
+    expect(rectifiable({ ...issued, status: "cancelled" })).toBe(false);
   });
 
   it("never undoes an issue, and restores what a draft had", () => {
@@ -111,5 +144,18 @@ describe("invoice status rules", () => {
     expect(
       invoiceModel.lockedReason?.({ id: "x", values: { status: "issued" }, deleted: false }),
     ).toBe("invoicing.locks.issued");
+  });
+});
+
+describe("signed line amounts", () => {
+  it("negates the positive line exactly, so a full rectification adds up to zero", () => {
+    const figures = { quantity: 2_500, unitPrice: 1_190, discount: 1_000, rateBp: 2100 };
+    const positive = signedAmounts(figures);
+    expect(positive).toEqual({ net: 2_678, tax: 562 });
+    expect(signedAmounts({ ...figures, quantity: -2_500 })).toEqual({ net: -2_678, tax: -562 });
+    // No negative zero.
+    expect(Object.is(signedAmounts({ ...figures, quantity: -1_000, unitPrice: 0 }).net, 0)).toBe(
+      true,
+    );
   });
 });

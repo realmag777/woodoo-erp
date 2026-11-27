@@ -267,6 +267,34 @@ const invoicingScreens: Screen[] = [
     actions: (page) => [link(page, billEs.pdf.download), page.getByText(billEs.locks.issued)],
   },
   {
+    name: "an overdue invoice",
+    path: `/invoicing/invoices/${seededInvoices.overdue}`,
+    heading: invoiceNumber,
+    actions: (page) => [
+      button(page, billEs.payments.register),
+      button(page, billEs.rectify.action),
+      link(page, billEs.pdf.download),
+    ],
+  },
+  {
+    name: "a paid invoice's payments",
+    path: `/invoicing/invoices/${seededInvoices.issued}?tab=payments`,
+    heading: invoiceNumber,
+    actions: (page) => [page.getByRole("heading", { level: 2, name: billEs.payments.title })],
+  },
+  {
+    name: "a rectifying invoice",
+    path: `/invoicing/invoices/${seededInvoices.rectifying}`,
+    heading: /^R\d{4}-\d{4,}$/,
+    actions: (page) => [page.getByTestId("invoice-rectifies"), link(page, billEs.pdf.download)],
+  },
+  {
+    name: "a customer's invoices",
+    path: `/crm/contacts/${seeded.company}?tab=invoices`,
+    heading: seededCompany,
+    actions: (page) => [page.getByRole("link", { name: invoiceNumber }).filter({ visible: true })],
+  },
+  {
     name: "a new invoice",
     path: "/invoicing/invoices/new",
     heading: fill(v.create.title, { model: billEs.invoice.singular }),

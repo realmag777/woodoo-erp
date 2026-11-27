@@ -2,8 +2,9 @@
 // document template (core/pdf, as sales' quotations and delivery notes). Read as the signed-in
 // person — read permission first, then RLS (none for someone who may not read it: the route
 // answers 404, IDOR 14.1) — with the company's tax data and the customer's as snapshotted when the
-// invoice was issued (a draft shows the contact's current data), the lines, the totals per tax
-// rate and the due date, in the person's language (DIRECTRICES 4.1, 4.4, 9.1, 9.3). Values are drawn
+// invoice was issued (a draft shows the contact's current data), the company's as snapshotted
+// then too (6b; the current data on a draft or an invoice issued before the snapshot existed), a
+// rectifying invoice's original and reason, the lines, the totals per tax rate and the due date, in the person's language (DIRECTRICES 4.1, 4.4, 9.1, 9.3). Values are drawn
 // as text (14.2); nothing claims compliance with any tax regulation (9.4).
 import "server-only";
 
@@ -81,12 +82,38 @@ export async function renderInvoicePdf(
     return rate ? `${context.label(rate.label)} ${percent}` : percent;
   };
   const totals = documentTotals(lines);
-  const company = await readDocumentCompany(actor);
+  const current = await readDocumentCompany(actor);
+  // Issued: the company as it was then, so a later change in Settings never rewrites it.
+  const company = invoice.company
+    ? {
+        name: invoice.company.name,
+        legalName:
+          invoice.company.legalName && invoice.company.legalName !== invoice.company.name
+            ? invoice.company.legalName
+            : null,
+        taxId: invoice.company.taxId,
+        address: (invoice.company.address ?? "").split("\n"),
+      }
+    : current;
+  const rectifying = invoice.kind === "rectifying";
+  const notes = [
+    rectifying && invoice.rectifyReason
+      ? context.t("invoicing.pdf.reason", { reason: invoice.rectifyReason })
+      : null,
+    invoice.notes,
+  ].filter((text): text is string => Boolean(text));
   const bytes = await renderDocumentPdf({
     title: invoice.number
-      ? context.t("invoicing.pdf.invoice", { number: invoice.number })
-      : context.t("invoicing.pdf.draft", { reference: invoice.reference }),
+      ? context.t(rectifying ? "invoicing.pdf.rectifying" : "invoicing.pdf.invoice", {
+          number: invoice.number,
+        })
+      : context.t(rectifying ? "invoicing.pdf.rectifyingDraft" : "invoicing.pdf.draft", {
+          reference: invoice.reference,
+        }),
     meta: [
+      ...(rectifying && invoice.rectifiesReference
+        ? [{ label: context.t("invoicing.pdf.rectifies"), value: invoice.rectifiesReference }]
+        : []),
       ...(invoice.issueDate
         ? [{ label: context.t("invoicing.pdf.issueDate"), value: day(context, invoice.issueDate) }]
         : []),
@@ -106,7 +133,7 @@ export async function renderInvoicePdf(
         company.taxId ? context.t("invoicing.pdf.taxId", { taxId: company.taxId }) : null,
         ...company.address,
       ],
-      logo: company.logo,
+      logo: current.logo,
     },
     customer: await customerParty(engine, actor, context, invoice),
     columns: [
@@ -144,9 +171,10 @@ export async function renderInvoicePdf(
       { label: context.t("invoicing.lines.tax"), value: f.money(totals.tax) },
       { label: context.t("invoicing.lines.total"), value: f.money(totals.total), strong: true },
     ],
-    notes: invoice.notes
-      ? { heading: context.t("invoicing.pdf.notes"), text: invoice.notes }
-      : null,
+    notes:
+      notes.length > 0
+        ? { heading: context.t("invoicing.pdf.notes"), text: notes.join("\n\n") }
+        : null,
     footer: (page, pages) => context.t("invoicing.pdf.page", { page, pages }),
   });
   return {

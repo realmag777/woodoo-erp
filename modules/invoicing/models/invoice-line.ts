@@ -4,7 +4,8 @@
 // computed by the sales module's totals (shared through its public API) when the line is written.
 // Written only through the module's service (`serviceWrites`): the generic form, REST, MCP and the
 // bulk editor never write a line. Lines change only while the invoice is a draft (the database's
-// guard, for everyone); removing a line is a soft delete.
+// guard, for everyone); removing a line is a soft delete. A rectifying invoice's lines are negative
+// (quantity and amounts), an ordinary one's positive (the guard).
 import { defineModel } from "@/core/models/define";
 
 import { INVOICE_SUBJECT } from "./invoice";
@@ -46,7 +47,7 @@ export const invoiceLineModel = defineModel({
       required: true,
       precision: 12,
       scale: 3,
-      min: 0.001,
+      min: -999_999_999.999,
       max: 999_999_999.999,
     },
     unit_price: {
@@ -80,7 +81,7 @@ export const invoiceLineModel = defineModel({
       label: k("fields.net"),
       required: true,
       currency: "EUR",
-      min: 0,
+      min: -99_999_999_999,
       max: 99_999_999_999,
     },
     amount_tax: {
@@ -88,7 +89,7 @@ export const invoiceLineModel = defineModel({
       label: k("fields.tax"),
       required: true,
       currency: "EUR",
-      min: 0,
+      min: -99_999_999_999,
       max: 99_999_999_999,
     },
   },
@@ -128,6 +129,7 @@ export const invoiceLineModel = defineModel({
       messageKey: "invoicing.errors.taxRate",
       field: "tax_rate",
     },
+    invoicing_invoice_lines_sign: { messageKey: "invoicing.errors.sign", field: "quantity" },
     invoicing_invoice_lines_quantity: {
       messageKey: "invoicing.errors.quantity",
       field: "quantity",

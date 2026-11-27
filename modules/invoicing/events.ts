@@ -63,3 +63,44 @@ export async function onInvoiceSaved(
     context,
   );
 }
+
+/**
+ * `invoicing.invoice.paid` when a new payment covers what was still due — once: the invoice owed
+ * something before this payment and owes nothing after it. An undo emits nothing.
+ */
+export async function onPaymentSaved(
+  saved: RecordSavedEvent,
+  context: EmitContext | undefined,
+  emit: Emit,
+): Promise<void> {
+  if (saved.action !== "create" || !isWriteContext(context)) return;
+  const { tx } = context;
+  const [row] = await tx<
+    {
+      invoice_id: string;
+      amount: string;
+      number: string | null;
+      customer_id: string;
+      balance: string;
+      due: string;
+    }[]
+  >`
+    select p.invoice_id::text, p.amount::text, i.number, i.customer_id::text,
+      app.invoicing_balance(i.id)::text as balance, app.invoicing_amount_due(i.id)::text as due
+    from app.invoicing_payments p join app.invoicing_invoices i on i.id = p.invoice_id
+    where p.id = ${saved.recordId}::uuid
+  `;
+  if (!row?.number || Number(row.due) > 0 || Number(row.due) + Number(row.amount) <= 0) return;
+  await emit(
+    "invoicing.invoice.paid",
+    {
+      invoiceId: row.invoice_id,
+      number: row.number,
+      customerId: row.customer_id,
+      total: Number(row.balance),
+      paymentId: saved.recordId,
+      operationId: saved.operationId,
+    },
+    context,
+  );
+}

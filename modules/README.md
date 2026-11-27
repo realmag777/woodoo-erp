@@ -216,7 +216,11 @@ one per order, the order then locked — or by hand; their lines with the sales 
 public API; the issue with the `invoicing_issue` capability: gap-free numbers per series and year
 from `app.invoicing_series_counters` taken FOR UPDATE, issue and due dates, the customer's tax data
 snapshotted; an issued invoice locked by a trigger, `lockedReason` and undo; the invoice PDF; the
-event `invoicing.invoice.issued` — stage 6a; depends on sales).
+event `invoicing.invoice.issued` — stage 6a; payments (managers; never beyond what is due, undoable,
+`invoicing.invoice.paid`), the paid / overdue state computed on read, rectifying invoices in their own
+series (a negative copy; the original cancelled once rectified to zero), the company's tax data
+snapshotted on issue, the dashboard widgets and the customer's "Facturas" tab — stage 6b; depends on
+sales).
 
 A module's record tab (`record.<subject>.tabs`) receives the page's record actions too
 (`RecordTabProps.actions`), so a tab can run the module's commands (the order's lines editor).
