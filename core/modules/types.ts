@@ -3,6 +3,9 @@ import type {
   EmitContext,
   EventName,
   EventPayload,
+  FilterArgs,
+  FilterName,
+  FilterValue,
   HookName,
   HookRegistrar,
   RestRouteDefinition,
@@ -93,6 +96,22 @@ export interface ModuleCommand {
   run(props: ModuleCommandProps, input: unknown): Promise<ModuleCommandResult>;
 }
 
+/** A rendered document: its bytes, its type and the name it is downloaded as. */
+export interface RenderedDocument {
+  readonly filename: string;
+  readonly contentType: "application/pdf";
+  readonly bytes: Uint8Array;
+}
+
+/**
+ * A document of a module (manifest `documents`, e.g. an order's PDF): renders one record for the
+ * signed-in person, reading it as them (read permission first, then RLS); null when they may not
+ * read it or it does not exist — the route answers the same 404 for both (IDOR, 14.1).
+ */
+export interface ModuleDocument {
+  render(props: ModuleCommandProps, recordId: string): Promise<RenderedDocument | null>;
+}
+
 /** Default permissions a module brings (synced into the role permissions table in 2.2). */
 export interface ModulePermissions {
   /** Capability names this module adds, besides its models. */
@@ -125,6 +144,16 @@ export interface ModuleContext extends HookRegistrar, SlotRegistrar {
     payload: EventPayload<N>,
     context?: EmitContext,
   ): Promise<void>;
+  /**
+   * Applies one of the module's own filters (`<module id>.…`, declared in `hooks`): the
+   * extension points it offers other modules (e.g. `sales.order.locked_reason`). Usable after
+   * `register`.
+   */
+  applyFilters<N extends FilterName>(
+    name: N,
+    value: FilterValue<N>,
+    ...args: FilterArgs<N>
+  ): Promise<FilterValue<N>>;
   /** The public API of a module this module depends on. */
   getModuleApi<Id extends ModuleWithApi>(id: Id): ModuleApiMap[Id];
 }
@@ -156,6 +185,14 @@ export interface ModuleManifest {
    * and slot entries run through `RecordActions.command` (see ModuleCommand).
    */
   readonly commands?: Readonly<Record<string, () => Promise<{ readonly default: ModuleCommand }>>>;
+  /**
+   * Documents the module renders (a PDF of a record) by name (^[a-z][a-zA-Z0-9]{0,39}$), loaded
+   * on first use and served to signed-in people at `/api/documents/<module>/<name>/<record id>`
+   * (core/modules/documents.ts; see ModuleDocument).
+   */
+  readonly documents?: Readonly<
+    Record<string, () => Promise<{ readonly default: ModuleDocument }>>
+  >;
   /** Actions, filters and events the module hooks into. */
   readonly hooks?: readonly HookName[];
   /** UI slots the module fills. */

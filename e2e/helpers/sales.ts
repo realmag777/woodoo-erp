@@ -1,6 +1,7 @@
 // Database helpers of the sales e2e spec: a customer and products of the run (system writes, like
 // the seeds), what stock and the order look like after the browser acted, and the removal of what
-// a run created — the orders of its customers (with their lines), the stock moves of its products,
+// a run created — the orders of its customers (with their lines and delivery notes), the stock
+// moves of its products and documents,
 // the products and the customers — as a system job. Local database only (DATABASE_URL).
 import postgres from "postgres";
 
@@ -20,7 +21,13 @@ export async function closeSalesDb(): Promise<void> {
 /** Ids of the minimal seed (modules/sales/seed.mts). */
 export const seededOrders = {
   sent: "5a1f0000-0000-4000-8000-000000000003",
-  confirmed: "5a1f0000-0000-4000-8000-000000000004",
+  partial: "5a1f0000-0000-4000-8000-000000000004",
+} as const;
+
+/** The seed's delivery notes: a validated one and the draft with the rest. */
+export const seededDeliveries = {
+  validated: "5a4f0000-0000-4000-8000-000000000001",
+  draft: "5a4f0000-0000-4000-8000-000000000002",
 } as const;
 
 /** A company with a NIF (a system write); returns its id. */
@@ -94,10 +101,18 @@ export async function removeSalesRows(tag: string): Promise<void> {
     `;
     const products = found?.products ?? [];
     const orders = found?.orders ?? [];
+    const [notes] = await tx<{ ids: string[] }[]>`
+      select array(select id::text from app.sales_deliveries where order_id = any(${orders}::uuid[]))
+        as ids
+    `;
+    const deliveries = notes?.ids ?? [];
+    const sources = [...orders, ...deliveries];
     await tx`delete from app.inventory_stock_moves where reverses_move_id is not null
-      and (product_id = any(${products}::uuid[]) or source_id = any(${orders}::uuid[]))`;
+      and (product_id = any(${products}::uuid[]) or source_id = any(${sources}::uuid[]))`;
     await tx`delete from app.inventory_stock_moves where product_id = any(${products}::uuid[])
-      or source_id = any(${orders}::uuid[])`;
+      or source_id = any(${sources}::uuid[])`;
+    await tx`delete from app.sales_delivery_lines where delivery_id = any(${deliveries}::uuid[])`;
+    await tx`delete from app.sales_deliveries where id = any(${deliveries}::uuid[])`;
     await tx`delete from app.sales_order_lines where order_id = any(${orders}::uuid[])`;
     await tx`delete from app.sales_orders where id = any(${orders}::uuid[])`;
     await tx`delete from app.inventory_products where name like ${pattern}`;

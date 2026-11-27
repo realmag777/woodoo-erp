@@ -2,7 +2,9 @@
 // 1.4). `sales.order.confirmed` and `sales.order.cancelled` (and `sales.delivery.validated`, stage
 // 5b) are declared by the inventory module, which listens to them (modules/inventory/hooks.ts):
 // sales emits exactly those payload types (exported from inventory's api.ts) and does not declare
-// the names again. Only the event no other module listens to is declared here.
+// the names again. Only the event no other module listens to is declared here, and the filter
+// that lets invoicing lock an order.
+import type { EmitContext } from "@/core/hooks";
 
 /** `sales.quotation.sent`: a quotation was marked as sent to its customer. */
 export interface SalesQuotationSentEvent {
@@ -13,9 +15,25 @@ export interface SalesQuotationSentEvent {
   readonly operationId: string;
 }
 
+/** The order a lock is asked about (filter `sales.order.locked_reason`). */
+export interface SalesOrderLockTarget {
+  readonly orderId: string;
+}
+
 declare module "@/core/hooks/registry" {
   interface EventMap {
     "sales.quotation.sent": SalesQuotationSentEvent;
+  }
+  interface FilterMap {
+    /**
+     * Why an order may no longer be cancelled, nor an operation on it undone: an i18n key, or
+     * null. Invoicing (stage 6) answers it once an invoice exists for the order (DIRECTRICES 3.6,
+     * 9.2). Asked inside the caller's transaction (`context.tx`, as the actor).
+     */
+    "sales.order.locked_reason": {
+      value: string | null;
+      args: [target: SalesOrderLockTarget, context: EmitContext];
+    };
   }
 }
 
@@ -24,4 +42,5 @@ export const salesEvents = [
   "sales.quotation.sent",
   "sales.order.confirmed",
   "sales.order.cancelled",
+  "sales.delivery.validated",
 ] as const;

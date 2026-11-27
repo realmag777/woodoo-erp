@@ -263,6 +263,7 @@ test("shows a sales user only what they may open, and no users in the palette", 
     invEs.menu.moves,
     invEs.menu.lowStock,
     salesEs.menu.orders,
+    salesEs.menu.deliveries,
     sh.menu.settings,
   ]);
   if (drawerMode(page)) await page.keyboard.press("Escape");
@@ -356,6 +357,7 @@ test("works with the keyboard alone: skip link, tab order, visible focus, Escape
         // The admin holds the bulk right (stage 4b).
         invEs.menu.bulkEditor,
         salesEs.menu.orders,
+        salesEs.menu.deliveries,
         sh.menu.settings,
         sh.nav.collapse,
       ];

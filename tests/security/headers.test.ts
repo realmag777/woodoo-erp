@@ -94,7 +94,14 @@ describe("routes that serve uploaded files", () => {
     );
     expect(servesUploadedFiles("/api/images/inventory.product/x/image_path")).toBe(true);
     expect(servesUploadedFiles("/api/settings/logo")).toBe(true);
-    for (const path of ["/api/images", "/inventory/products", "/api/settings/logo/x", "/"]) {
+    expect(servesUploadedFiles("/api/documents/sales/order/x")).toBe(true);
+    for (const path of [
+      "/api/images",
+      "/api/documents",
+      "/inventory/products",
+      "/api/settings/logo/x",
+      "/",
+    ]) {
       expect(servesUploadedFiles(path), path).toBe(false);
     }
   });

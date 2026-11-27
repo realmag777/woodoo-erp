@@ -76,6 +76,12 @@ const manifestSchema = z.strictObject({
       z.custom<() => Promise<unknown>>(isFunction, { error: "not_function" }),
     )
     .optional(),
+  documents: z
+    .record(
+      z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/),
+      z.custom<() => Promise<unknown>>(isFunction, { error: "not_function" }),
+    )
+    .optional(),
   hooks: uniqueList(z.string().regex(hookNamePattern)).optional(),
   slots: uniqueList(z.string().refine(isSlotName, { error: "unknown_slot" })).optional(),
   mcpTools: uniqueList(z.string().regex(toolNamePattern)).optional(),

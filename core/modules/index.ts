@@ -18,10 +18,12 @@ export type {
   ModuleCommand,
   ModuleCommandProps,
   ModuleCommandResult,
+  ModuleDocument,
   ModuleContext,
   ModuleDefinition,
   ModuleManifest,
   ModulePage,
   ModulePermissions,
   ModuleWithApi,
+  RenderedDocument,
 } from "./types";

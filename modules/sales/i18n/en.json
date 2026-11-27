@@ -1,16 +1,32 @@
 {
-  "module": { "name": "Sales" },
-  "menu": { "orders": "Orders" },
-  "palette": { "newQuotation": "New quotation" },
-  "tabs": { "lines": "Lines", "orders": "Orders" },
-  "kinds": { "sales_confirm": "Order confirmation" },
+  "module": {
+    "name": "Sales"
+  },
+  "menu": {
+    "orders": "Orders",
+    "deliveries": "Delivery notes"
+  },
+  "palette": {
+    "newQuotation": "New quotation"
+  },
+  "tabs": {
+    "lines": "Lines",
+    "orders": "Orders",
+    "deliveries": "Delivery notes"
+  },
+  "kinds": {
+    "sales_confirm": "Order confirmation"
+  },
   "operations": {
     "sent": "Quotation {order} sent",
     "confirmed": "Order {order} confirmed",
     "cancelled": "Order {order} cancelled",
     "lineAdded": "Line added to {order}",
     "lineChanged": "Line changed in {order}",
-    "lineRemoved": "Line removed from {order}"
+    "lineRemoved": "Line removed from {order}",
+    "deliveryCreated": "Delivery note created for {order}",
+    "deliveryValidated": "Delivery note {delivery} validated",
+    "deliveryCancelled": "Delivery note {delivery} cancelled"
   },
   "order": {
     "singular": "Order",
@@ -63,7 +79,9 @@
       "net": "Amount",
       "tax": "Line VAT"
     },
-    "sections": { "line": "Line" }
+    "sections": {
+      "line": "Line"
+    }
   },
   "errors": {
     "customerInactive": "Choose an active customer.",
@@ -81,11 +99,20 @@
     "price": "Enter a price of 0 or more, with up to 2 decimals.",
     "discount": "The discount goes from 0 to 100 %, with up to 2 decimals.",
     "rate": "The VAT rate is not valid.",
-    "amountTooLarge": "The line amount is too large."
+    "amountTooLarge": "The line amount is too large.",
+    "deliveryTransition": "This status change of the delivery note is not allowed.",
+    "deliveryOrderStatus": "Delivery notes are made only for confirmed or partially delivered orders.",
+    "deliveryNoLines": "Enter at least one quantity to deliver.",
+    "overRemaining": "You cannot deliver more than what is left.",
+    "deliveryFixed": "A delivery note keeps its number and its order.",
+    "deliveryLinesLocked": "Lines change only while the delivery note is a draft.",
+    "deliveryOrderLine": "Each line of the delivery note is a line of its order.",
+    "notInvoiceable": "Only confirmed or delivered orders are invoiced."
   },
   "undo": {
     "notQuotation": "This order is no longer a quotation: to call it off, cancel it.",
-    "statusChanged": "The order's status has changed since: this can no longer be undone."
+    "statusChanged": "The order's status has changed since: this can no longer be undone.",
+    "deliveryValidated": "A validated delivery note cannot be undone: the goods have left the warehouse."
   },
   "confirm": {
     "stock": "{product}: available {before, number} → {after, number}",
@@ -168,5 +195,75 @@
       "quantity": "Enter a quantity above 0.",
       "price": "Enter a price of 0 or more."
     }
+  },
+  "delivery": {
+    "singular": "Delivery note",
+    "plural": "Delivery notes",
+    "fields": {
+      "number": "Number",
+      "order": "Order",
+      "customer": "Customer",
+      "status": "Status",
+      "validatedAt": "Validated on",
+      "createdAt": "Created on",
+      "notes": "Notes"
+    },
+    "statuses": {
+      "draft": "Draft",
+      "validated": "Validated",
+      "cancelled": "Cancelled"
+    },
+    "sections": {
+      "delivery": "Delivery note",
+      "notes": "Notes"
+    }
+  },
+  "deliveryLine": {
+    "singular": "Delivery note line",
+    "plural": "Delivery note lines",
+    "fields": {
+      "delivery": "Delivery note",
+      "orderLine": "Order line",
+      "description": "Description",
+      "quantity": "Quantity"
+    },
+    "sections": {
+      "line": "Line"
+    }
+  },
+  "deliveries": {
+    "create": "Create delivery note",
+    "createTitle": "Create delivery note",
+    "createText": "Enter how much of each line you deliver now. What you leave at 0 stays for another delivery note.",
+    "remaining": "Left {remaining} of {ordered}",
+    "back": "Back",
+    "createApply": "Create delivery note",
+    "created": "Delivery note {delivery} created",
+    "failed": "It could not be done. Try again.",
+    "done": "Done",
+    "validate": "Validate",
+    "cancel": "Cancel delivery note",
+    "validateTitle": "Validate delivery note {delivery}?",
+    "validateText": "The goods leave the warehouse and the order is updated. A validated delivery note cannot be undone.",
+    "validateApply": "Validate delivery note",
+    "cancelTitle": "Cancel delivery note {delivery}?",
+    "cancelText": "The draft becomes Cancelled. You can undo it right after.",
+    "cancelApply": "Cancel delivery note",
+    "validatedDone": "Delivery note {delivery} validated",
+    "cancelledDone": "Delivery note {delivery} cancelled"
+  },
+  "pdf": {
+    "download": "Download PDF",
+    "customer": "Customer",
+    "taxId": "Tax ID: {taxId}",
+    "quotation": "Quotation {number}",
+    "order": "Order {number}",
+    "delivery": "Delivery note {number}",
+    "date": "Date",
+    "validUntil": "Valid until",
+    "orderRef": "Order",
+    "status": "Status",
+    "notes": "Notes",
+    "page": "Page {page} of {pages}"
   }
 }

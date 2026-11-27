@@ -3,7 +3,7 @@
 // the nonce. As the salesperson, on a seeded quotation (nothing is changed): the orders list, the
 // order's page with its status bar, the Lines tab with the line dialog and its product search, the
 // preview of "Confirm" with the stock impact (closed without confirming), and the customer's
-// "Pedidos" tab.
+// "Pedidos" tab, and the delivery notes' pages and dialogs.
 import { expect, test, type Page } from "@playwright/test";
 
 import es from "../messages/es.json";
@@ -11,10 +11,11 @@ import salesEs from "../modules/sales/i18n/es.json";
 
 import { closeHelpers, demoUser, signIn } from "./helpers/auth";
 import { seeded } from "./helpers/crm";
-import { closeSalesDb, numberOf, seededOrders } from "./helpers/sales";
+import { closeSalesDb, numberOf, seededDeliveries, seededOrders } from "./helpers/sales";
 
 const l = salesEs.lines;
 const st = salesEs.status;
+const d = salesEs.deliveries;
 
 async function watch(page: Page): Promise<string[]> {
   const problems: string[] = [];
@@ -73,6 +74,25 @@ test("the sales pages raise no CSP violation and no console error", async ({ pag
       .getByText(salesEs.tabs.orders, { exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: number }).filter({ visible: true })).toBeVisible();
+
+  // Delivery notes: the "Create delivery note" dialog of a partially delivered order (closed),
+  // a draft note's lines and its "Validate" question (answered "Back"), the list.
+  await page.goto(`/sales/orders/${seededOrders.partial}?tab=deliveries`);
+  await page.getByRole("button", { name: d.create }).click();
+  const create = page.getByRole("dialog", { name: d.createTitle });
+  await expect(create).toBeVisible();
+  await create.getByRole("button", { name: d.back }).click();
+  await expect(create).toBeHidden();
+  await page.goto(`/sales/deliveries/${seededDeliveries.draft}?tab=lines`);
+  await expect(page.locator("tr[data-delivery-line]")).toHaveCount(1);
+  await page.getByRole("button", { name: d.validate, exact: true }).click();
+  const validate = page.getByRole("dialog").filter({ hasText: d.validateApply });
+  await validate.getByRole("button", { name: d.back }).click();
+  await expect(validate).toBeHidden();
+  await page.goto("/sales/deliveries");
+  await expect(
+    page.getByRole("heading", { level: 1, name: salesEs.delivery.plural }),
+  ).toBeVisible();
 
   expect(problems).toEqual([]);
 });

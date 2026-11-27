@@ -453,6 +453,24 @@ Generic additions made with the sales module, none of them module-specific:
   update); seeders for an order (its number comes from the database) and an order line (a sourced
   tax rate).
 
+## Documents, a module's own filters (stage 5b)
+
+- `pdf/` — `document.ts`: the one template of business documents (quotation/order, delivery note,
+  the invoice of stage 6): company with logo (PNG/JPEG; WebP is left out), title and facts, the
+  customer's tax data, a table whose first column wraps, totals, notes, "Page n of m" on every
+  page. pdf-lib with the standard Helvetica fonts, on the server only; every value is drawn as
+  text, a character the fonts cannot write as "?". `company.ts`: the company's name, legal name,
+  tax id, address and logo, read as the person.
+- `modules/documents.ts` + manifest `documents` (`ModuleDocument`): a module renders a record's
+  document; the app's route `/api/documents/<module>/<name>/<id>` (signed-in, same-site) serves it
+  as an attachment with the sandboxed file policy (`security/headers.ts` `servesUploadedFiles`).
+  Unknown documents, disabled modules, records that do not exist and records the person may not
+  read all answer the same 404 (IDOR).
+- `ModuleContext.applyFilters`: a module asks its own filters (`<module id>.…`, declared in
+  `hooks`) at dispatch — the extension points it offers others (sales: `sales.order.locked_reason`,
+  which invoicing answers).
+- `views/related-list.tsx`: a row's link keeps at least 8 rem next to long columns.
+
 ## What the second module needs from the core (stage 4a)
 
 Generic additions made with the inventory module, none of them module-specific:

@@ -129,6 +129,7 @@ export async function createModuleRegistry<Ctx>(
       hooks: hooks.forOwner(manifest.id),
       slots: slots.forOwner(manifest.id),
       emit: (event, payload, context) => hooks.emit(event, payload, context),
+      applyFilters: (name, value, ...args) => hooks.applyFilters(name, value, ...args),
       dependencyApi,
     });
     try {

@@ -1,13 +1,16 @@
-// Module sales, stage 5a (docs/briefs/05-module-sales.md, the 5a part; DIRECTRICES 5.2, 8.2, 9.1,
-// 14.1, 14.2): as the salesperson, create a quotation for a CRM customer, add three lines in the
-// lines editor — a product at 21 %, one at 10 %, a free-text line with a discount whose text holds
-// markup — and check the totals per tax rate; wrong input (quantity 0, discount 120 %) gets the
-// localized errors; mark it as sent, confirm it (the preview shows the stock impact, below zero
-// flagged) and see the stock reserved; the lines are then locked; cancel it and the stock is
-// released. The order is found on the customer's "Pedidos" tab, in the list's status filter and in
-// the command palette by its number. The readonly role sees orders but cannot create one. Desktop
-// only (full flows); the phone and tablet pass is in layout-smoke.spec.ts. Every record carries
-// this run's tag and is removed afterwards.
+// Module sales, stages 5a and 5b (docs/briefs/05-module-sales.md criterion 3; DIRECTRICES 5.2, 8.2,
+// 9.1, 9.3, 14.1, 14.2): as the salesperson, create a quotation for a CRM customer, add three lines
+// in the lines editor — a product at 21 %, one at 10 %, a free-text line with a discount whose text
+// holds markup — and check the totals per tax rate; wrong input (quantity 0, discount 120 %) gets
+// the localized errors; download its PDF (the customer's NIF, the markup as text); mark it as sent,
+// confirm it (the preview shows the stock impact, below zero flagged) and see the stock reserved;
+// the lines are then locked; deliver part of it (the order is partially delivered), then the rest
+// (delivered: no Cancel any more). The order is found on the customer's "Pedidos" tab, in the
+// list's status filter and in the command palette by its number. The readonly role sees orders but
+// cannot create one. Desktop only (full flows); the phone and tablet pass is in
+// layout-smoke.spec.ts. Every record carries this run's tag and is removed afterwards.
+import { readFile } from "node:fs/promises";
+
 import { expect, test, type Page } from "@playwright/test";
 
 import es from "../messages/es.json";
@@ -21,13 +24,16 @@ import {
   reservedOf,
   seedCustomer,
   seedSaleProduct,
+  seededOrders,
 } from "./helpers/sales";
 import { runTag } from "./helpers/users";
+import { pdfText } from "../tests/helpers/pdf-text";
 
 const v = es.views;
 const o = salesEs.order;
 const l = salesEs.lines;
 const st = salesEs.status;
+const d = salesEs.deliveries;
 const tag = runTag();
 
 const money = (cents: number) =>
@@ -92,7 +98,7 @@ test.afterAll(async () => {
 test.describe("as the salesperson", () => {
   test.describe.configure({ timeout: 240_000 });
 
-  test("quotation with three lines → sent → confirmed (stock impact) → cancelled", async ({
+  test("quotation with three lines → PDF → sent → confirmed → partial delivery → delivered", async ({
     page,
   }) => {
     test.skip((page.viewportSize()?.width ?? 1280) < 1024, "the full flow runs on the desktop");
@@ -161,6 +167,20 @@ test.describe("as the salesperson", () => {
     await expect(dialog).toBeHidden();
     await expect(page.locator("tr[data-line]")).toHaveCount(3);
 
+    // The quotation's PDF: downloaded, with the customer's NIF and the markup as text.
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("link", { name: salesEs.pdf.download }).click(),
+    ]);
+    expect(download.suggestedFilename()).toBe(`${number}.pdf`);
+    const bytes = await readFile(await download.path());
+    expect(bytes.length).toBeGreaterThan(1_000);
+    const text = pdfText(bytes);
+    expect(text).toContain(fill(salesEs.pdf.quotation, { number }));
+    expect(text).toContain(fill(salesEs.pdf.taxId, { taxId }));
+    expect(text).toContain(markup);
+    expect(text).toContain(money(22_113));
+
     // Mark as sent.
     await page.getByRole("button", { name: st.markSent }).click();
     await expect(statusBar.locator("[aria-current='step']")).toHaveText(o.statuses.sent);
@@ -209,17 +229,52 @@ test.describe("as the salesperson", () => {
     await page.goto(`/sales/orders?f[status][in]=draft&q=${encodeURIComponent(number)}`);
     await expect(page.getByRole("link", { name: number }).filter({ visible: true })).toHaveCount(0);
 
-    // Cancel: asks first, then releases the stock.
+    // A first delivery note: 2 of the 5 hammers and both seed bags, the rest later.
     await page.goto(`/sales/orders/${orderId}`);
-    await page.getByRole("button", { name: st.cancel }).click();
-    const cancel = page.getByRole("dialog", { name: fill(st.cancelTitle, { order: number }) });
-    await expect(cancel.getByText(st.cancelTextConfirmed)).toBeVisible();
-    await cancel.getByRole("button", { name: st.cancelApply }).click();
-    await expect(cancel).toBeHidden();
-    await expect.poll(async () => (await orderOf(orderId))?.status).toBe("cancelled");
-    await expect.poll(() => reservedOf(hammerId)).toBe("0.000");
+    await page.getByRole("button", { name: d.create }).click();
+    const create = page.getByRole("dialog", { name: d.createTitle });
+    await field(page, hammer).fill("2");
+    await field(page, markup).fill("0");
+    await create.getByRole("button", { name: d.createApply }).click();
+    await expect(page).toHaveURL(/\/sales\/deliveries\/[0-9a-f-]{36}/, { timeout: 15_000 });
+    await expect(page.locator("tr[data-delivery-line]")).toHaveCount(2);
+    await page.getByRole("button", { name: d.validate, exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: d.validateApply }).click();
+    await expect.poll(async () => (await orderOf(orderId))?.status).toBe("partially_delivered");
+    await expect.poll(() => reservedOf(hammerId)).toBe("3.000");
     expect(await reservedOf(seedsId)).toBe("0.000");
-    await expect(page.getByTestId("order-status-bar")).toHaveCount(0);
+
+    // The order shows it; the second note delivers the rest.
+    await page.goto(`/sales/orders/${orderId}`);
+    await expect(statusBar.locator("[aria-current='step']")).toHaveText(
+      o.statuses.partially_delivered,
+    );
+    await page.getByRole("button", { name: d.create }).click();
+    await expect(field(page, hammer)).toHaveValue("3");
+    await page
+      .getByRole("dialog", { name: d.createTitle })
+      .getByRole("button", { name: d.createApply })
+      .click();
+    await expect(page).toHaveURL(/\/sales\/deliveries\/[0-9a-f-]{36}/, { timeout: 15_000 });
+    await page.getByRole("button", { name: d.validate, exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: d.validateApply }).click();
+    await expect.poll(async () => (await orderOf(orderId))?.status).toBe("delivered");
+    await expect.poll(() => reservedOf(hammerId)).toBe("0.000");
+    // A validated note is final: no Validate, no Cancel.
+    await expect(page.getByRole("button", { name: d.validate, exact: true })).toHaveCount(0);
+
+    await page.goto(`/sales/orders/${orderId}?tab=deliveries`);
+    await expect(statusBar.locator("[aria-current='step']")).toHaveText(o.statuses.delivered);
+    await expect(
+      page
+        .getByRole("main")
+        .getByRole("link", { name: /^A\d{4}-\d{4,}$/ })
+        .filter({ visible: true }),
+    ).toHaveCount(2);
+    // A delivered order is not cancelled, and nothing is left to deliver.
+    await expect(page.getByRole("button", { name: st.cancel })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: d.create })).toHaveCount(0);
+    await noHorizontalScroll(page);
   });
 });
 
@@ -233,5 +288,24 @@ test.describe("as the readonly role", () => {
     await page.goto("/sales/orders/new");
     await expect(page.getByRole("alert").filter({ hasText: v.denied.title })).toBeVisible();
     await expect(page.getByRole("button", { name: v.form.save })).toHaveCount(0);
+    // The documents: a reader downloads an order's PDF; an id that is not there (or not readable)
+    // is a 404, a guest gets 401.
+    const pdf = await page.request.get(`/api/documents/sales/order/${seededOrders.sent}`);
+    expect(pdf.status()).toBe(200);
+    expect(pdf.headers()["content-type"]).toBe("application/pdf");
+    expect(pdf.headers()["content-disposition"]).toMatch(
+      /^attachment; filename="P\d{4}-\d{4,}\.pdf"$/,
+    );
+    expect(pdf.headers()["content-security-policy"]).toBe("default-src 'none'; sandbox");
+    const missing = await page.request.get(
+      "/api/documents/sales/order/00000000-0000-4000-8000-000000000000",
+    );
+    expect(missing.status()).toBe(404);
+    expect(
+      (await page.request.get(`/api/documents/sales/invoice/${seededOrders.sent}`)).status(),
+    ).toBe(404);
+    await page.context().clearCookies();
+    const guest = await page.request.get(`/api/documents/sales/order/${seededOrders.sent}`);
+    expect(guest.status()).toBe(401);
   });
 });

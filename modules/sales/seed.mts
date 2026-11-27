@@ -1,11 +1,14 @@
 // Minimal seed of the sales module for its own tests and for trying it out (DIRECTRICES 8.3): six
-// quotations and orders of the hardware shop across the statuses of stage 5a — two drafts, one
-// sent, two confirmed (with their stock reserved, as `reservation` moves whose source is the
-// order) and one cancelled — for customers of the crm seed and products of the inventory seed,
-// Spanish descriptions, EUR, amounts computed by the module's totals. Stage 9 extends it to the
-// full demo. Idempotent: fixed ids, `on conflict do nothing`. Run by `npm run db:seed-modules`
-// inside its system transaction (scripts/db/seed-modules.mts), after crm and inventory; the
-// numbers come from the database (P<year>-0001…, in the order below).
+// quotations and orders of the hardware shop, one in each status — draft, sent, confirmed,
+// partially delivered, delivered, cancelled — and three delivery notes: two validated (one of them
+// partial) and a draft with the rest. Stock follows them as moves: orders from confirmed on hold
+// their stockable products reserved (`reservation` moves whose source is the order), validated
+// notes take them out (`out` moves of the note, and `release` moves of the order). Customers of the
+// crm seed, products of the inventory seed, Spanish descriptions, EUR, amounts computed by the
+// module's totals. Stage 9 extends it to the full demo. Idempotent: fixed ids, `on conflict do
+// nothing`. Run by `npm run db:seed-modules` inside its system transaction
+// (scripts/db/seed-modules.mts), after crm and inventory; the numbers come from the database
+// (P<year>-0001…, A<year>-0001…, in the order below).
 import type { Tx } from "@/core/db";
 
 import { lineAmounts } from "./lib/totals";
@@ -20,11 +23,14 @@ const id = (group: number, n: number) =>
 
 export const seedIds = {
   draftHotel: id(1, 1),
-  draftTaller: id(1, 2),
+  confirmedTaller: id(1, 2),
   sentLevante: id(1, 3),
-  confirmedLevante: id(1, 4),
-  confirmedAna: id(1, 5),
+  partialLevante: id(1, 4),
+  deliveredAna: id(1, 5),
   cancelledJorge: id(1, 6),
+  deliveryLevanteFirst: id(4, 1),
+  deliveryLevanteRest: id(4, 2),
+  deliveryAna: id(4, 3),
 } as const;
 
 // The crm and inventory seeds' fixed ids (modules/crm/seed.mts, modules/inventory/seed.mts).
@@ -49,6 +55,7 @@ const products = {
   assembly: product(11),
   course: product(12),
 } as const;
+const services = new Set<string>([products.assembly, products.course]);
 const MAIN_WAREHOUSE = "7b1f0000-0000-4000-8000-000000000001";
 
 const rates = { iva21: 2100, iva10: 1000, iva4: 400, iva0: 0 } as const;
@@ -65,10 +72,13 @@ interface LineSeed {
   readonly rate: keyof typeof rates;
 }
 
+type OrderStatus =
+  "draft" | "sent" | "confirmed" | "partially_delivered" | "delivered" | "cancelled";
+
 interface OrderSeed {
   readonly id: string;
   readonly customer: string;
-  readonly status: "draft" | "sent" | "confirmed" | "cancelled";
+  readonly status: OrderStatus;
   readonly date: string;
   readonly validUntil: string | null;
   readonly notes: string | null;
@@ -99,9 +109,9 @@ const orders: readonly OrderSeed[] = [
     ],
   },
   {
-    id: seedIds.draftTaller,
+    id: seedIds.confirmedTaller,
     customer: customers.ruiz,
-    status: "draft",
+    status: "confirmed",
     date: "2026-11-20",
     validUntil: null,
     notes: null,
@@ -124,9 +134,9 @@ const orders: readonly OrderSeed[] = [
     ],
   },
   {
-    id: seedIds.confirmedLevante,
+    id: seedIds.partialLevante,
     customer: customers.levante,
-    status: "confirmed",
+    status: "partially_delivered",
     date: "2026-11-05",
     validUntil: null,
     notes: null,
@@ -136,9 +146,9 @@ const orders: readonly OrderSeed[] = [
     ],
   },
   {
-    id: seedIds.confirmedAna,
+    id: seedIds.deliveredAna,
     customer: customers.ana,
-    status: "confirmed",
+    status: "delivered",
     date: "2026-11-09",
     validUntil: null,
     notes: "Recoge en tienda.",
@@ -159,8 +169,91 @@ const orders: readonly OrderSeed[] = [
   },
 ];
 
+/** The order line of `orders[order].lines[index]` (fixed ids). */
+const orderLineId = (order: number, index: number) => id(2, order * 10 + index + 1);
+
+interface DeliverySeed {
+  readonly id: string;
+  /** Index in `orders`. */
+  readonly order: number;
+  readonly status: "draft" | "validated";
+  readonly date: string;
+  /** Index of the order line and the quantity delivered (decimal text). */
+  readonly lines: readonly (readonly [index: number, quantity: string])[];
+}
+
+const deliveries: readonly DeliverySeed[] = [
+  {
+    id: seedIds.deliveryLevanteFirst,
+    order: 3,
+    status: "validated",
+    date: "2026-11-10",
+    lines: [
+      [0, "1"],
+      [1, "20"],
+    ],
+  },
+  {
+    id: seedIds.deliveryLevanteRest,
+    order: 3,
+    status: "draft",
+    date: "2026-11-20",
+    lines: [[1, "10"]],
+  },
+  {
+    id: seedIds.deliveryAna,
+    order: 4,
+    status: "validated",
+    date: "2026-11-12",
+    lines: [
+      [0, "2"],
+      [1, "3"],
+      [2, "1"],
+    ],
+  },
+];
+
 /** Thousandths or hundredths of a decimal text (seed values are exact). */
 const units = (text: string, factor: number) => Math.round(Number(text) * factor);
+
+const holdsStock = (status: OrderStatus) =>
+  status === "confirmed" || status === "partially_delivered" || status === "delivered";
+
+async function numberOf(tx: Tx, table: "sales_orders" | "sales_deliveries", rowId: string) {
+  const [row] =
+    table === "sales_orders"
+      ? await tx<
+          { number: string }[]
+        >`select number from app.sales_orders where id = ${rowId}::uuid`
+      : await tx<
+          { number: string }[]
+        >`select number from app.sales_deliveries where id = ${rowId}::uuid`;
+  return row?.number ?? rowId;
+}
+
+/** One stock move of the main warehouse (a system write, fixed id). */
+async function move(
+  tx: Tx,
+  values: {
+    id: string;
+    product: string;
+    kind: "reservation" | "release" | "out";
+    quantity: string;
+    reason: string;
+    source: readonly [subject: string, id: string];
+  },
+): Promise<void> {
+  const signed = values.kind === "reservation" ? values.quantity : `-${values.quantity}`;
+  await tx`
+    insert into app.inventory_stock_moves
+      (id, product_id, warehouse_id, kind, quantity, reason, source_subject, source_id)
+    values (
+      ${values.id}::uuid, ${values.product}::uuid, ${MAIN_WAREHOUSE}::uuid, ${values.kind},
+      ${signed}::numeric, ${values.reason}, ${values.source[0]}, ${values.source[1]}::uuid
+    )
+    on conflict (id) do nothing
+  `;
+}
 
 export async function seed(tx: Tx, { users }: SeedContext): Promise<void> {
   const salesperson = users.get("ventas@woodoo.test") ?? null;
@@ -171,15 +264,12 @@ export async function seed(tx: Tx, { users }: SeedContext): Promise<void> {
       values (
         ${order.id}::uuid, ${order.customer}::uuid, ${order.status}, ${order.date}::date,
         ${order.validUntil}::date,
-        ${order.status === "confirmed" ? `${order.date}T10:00:00Z` : null}::timestamptz,
+        ${holdsStock(order.status) ? `${order.date}T10:00:00Z` : null}::timestamptz,
         ${salesperson}::uuid, ${order.notes}
       )
       on conflict (id) do nothing
     `;
-    const [row] = await tx<{ number: string }[]>`
-      select number from app.sales_orders where id = ${order.id}::uuid
-    `;
-    const reference = row?.number ?? order.id;
+    const reference = await numberOf(tx, "sales_orders", order.id);
     for (const [lineIndex, seeded] of order.lines.entries()) {
       const amounts = lineAmounts({
         quantity: units(seeded.quantity, 1000),
@@ -192,29 +282,69 @@ export async function seed(tx: Tx, { users }: SeedContext): Promise<void> {
           (id, order_id, position, product_id, description, quantity, unit_price, discount,
            tax_rate_id, tax_rate_bp, amount_net, amount_tax)
         values (
-          ${id(2, orderIndex * 10 + lineIndex + 1)}::uuid, ${order.id}::uuid, ${lineIndex + 1},
+          ${orderLineId(orderIndex, lineIndex)}::uuid, ${order.id}::uuid, ${lineIndex + 1},
           ${seeded.product}::uuid, ${seeded.description}, ${seeded.quantity}::numeric,
           ${seeded.price}, ${seeded.discount}::numeric, ${seeded.rate}, ${rates[seeded.rate]},
           ${amounts.net}, ${amounts.tax}
         )
         on conflict (id) do nothing
       `;
-      // A confirmed order holds its stockable products reserved (services have no stock).
-      const stocked =
-        seeded.product !== null &&
-        seeded.product !== products.assembly &&
-        seeded.product !== products.course;
-      if (order.status === "confirmed" && stocked) {
-        await tx`
-          insert into app.inventory_stock_moves
-            (id, product_id, warehouse_id, kind, quantity, reason, source_subject, source_id)
-          values (
-            ${id(3, orderIndex * 10 + lineIndex + 1)}::uuid, ${seeded.product}::uuid,
-            ${MAIN_WAREHOUSE}::uuid, 'reservation', ${seeded.quantity}::numeric, ${reference},
-            'sales.order', ${order.id}::uuid
-          )
-          on conflict (id) do nothing
-        `;
+      // From confirmed on, an order holds its stockable products reserved.
+      if (holdsStock(order.status) && seeded.product !== null && !services.has(seeded.product)) {
+        await move(tx, {
+          id: id(3, orderIndex * 10 + lineIndex + 1),
+          product: seeded.product,
+          kind: "reservation",
+          quantity: seeded.quantity,
+          reason: reference,
+          source: ["sales.order", order.id],
+        });
+      }
+    }
+  }
+
+  for (const [deliveryIndex, delivery] of deliveries.entries()) {
+    const order = orders[delivery.order] as OrderSeed;
+    await tx`
+      insert into app.sales_deliveries (id, order_id, status, validated_at, created_at)
+      values (
+        ${delivery.id}::uuid, ${order.id}::uuid, ${delivery.status},
+        ${delivery.status === "validated" ? `${delivery.date}T16:00:00Z` : null}::timestamptz,
+        ${`${delivery.date}T09:00:00Z`}::timestamptz
+      )
+      on conflict (id) do nothing
+    `;
+    const reference = await numberOf(tx, "sales_deliveries", delivery.id);
+    for (const [position, [lineIndex, quantity]] of delivery.lines.entries()) {
+      const seeded = order.lines[lineIndex] as LineSeed;
+      const n = deliveryIndex * 10 + position + 1;
+      await tx`
+        insert into app.sales_delivery_lines (id, delivery_id, order_line_id, description, quantity)
+        values (
+          ${id(5, n)}::uuid, ${delivery.id}::uuid, ${orderLineId(delivery.order, lineIndex)}::uuid,
+          ${seeded.description}, ${quantity}::numeric
+        )
+        on conflict (id) do nothing
+      `;
+      // A validated note: the goods left (an `out` move of the note) and the order's reservation
+      // of them ended (a `release` move of the order).
+      if (delivery.status === "validated" && seeded.product && !services.has(seeded.product)) {
+        await move(tx, {
+          id: id(6, n),
+          product: seeded.product,
+          kind: "out",
+          quantity,
+          reason: reference,
+          source: ["sales.delivery", delivery.id],
+        });
+        await move(tx, {
+          id: id(7, n),
+          product: seeded.product,
+          kind: "release",
+          quantity,
+          reason: reference,
+          source: ["sales.order", order.id],
+        });
       }
     }
   }

@@ -1,16 +1,32 @@
 {
-  "module": { "name": "Ventas" },
-  "menu": { "orders": "Pedidos" },
-  "palette": { "newQuotation": "Nuevo presupuesto" },
-  "tabs": { "lines": "Líneas", "orders": "Pedidos" },
-  "kinds": { "sales_confirm": "Confirmación de pedido" },
+  "module": {
+    "name": "Ventas"
+  },
+  "menu": {
+    "orders": "Pedidos",
+    "deliveries": "Albaranes"
+  },
+  "palette": {
+    "newQuotation": "Nuevo presupuesto"
+  },
+  "tabs": {
+    "lines": "Líneas",
+    "orders": "Pedidos",
+    "deliveries": "Albaranes"
+  },
+  "kinds": {
+    "sales_confirm": "Confirmación de pedido"
+  },
   "operations": {
     "sent": "Presupuesto {order} enviado",
     "confirmed": "Pedido {order} confirmado",
     "cancelled": "Pedido {order} cancelado",
     "lineAdded": "Línea añadida a {order}",
     "lineChanged": "Línea cambiada en {order}",
-    "lineRemoved": "Línea quitada de {order}"
+    "lineRemoved": "Línea quitada de {order}",
+    "deliveryCreated": "Albarán creado para {order}",
+    "deliveryValidated": "Albarán {delivery} validado",
+    "deliveryCancelled": "Albarán {delivery} cancelado"
   },
   "order": {
     "singular": "Pedido",
@@ -63,7 +79,9 @@
       "net": "Importe",
       "tax": "IVA de la línea"
     },
-    "sections": { "line": "Línea" }
+    "sections": {
+      "line": "Línea"
+    }
   },
   "errors": {
     "customerInactive": "Elige un cliente activo.",
@@ -81,11 +99,20 @@
     "price": "Indica un precio de 0 o más, con hasta 2 decimales.",
     "discount": "El descuento va de 0 a 100 %, con hasta 2 decimales.",
     "rate": "El tipo de IVA no es válido.",
-    "amountTooLarge": "El importe de la línea es demasiado grande."
+    "amountTooLarge": "El importe de la línea es demasiado grande.",
+    "deliveryTransition": "Este cambio de estado del albarán no está permitido.",
+    "deliveryOrderStatus": "Solo se hacen albaranes de pedidos confirmados o entregados en parte.",
+    "deliveryNoLines": "Indica al menos una cantidad que entregar.",
+    "overRemaining": "No puedes entregar más de lo que queda pendiente.",
+    "deliveryFixed": "El albarán conserva su número y su pedido.",
+    "deliveryLinesLocked": "Las líneas solo cambian mientras el albarán es un borrador.",
+    "deliveryOrderLine": "Cada línea del albarán es una línea de su pedido.",
+    "notInvoiceable": "Solo se facturan pedidos confirmados o entregados."
   },
   "undo": {
     "notQuotation": "Este pedido ya no es un presupuesto: para anularlo, cancélalo.",
-    "statusChanged": "El estado del pedido ha cambiado desde entonces: ya no se puede deshacer."
+    "statusChanged": "El estado del pedido ha cambiado desde entonces: ya no se puede deshacer.",
+    "deliveryValidated": "Un albarán validado no se puede deshacer: la mercancía ya salió del almacén."
   },
   "confirm": {
     "stock": "{product}: disponible {before, number} → {after, number}",
@@ -168,5 +195,75 @@
       "quantity": "Indica una cantidad mayor que 0.",
       "price": "Indica un precio de 0 o más."
     }
+  },
+  "delivery": {
+    "singular": "Albarán",
+    "plural": "Albaranes",
+    "fields": {
+      "number": "Número",
+      "order": "Pedido",
+      "customer": "Cliente",
+      "status": "Estado",
+      "validatedAt": "Validado el",
+      "createdAt": "Creado el",
+      "notes": "Notas"
+    },
+    "statuses": {
+      "draft": "Borrador",
+      "validated": "Validado",
+      "cancelled": "Cancelado"
+    },
+    "sections": {
+      "delivery": "Albarán",
+      "notes": "Notas"
+    }
+  },
+  "deliveryLine": {
+    "singular": "Línea de albarán",
+    "plural": "Líneas de albarán",
+    "fields": {
+      "delivery": "Albarán",
+      "orderLine": "Línea del pedido",
+      "description": "Descripción",
+      "quantity": "Cantidad"
+    },
+    "sections": {
+      "line": "Línea"
+    }
+  },
+  "deliveries": {
+    "create": "Crear albarán",
+    "createTitle": "Crear albarán",
+    "createText": "Indica cuánto entregas ahora de cada línea. Lo que dejes a 0 queda pendiente para otro albarán.",
+    "remaining": "Pendiente {remaining} de {ordered}",
+    "back": "Volver",
+    "createApply": "Crear albarán",
+    "created": "Albarán {delivery} creado",
+    "failed": "No se pudo completar. Inténtalo de nuevo.",
+    "done": "Hecho",
+    "validate": "Validar",
+    "cancel": "Cancelar albarán",
+    "validateTitle": "¿Validar el albarán {delivery}?",
+    "validateText": "La mercancía sale del almacén y el pedido se actualiza. Un albarán validado no se puede deshacer.",
+    "validateApply": "Validar albarán",
+    "cancelTitle": "¿Cancelar el albarán {delivery}?",
+    "cancelText": "El borrador pasa a Cancelado. Puedes deshacerlo justo después.",
+    "cancelApply": "Cancelar albarán",
+    "validatedDone": "Albarán {delivery} validado",
+    "cancelledDone": "Albarán {delivery} cancelado"
+  },
+  "pdf": {
+    "download": "Descargar PDF",
+    "customer": "Cliente",
+    "taxId": "NIF: {taxId}",
+    "quotation": "Presupuesto {number}",
+    "order": "Pedido {number}",
+    "delivery": "Albarán {number}",
+    "date": "Fecha",
+    "validUntil": "Válido hasta",
+    "orderRef": "Pedido",
+    "status": "Estado",
+    "notes": "Notas",
+    "page": "Página {page} de {pages}"
   }
 }

@@ -176,7 +176,12 @@ export async function prepareRelationSamples(
       if (field.type === "relation" && field.required)
         await ensure(field.target, [...path, subject]);
     }
-    relationSamples.set(subject, await seedGeneric(engine, target, `rel-${subject}`));
+    // A model whose rows need more than an insert gets its sample from its seeder too.
+    const seeder = seeders[subject];
+    relationSamples.set(
+      subject,
+      seeder ? (await seeder()).id : await seedGeneric(engine, target, `rel-${subject}`),
+    );
   };
   for (const definition of definitions) {
     for (const field of engine.models.builtinFields(definition.subject)) {
@@ -265,6 +270,7 @@ const updatePatches: Readonly<Record<string, Readonly<Record<string, unknown>>>>
   "core.role_permission": { level: "read" },
   // The title of an order is its number, assigned by the database and never changed.
   "sales.order": { notes: "Cambio" },
+  "sales.delivery": { notes: "Cambio" },
 };
 
 /** The orders of the suite: every one is for the sample customer (seeded or created). */
@@ -272,6 +278,11 @@ async function removeSampleOrders(): Promise<void> {
   const customer = relationSamples.get("crm.contact");
   if (!customer) return;
   await asSystem(async (tx) => {
+    await tx`delete from app.sales_delivery_lines where delivery_id in
+      (select d.id from app.sales_deliveries d join app.sales_orders o on o.id = d.order_id
+        where o.customer_id = ${customer}::uuid)`;
+    await tx`delete from app.sales_deliveries where order_id in
+      (select id from app.sales_orders where customer_id = ${customer}::uuid)`;
     await tx`delete from app.sales_order_lines where order_id in
       (select id from app.sales_orders where customer_id = ${customer}::uuid)`;
     await tx`delete from app.sales_orders where customer_id = ${customer}::uuid`;

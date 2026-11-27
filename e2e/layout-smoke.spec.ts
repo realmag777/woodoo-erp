@@ -14,7 +14,7 @@ import salesEs from "../modules/sales/i18n/es.json";
 import { closeHelpers, demoUser, signIn } from "./helpers/auth";
 import { seeded } from "./helpers/crm";
 import { seededProducts } from "./helpers/inventory";
-import { seededOrders } from "./helpers/sales";
+import { seededDeliveries, seededOrders } from "./helpers/sales";
 
 const sh = es.shell;
 const v = es.views;
@@ -169,6 +169,7 @@ const inventoryScreens: Screen[] = [
 
 // An order's number comes from the database (P<year>-NNNN).
 const orderNumber = /^P\d{4}-\d{4,}$/;
+const deliveryNumber = /^A\d{4}-\d{4,}$/;
 
 const salesScreens: Screen[] = [
   { name: "orders", path: "/sales/orders", heading: salesEs.order.plural, actions: listActions },
@@ -179,6 +180,7 @@ const salesScreens: Screen[] = [
     actions: (page) => [
       button(page, salesEs.status.confirm),
       button(page, salesEs.status.cancel),
+      link(page, salesEs.pdf.download),
       ...save(page),
     ],
   },
@@ -189,10 +191,37 @@ const salesScreens: Screen[] = [
     actions: (page) => [button(page, salesEs.lines.add)],
   },
   {
-    name: "a confirmed order's lines",
-    path: `/sales/orders/${seededOrders.confirmed}?tab=lines`,
+    name: "a partially delivered order's lines",
+    path: `/sales/orders/${seededOrders.partial}?tab=lines`,
     heading: orderNumber,
     actions: (page) => [page.getByText(salesEs.lines.locked)],
+  },
+  {
+    name: "a partially delivered order's delivery notes",
+    path: `/sales/orders/${seededOrders.partial}?tab=deliveries`,
+    heading: orderNumber,
+    actions: (page) => [button(page, salesEs.deliveries.create), link(page, salesEs.pdf.download)],
+  },
+  {
+    name: "delivery notes",
+    path: "/sales/deliveries",
+    heading: salesEs.delivery.plural,
+    actions: (page) => [search(page)],
+  },
+  {
+    name: "a draft delivery note",
+    path: `/sales/deliveries/${seededDeliveries.draft}?tab=lines`,
+    heading: deliveryNumber,
+    actions: (page) => [
+      button(page, salesEs.deliveries.validate),
+      link(page, salesEs.pdf.download),
+    ],
+  },
+  {
+    name: "a validated delivery note",
+    path: `/sales/deliveries/${seededDeliveries.validated}`,
+    heading: deliveryNumber,
+    actions: (page) => [link(page, salesEs.pdf.download)],
   },
   {
     name: "a new order",
@@ -249,6 +278,7 @@ test.describe("layout and smoke", { tag: ["@mobile", "@tablet"] }, () => {
     await navigateByDrawer(page, invEs.menu.products, invEs.product.plural);
     await navigateByDrawer(page, invEs.menu.lowStock, invEs.lowStock.title);
     await navigateByDrawer(page, salesEs.menu.orders, salesEs.order.plural);
+    await navigateByDrawer(page, salesEs.menu.deliveries, salesEs.delivery.plural);
     await navigateByDrawer(page, sh.menu.settings, es.settings.title);
     await navigateByDrawer(
       page,

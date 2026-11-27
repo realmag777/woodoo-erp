@@ -25,9 +25,13 @@ export function createNonce(): string {
  */
 export const FILE_RESPONSE_POLICY = "default-src 'none'; sandbox";
 
-/** Routes that serve uploaded files (see FILE_RESPONSE_POLICY). */
+/** Routes that serve files — uploaded ones and generated documents (see FILE_RESPONSE_POLICY). */
 export function servesUploadedFiles(pathname: string): boolean {
-  return pathname === "/api/settings/logo" || pathname.startsWith("/api/images/");
+  return (
+    pathname === "/api/settings/logo" ||
+    pathname.startsWith("/api/images/") ||
+    pathname.startsWith("/api/documents/")
+  );
 }
 
 export function contentSecurityPolicy(nonce: string, mode: RuntimeMode): string {

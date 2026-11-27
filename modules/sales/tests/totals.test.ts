@@ -143,6 +143,10 @@ describe("status machine", () => {
     "sent>confirmed",
     "sent>cancelled",
     "confirmed>cancelled",
+    "confirmed>partially_delivered",
+    "confirmed>delivered",
+    "partially_delivered>delivered",
+    "partially_delivered>cancelled",
   ]);
   it.each(orderStatuses.flatMap((from) => orderStatuses.map((to) => [from, to] as const)))(
     "%s → %s",

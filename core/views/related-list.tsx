@@ -112,7 +112,7 @@ export async function RelatedList(props: RelatedListProps) {
               {basePath ? (
                 <Link
                   href={`${basePath}/${row.id}`}
-                  className="min-w-0 truncate font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:flex-1"
+                  className="min-w-0 truncate font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-w-32 md:flex-1"
                 >
                   {row.title || t("views.record.untitled")}
                 </Link>

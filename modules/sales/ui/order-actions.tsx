@@ -1,52 +1,93 @@
 // The order's status bar and actions (slot `record.sales.order.actions`, docs/design.md 11.3): a
 // server component that reads the order as the signed-in person and renders the steps (draft →
-// sent → confirmed, or cancelled) and the actions their status allows — for people with write on
-// orders only; the commands check it again.
+// sent → confirmed → delivered; no bar once cancelled), "Download PDF" for every reader, and the
+// actions the status allows — Mark as sent, Confirm, Cancel for people with write on orders, and
+// "Create delivery note" (with what is still to deliver) for people with write on delivery notes.
+// The commands check every right again.
+import { FileDown } from "lucide-react";
+
 import { requireUser } from "@/core/auth/session";
 import { withActor } from "@/core/db";
+import { buttonVariants } from "@/core/ui/button";
 import { can } from "@/core/permissions/can";
 import { viewContext } from "@/core/views/format";
 import type { RecordSlotProps } from "@/core/views/module-page";
 
-import { statusSteps } from "../lib/status";
-import { ORDER_SUBJECT } from "../models";
+import { remainingOf } from "../deliveries";
+import { currentStep, deliverable, statusSteps } from "../lib/status";
+import { DELIVERY_SUBJECT, ORDER_SUBJECT } from "../models";
 import { readOrder } from "../orders";
 
+import { CreateDelivery } from "./create-delivery";
 import { OrderButtons } from "./order-buttons";
 
 export default async function OrderActions({ recordId, actions }: RecordSlotProps) {
   const [{ actor }, context] = await Promise.all([requireUser(), viewContext()]);
-  const order = await withActor(actor, (tx) => readOrder(tx, recordId));
-  if (!order) return null;
-  const canWrite = actions.command !== undefined && (await can(actor, ORDER_SUBJECT, "write"));
-  const cancelled = order.status === "cancelled";
-  const reached = statusSteps.indexOf(order.status as (typeof statusSteps)[number]);
+  const found = await withActor(actor, async (tx) => {
+    const order = await readOrder(tx, recordId);
+    return order ? { order, remaining: await remainingOf(tx, order.id) } : null;
+  });
+  if (!found) return null;
+  const { order, remaining } = found;
+  const [writeOrders, writeDeliveries] = await Promise.all([
+    can(actor, ORDER_SUBJECT, "write"),
+    can(actor, DELIVERY_SUBJECT, "write"),
+  ]);
+  const command = actions.command !== undefined;
+  const step = currentStep(order.status);
+  const reached = step ? statusSteps.indexOf(step) : -1;
+  const toDeliver = remaining.filter((line) => line.remaining > 0);
+  const f = context.formatters;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {cancelled ? null : (
+      {step === null ? null : (
         <ol
           aria-label={context.t("sales.status.bar")}
           className="flex items-center gap-1 text-xs"
           data-testid="order-status-bar"
         >
-          {statusSteps.map((step, index) => (
+          {statusSteps.map((each, index) => (
             <li
-              key={step}
-              aria-current={step === order.status ? "step" : undefined}
+              key={each}
+              aria-current={each === step ? "step" : undefined}
               className={
-                step === order.status
+                each === step
                   ? "rounded-full bg-primary px-2 py-1 font-medium text-primary-foreground"
                   : index < reached
                     ? "rounded-full px-2 py-1 text-foreground"
                     : "rounded-full px-2 py-1 text-muted-foreground"
               }
             >
-              {context.t(`sales.order.statuses.${step}`)}
+              {context.t(`sales.order.statuses.${each === step ? order.status : each}`)}
             </li>
           ))}
         </ol>
       )}
-      {canWrite ? (
+      <a
+        href={`/api/documents/sales/order/${order.id}`}
+        download
+        className={buttonVariants({ variant: "outline" })}
+      >
+        <FileDown aria-hidden="true" />
+        {context.t("sales.pdf.download")}
+      </a>
+      {command && writeDeliveries && deliverable(order.status) && toDeliver.length > 0 ? (
+        <CreateDelivery
+          orderId={order.id}
+          lines={toDeliver.map((line) => ({
+            orderLineId: line.orderLineId,
+            description: line.description,
+            ordered: f.number(line.ordered / 1000, { maximumFractionDigits: 3 }),
+            remaining: f.number(line.remaining / 1000, { maximumFractionDigits: 3 }),
+            remainingInput: f.number(line.remaining / 1000, {
+              maximumFractionDigits: 3,
+              useGrouping: false,
+            }),
+          }))}
+          actions={actions}
+        />
+      ) : null}
+      {command && writeOrders ? (
         <OrderButtons
           orderId={order.id}
           number={order.number}

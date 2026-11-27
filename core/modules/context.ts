@@ -1,7 +1,16 @@
 // The registration API one module receives in `register`: tagged with its id and checked
 // against its manifest, so the manifest stays a true list of what the module plugs into.
 // The registry closes it when `register` returns: registration happens once, at build time.
-import type { EmitContext, EventName, EventPayload, HookName, HookRegistrar } from "../hooks";
+import type {
+  EmitContext,
+  EventName,
+  EventPayload,
+  FilterArgs,
+  FilterName,
+  FilterValue,
+  HookName,
+  HookRegistrar,
+} from "../hooks";
 import type { SlotName, SlotRegistrar } from "../slots";
 
 import { ModuleError } from "./errors";
@@ -16,6 +25,12 @@ export interface ContextParts {
     payload: EventPayload<N>,
     context?: EmitContext,
   ) => Promise<void>;
+  /** Applies a filter through the registry's dispatcher. */
+  readonly applyFilters: <N extends FilterName>(
+    name: N,
+    value: FilterValue<N>,
+    ...args: FilterArgs<N>
+  ) => Promise<FilterValue<N>>;
   /** A dependency's API, whatever its enabled state (see the registry). */
   readonly dependencyApi: <Id extends ModuleWithApi>(id: Id) => ModuleApiMap[Id];
 }
@@ -73,6 +88,17 @@ export function moduleContext(manifest: ModuleManifest, parts: ContextParts): Op
         );
       }
       return parts.emit(event, payload, context);
+    },
+    // Stays usable after registration: a module asks its own extension points (filters of its
+    // namespace that the manifest declares, e.g. sales asking `sales.order.locked_reason`, which
+    // invoicing answers) at dispatch.
+    applyFilters(name, value, ...args) {
+      if (!name.startsWith(`${manifest.id}.`) || !(manifest.hooks ?? []).includes(name)) {
+        return Promise.reject(
+          new ModuleError("module_undeclared_hook", { module: manifest.id, hook: name }),
+        );
+      }
+      return parts.applyFilters(name, value, ...args);
     },
     // Stays usable after registration: callbacks call their dependencies' APIs at dispatch.
     // Only dependencies: they are guaranteed to exist and to be registered first (1.3, 1.7).

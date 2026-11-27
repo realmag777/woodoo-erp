@@ -208,8 +208,10 @@ Modules: `crm` (contacts, pipeline stages, deals, activities — stage 3), `inve
 products and services, warehouses, append-only stock moves, stock adjustment, low stock — stage
 4a; the products' bulk editor — stage 4b), `sales` (quotations and orders with their lines,
 totals per tax rate, draft → sent → confirmed → cancelled with stock reserved and released through
-inventory's events, the lines editor, the customer's "Pedidos" tab — stage 5a; depends on crm and
-inventory). Planned: deliveries (5b), invoicing.
+inventory's events, the lines editor, the customer's "Pedidos" tab — stage 5a; delivery notes
+(partial, validated → stock out, the order partially delivered / delivered), PDFs of quotations,
+orders and delivery notes, the filter `sales.order.locked_reason` and the public API for invoicing —
+stage 5b; depends on crm and inventory). Planned: invoicing.
 
 A module's record tab (`record.<subject>.tabs`) receives the page's record actions too
 (`RecordTabProps.actions`), so a tab can run the module's commands (the order's lines editor).
@@ -219,6 +221,11 @@ the service computes) is written by the service with `records.insertInternal`, `
 internal: true })` and `records.remove(…, { internal: true })`; the generic form, change sets, REST
 and MCP refuse it. Tests that need an engine of several modules (sales needs crm and inventory) live
 in `tests/integration/`, which may import the module list.
+
+A module's documents (a record's PDF) are manifest `documents` (`ModuleDocument`), served at
+`/api/documents/<module>/<name>/<record id>` on the core's template (`core/pdf`). A module offers
+other modules an extension point as a filter of its own namespace, declared in its `hooks.ts` and
+`hooks`, and asks it with `ctx.applyFilters` (sales: `sales.order.locked_reason`).
 
 Events of another module that does not exist yet: the listening module declares their payloads
 in its own `hooks.ts` (the contract it needs, exported from its `api.ts`) and registers its

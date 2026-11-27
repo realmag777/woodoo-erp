@@ -76,6 +76,26 @@ export async function stockLinesOf(
   return rows.map((row) => ({ productId: row.product_id, quantity: Number(row.quantity) }));
 }
 
+/**
+ * Why an order may no longer be cancelled nor an operation on it undone (filter
+ * `sales.order.locked_reason`, answered by invoicing once an invoice exists), or null. Asked as the
+ * actor, in a transaction of its own.
+ */
+export function lockedReasonOf(
+  engine: Engine,
+  actor: Actor,
+  orderId: string,
+): Promise<string | null> {
+  return withActor(actor, (tx) =>
+    engine.modules.hooks.applyFilters(
+      "sales.order.locked_reason",
+      null,
+      { orderId },
+      { tx, actor },
+    ),
+  );
+}
+
 export interface TransitionInput {
   readonly orderId: string;
   /** The order's version the person saw. */
@@ -110,6 +130,16 @@ async function saveStatus(
   to: "sent" | "cancelled",
 ): Promise<{ operationId: string | null; number: string }> {
   const order = await orderFor(actor, input.orderId, to);
+  if (to === "cancelled") {
+    const reason = await lockedReasonOf(engine, actor, order.id);
+    if (reason) {
+      throw new RecordError(
+        "invalid",
+        { subject: ORDER_SUBJECT },
+        { issues: [{ field: "status", messageKey: reason }] },
+      );
+    }
+  }
   const result = await engine.records.save(
     actor,
     ORDER_SUBJECT,
