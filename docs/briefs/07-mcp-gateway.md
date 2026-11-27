@@ -54,6 +54,10 @@ DIRECTRICES 6 (MCP), 2.6 (keys), 3.4/3.6 (audit, operations, undo), 14.6 (prompt
 
 - `sales.order.status` (`modules/sales/models/order.ts`) is not `readOnly`; only the form filter keeps it out of generic writes. Mark it read-only (or exclude it) before generating MCP/REST tools, so status changes go only through the module commands with their preview.
 
+## Carried over from 7a review (do in 7b)
+
+- A failed `apply` refused by a DB check constraint (e.g. `valid_until` before the quotation date) still answers the generic "batch failed": map constraint refusals to their `constraintMessages` text in `message` / `failed[].reason`, with a test — the showcase agent must be able to explain refusals.
+
 ## DIRECTRICES sections
 
 2.4–2.6, 3.4, 3.6, 4.1, 6.1–6.5, 10.9, 11.2, 13.1, 14.1, 14.3, 14.6, 14.9.

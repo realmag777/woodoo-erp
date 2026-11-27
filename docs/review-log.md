@@ -131,3 +131,8 @@ Commit: f7eb7a1
 ## 2026-11-27 — 6b Invoicing: payments, overdue, rectifying invoices, widgets
 - Round 1: Testing PASS — parallel payments (service and raw SQL) never overpay, undo of a payment consistent, rectifying invoices partial/full/over-limit/wrong-sign checked, R numbering gap-free under 8 parallel issues with rollbacks, the lock relaxation lets nothing else change, widget sums equal SQL, PDF uses both snapshots, counters untouched by test runs; the repeated stale-write failure proven to be load (passes alone with 2 workers and inside the full run); all checks green, 2017 tests, Linux.
 Commit: 107abd5
+
+## 2026-11-27 — 7a MCP gateway (endpoint, generated tools, preview/apply/undo, keys page)
+- Round 1: Testing FAIL — over real HTTP, `sales_order_update {status:"cancelled"}` cancelled an invoiced order and released its stock (bypassing the lock filter). Orchestrator answer to Testing's question: `operations_list` showing colleagues' operations contradicts the 2.7b audit rule → fix. Everything else held: auth failures, key caps, token rules, IDOR, hidden cost, injection wrapping, rate limits, no secrets in logs.
+- Round 2: Testing PASS — document statuses are `serviceOnly` (also closed generic invoice issue and delivery validation), `operations_list` scoped to the owner, batches refused; UI status flows and undo re-checked on a prod build; all checks green, one full e2e (239 passed, 0 failed), 2056 tests, Linux.
+Commit: 076c716
