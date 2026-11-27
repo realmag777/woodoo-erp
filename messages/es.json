@@ -1289,7 +1289,9 @@
         "undo": "Deshacer operaciones"
       },
       "adminNote": "Las claves nunca administran usuarios, ajustes, módulos ni el registro de auditoría. Todas pueden leer los datos de la empresa.",
-      "submit": "Crear clave"
+      "submit": "Crear clave",
+      "moduleTools": "Acciones de los módulos ({count})",
+      "moduleToolsHelp": "Presupuestos y pedidos, facturas desde pedidos, cobros y ajustes de stock, siempre con vista previa. Emitir facturas queda para las personas."
     },
     "created": {
       "title": "Clave creada",

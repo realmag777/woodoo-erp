@@ -15,7 +15,9 @@
     "deliveries": "Delivery notes"
   },
   "kinds": {
-    "sales_confirm": "Order confirmation"
+    "sales_confirm": "Order confirmation",
+    "sales_quotation": "Quotation with lines",
+    "sales_cancel": "Order cancellation"
   },
   "operations": {
     "sent": "Quotation {order} sent",
@@ -26,7 +28,8 @@
     "lineRemoved": "Line removed from {order}",
     "deliveryCreated": "Delivery note created for {order}",
     "deliveryValidated": "Delivery note {delivery} validated",
-    "deliveryCancelled": "Delivery note {delivery} cancelled"
+    "deliveryCancelled": "Delivery note {delivery} cancelled",
+    "quotationCreated": "Quotation for {customer} with {lines, plural, one {# line} other {# lines}}"
   },
   "order": {
     "singular": "Order",

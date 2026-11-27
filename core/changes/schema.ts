@@ -76,7 +76,7 @@ export type ParsedChangeSet = z.infer<typeof changeSetSchema>;
 
 const plannedItemSchema = z.discriminatedUnion("op", [
   z.strictObject({ op: z.literal("update"), subject, id: z.uuid(), patch: values, before: values }),
-  z.strictObject({ op: z.literal("create"), subject, values }),
+  z.strictObject({ op: z.literal("create"), subject, values, id: z.uuid().optional() }),
   z.strictObject({ op: z.literal("delete"), subject, id: z.uuid() }),
   z.strictObject({ op: z.literal("restore"), subject, id: z.uuid(), values }),
   z.strictObject({ op: z.literal("cancel_create"), subject, id: z.uuid() }),

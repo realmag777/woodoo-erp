@@ -283,5 +283,8 @@
     },
     "viewAll": "View invoices",
     "viewOverdue": "View overdue"
+  },
+  "kinds": {
+    "invoicing_from_order": "Invoice from order"
   }
 }

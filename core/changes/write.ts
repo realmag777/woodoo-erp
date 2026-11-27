@@ -39,8 +39,12 @@ export async function writeItem(
       break;
     case "create":
       // An undo creates records only to compensate (a model's undo strategy, e.g. an opposite
-      // stock move): allowed where the generic create is off.
-      record = await adapter.insert(tx, item.values, { internal: options.undo === true });
+      // stock move), and a module's own change set creates its records with chosen ids: both are
+      // allowed where the generic create is off.
+      record = await adapter.insert(tx, item.values, {
+        internal: options.undo === true || item.id !== undefined,
+        ...(item.id ? { id: item.id } : {}),
+      });
       break;
     case "delete":
       record = await adapter.softDelete(tx, item.id);

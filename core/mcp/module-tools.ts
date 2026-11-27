@@ -122,7 +122,14 @@ export async function moduleTools(
       async run(input) {
         const output = await tool.run({ engine, actor }, input);
         if (output.kind === "preview") {
-          return previewAnswer(engine, actor, output.preview, context, output.meta ?? {});
+          return previewAnswer(
+            engine,
+            actor,
+            output.preview,
+            context,
+            output.meta ?? {},
+            output.summary,
+          );
         }
         // A write tool answers a preview, never data (6.3).
         if (tool.write)

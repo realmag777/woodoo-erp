@@ -39,6 +39,8 @@ export type McpToolOutput =
       readonly kind: "preview";
       readonly preview: PreviewResult;
       readonly meta?: Readonly<Record<string, string | number | boolean | null>>;
+      /** The change in the tool's own words (lines, totals): returned inside `data`. */
+      readonly summary?: unknown;
     };
 
 /** An MCP tool a module contributes through the `mcp.tools` filter (DIRECTRICES 6.2). */

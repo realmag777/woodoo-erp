@@ -1,10 +1,11 @@
 // Minimal seed of the inventory module for its own tests and for trying it out (DIRECTRICES 8.3):
-// three categories and twelve products of a hardware shop — ten stockable products, two of them
-// below their minimum, and two services — with Spanish names, prices in EUR (integer cents), the
-// company's VAT rates (21, 10, 4 and 0 %), and their initial stock as `in` moves (stock is never a
-// column, 3.5). Stage 9 extends it to the full demo. Idempotent: fixed ids, `on conflict do
-// nothing`. Run by `npm run db:seed-modules` inside its system transaction
-// (scripts/db/seed-modules.mts); the main warehouse comes from the migration.
+// four categories and fifteen products of a hardware shop — thirteen stockable products (three
+// T-shirts for the MCP showcase, stage 7b), two of them below their minimum, and two services —
+// with Spanish names, prices in EUR (integer cents), the company's VAT rates (21, 10, 4 and
+// 0 %), and their initial stock as `in` moves (stock is never a column, 3.5). Stage 9 extends it
+// to the full demo. Idempotent: fixed ids, `on conflict do nothing`. Run by
+// `npm run db:seed-modules` inside its system transaction (scripts/db/seed-modules.mts); the main
+// warehouse comes from the migration.
 import type { Tx } from "@/core/db";
 
 const id = (group: number, n: number) =>
@@ -16,6 +17,7 @@ export const seedIds = {
   tools: id(2, 1),
   fixings: id(2, 2),
   garden: id(2, 3),
+  shirts: id(2, 4),
   hammer: id(3, 1),
   screwdriver: id(3, 2),
   tape: id(3, 3),
@@ -28,6 +30,9 @@ export const seedIds = {
   book: id(3, 10),
   assembly: id(3, 11),
   course: id(3, 12),
+  shirtBasic: id(3, 13),
+  shirtWork: id(3, 14),
+  shirtLong: id(3, 15),
 } as const;
 
 /** The stockable products below their minimum (tests, the low-stock list). */
@@ -218,6 +223,48 @@ const products: readonly ProductSeed[] = [
     stock: null,
     description: "Taller de 4 horas en tienda; actividad formativa exenta.",
   },
+  {
+    id: seedIds.shirtBasic,
+    sku: "CAM-001",
+    name: "Camiseta básica de algodón",
+    category: seedIds.shirts,
+    kind: "product",
+    unit: "ud",
+    price: 1290,
+    cost: 581,
+    tax: "iva21",
+    minimum: "5",
+    stock: "40",
+    description: "Algodón 100 %, cuello redondo.",
+  },
+  {
+    id: seedIds.shirtWork,
+    sku: "CAM-002",
+    name: "Camiseta de trabajo reflectante",
+    category: seedIds.shirts,
+    kind: "product",
+    unit: "ud",
+    price: 1890,
+    cost: 851,
+    tax: "iva21",
+    minimum: "5",
+    stock: "25",
+    description: "Bandas reflectantes en pecho y espalda.",
+  },
+  {
+    id: seedIds.shirtLong,
+    sku: "CAM-003",
+    name: "Camiseta técnica de manga larga",
+    category: seedIds.shirts,
+    kind: "product",
+    unit: "ud",
+    price: 2190,
+    cost: 986,
+    tax: "iva21",
+    minimum: "5",
+    stock: "18",
+    description: "Tejido transpirable de secado rápido.",
+  },
 ];
 
 // The products belong to nobody: the context (the demo users) is not needed.
@@ -226,6 +273,7 @@ export async function seed(tx: Tx): Promise<void> {
     [seedIds.tools, "Herramientas"],
     [seedIds.fixings, "Tornillería y fijaciones"],
     [seedIds.garden, "Jardín y bricolaje"],
+    [seedIds.shirts, "Camisetas"],
   ] as const;
   for (const [categoryId, name] of categories) {
     await tx`

@@ -39,7 +39,7 @@ describe.skipIf(skipDb)("access keys page", () => {
   });
 
   it("offers the role's models up to its level and its capabilities, never admin subjects", async () => {
-    const data = await accessKeysPageData(engine, warehouse.actor, endpoint, context);
+    const data = await accessKeysPageData(engine, warehouse.actor, endpoint, context, modules);
     expect(data).toMatchObject({ type: "mcp", endpoint, keys: [] });
     const subjects = data?.models.map((model) => model.subject) ?? [];
     expect(subjects).toContain("inventory.product");
@@ -49,25 +49,28 @@ describe.skipIf(skipDb)("access keys page", () => {
       "bulk",
       "undo",
     ]);
-    const admins = await accessKeysPageData(engine, admin.actor, endpoint, context);
+    const admins = await accessKeysPageData(engine, admin.actor, endpoint, context, modules);
     expect(admins?.models.every((model) => model.max === "delete")).toBe(true);
     expect(admins?.capabilities.map((capability) => capability.name)).toContain("custom_fields");
+    // Every module tool (6, stage 7b) for the admin; none of the write tools for a reader.
+    expect(admins?.moduleTools).toBe(6);
   });
 
   it("creates a key within the role, shows the plaintext once, lists only its prefix", async () => {
-    const data = await accessKeysPageData(engine, warehouse.actor, endpoint, context);
+    const data = await accessKeysPageData(engine, warehouse.actor, endpoint, context, modules);
     const preset = presetMap("write", data?.models ?? [], data?.capabilities ?? []);
     const created = await createKeyForView(
       engine,
       warehouse.actor,
       { name: "Almacén IA", ...preset },
       context,
+      modules,
     );
     expect(created.status).toBe("created");
     const plaintext = created.status === "created" ? created.plaintext : "";
     expect(plaintext).toMatch(/^wd_mcp_/);
 
-    const after = await accessKeysPageData(engine, warehouse.actor, endpoint, context);
+    const after = await accessKeysPageData(engine, warehouse.actor, endpoint, context, modules);
     const row = after?.keys.find((key) => key.name === "Almacén IA");
     expect(row).toMatchObject({ status: "active", lastUsed: null });
     expect(plaintext.startsWith(row?.prefix.replace("…", "") ?? "x")).toBe(true);
@@ -77,7 +80,7 @@ describe.skipIf(skipDb)("access keys page", () => {
       status: "revoked",
       message: "keys.revoked",
     });
-    const revoked = await accessKeysPageData(engine, warehouse.actor, endpoint, context);
+    const revoked = await accessKeysPageData(engine, warehouse.actor, endpoint, context, modules);
     expect(revoked?.keys.find((key) => key.id === row?.id)?.status).toBe("revoked");
     expect((await revokeKeyForView(warehouse.actor, row?.id, context)).status).toBe("error");
     expect((await revokeKeyForView(admin.actor, 42, context)).status).toBe("error");
@@ -90,6 +93,7 @@ describe.skipIf(skipDb)("access keys page", () => {
         warehouse.actor,
         { name: " ", models: {}, capabilities: {} },
         context,
+        modules,
       ),
     ).toEqual({ status: "error", message: "keys.create.nameRequired", field: "name" });
     // Warehouse reads contacts only (no delete).
@@ -99,6 +103,7 @@ describe.skipIf(skipDb)("access keys page", () => {
         warehouse.actor,
         { name: "x", models: { "crm.contact": "delete" }, capabilities: {} },
         context,
+        modules,
       ),
     ).toMatchObject({ status: "error", message: "keys.errors.generic" });
     expect(
@@ -107,6 +112,7 @@ describe.skipIf(skipDb)("access keys page", () => {
         warehouse.actor,
         { name: "x", models: { "core.user": "read" }, capabilities: {} },
         context,
+        modules,
       ),
     ).toMatchObject({ status: "error" });
     expect(
@@ -115,11 +121,14 @@ describe.skipIf(skipDb)("access keys page", () => {
         warehouse.actor,
         { name: "x", models: {}, capabilities: { custom_fields: true } },
         context,
+        modules,
       ),
     ).toMatchObject({ status: "error" });
-    expect(await createKeyForView(engine, warehouse.actor, "nope", context)).toMatchObject({
-      status: "error",
-    });
+    expect(await createKeyForView(engine, warehouse.actor, "nope", context, modules)).toMatchObject(
+      {
+        status: "error",
+      },
+    );
   });
 
   it("presets: read only, read and write with undo, or everything the role has", () => {
@@ -134,14 +143,17 @@ describe.skipIf(skipDb)("access keys page", () => {
     expect(presetMap("read", models, capabilities)).toEqual({
       models: { "a.x": "read", "a.y": "read" },
       capabilities: { bulk: false, undo: false },
+      moduleTools: false,
     });
     expect(presetMap("write", models, capabilities)).toEqual({
       models: { "a.x": "write", "a.y": "read" },
       capabilities: { bulk: false, undo: true },
+      moduleTools: true,
     });
     expect(presetMap("role", models, capabilities)).toEqual({
       models: { "a.x": "delete", "a.y": "read" },
       capabilities: { bulk: true, undo: true },
+      moduleTools: true,
     });
   });
 
@@ -152,6 +164,6 @@ describe.skipIf(skipDb)("access keys page", () => {
       keyId: admin.userId,
       keyName: "x",
     };
-    expect(await accessKeysPageData(engine, agent, endpoint, context)).toBeNull();
+    expect(await accessKeysPageData(engine, agent, endpoint, context, modules)).toBeNull();
   });
 });

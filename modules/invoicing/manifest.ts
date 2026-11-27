@@ -44,7 +44,10 @@ export const invoicing = defineModule({
   documents: {
     invoice: async () => ({ default: (await documents()).invoiceDocument }),
   },
+  // Tools for an AI through MCP (each previews; the common apply commits).
+  mcpTools: ["invoicing_invoice_from_order", "invoicing_payment_register"],
   hooks: [
+    "mcp.tools",
     "palette.commands",
     "record.invoicing.invoice.saved",
     "record.invoicing.payment.saved",
@@ -66,6 +69,10 @@ export const invoicing = defineModule({
     defaults: { manager: { invoicing_issue: "write" } },
   },
   register(ctx) {
+    ctx.addFilter("mcp.tools", async (tools) => [
+      ...tools,
+      ...(await import("./mcp")).invoicingMcpTools,
+    ]);
     ctx.on("record.invoicing.invoice.saved", async (saved, context) =>
       (await events()).onInvoiceSaved(saved, context, ctx.emit),
     );

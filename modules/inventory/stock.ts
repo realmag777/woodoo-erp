@@ -9,6 +9,9 @@
 // wait too.
 import "server-only";
 
+import { randomUUID } from "node:crypto";
+
+import type { PreviewResult } from "@/core/changes";
 import { withActor, type Actor, type Tx } from "@/core/db";
 import type { Engine } from "@/core/engine";
 import { requirePermission } from "@/core/permissions/can";
@@ -445,4 +448,69 @@ export async function adjustStock(
     },
   );
   return { operationId, ...result };
+}
+
+export interface AdjustPreview {
+  readonly preview: PreviewResult;
+  readonly product: { readonly id: string; readonly sku: string; readonly name: string };
+  readonly unit: string;
+  /** Thousandths, on hand now and after. */
+  readonly from: number;
+  readonly to: number;
+}
+
+/**
+ * The preview of a stock adjustment (the MCP tool): the same checks as "Ajuste de stock" — a
+ * stockable product, a reason, a change, never below zero — as a change set of kind
+ * `inventory_adjust` holding the adjustment move, applied with the common `apply`. The move is
+ * the change computed now; a stock move recorded between the preview and the apply is not
+ * overwritten (the change is added to it).
+ */
+export async function previewAdjust(
+  engine: Engine,
+  actor: Actor,
+  input: Omit<AdjustInput, "expectedVersion">,
+): Promise<AdjustPreview> {
+  await requirePermission(actor, STOCK_MOVE_SUBJECT, "write");
+  const reason = checkReason(input.reason);
+  const { product, level } = await withActor(actor, async (tx) => {
+    const found = await readProduct(tx, input.productId);
+    if (!found) throw new RecordError("not_found", { subject: PRODUCT_SUBJECT });
+    if (found.kind === "service") throw invalid("product", "inventory.errors.serviceStock");
+    return { product: found, level: await readLevel(tx, found.id) };
+  });
+  const target = input.mode === "set" ? input.quantity : level.onHand + input.quantity;
+  if (target < 0) throw invalid("quantity", "inventory.adjust.errors.negative");
+  if (target > 999_999_999_999) throw invalid("quantity", "inventory.errors.quantity");
+  const delta = target - level.onHand;
+  if (delta === 0) throw invalid("quantity", "inventory.adjust.errors.noChange");
+  const preview = await engine.changes.previewPlan(actor, {
+    kind: "inventory_adjust",
+    subject: STOCK_MOVE_SUBJECT,
+    summary: {
+      key: "inventory.operations.adjust",
+      params: { product: product.name.slice(0, 200) },
+    },
+    requests: [
+      {
+        op: "create",
+        subject: STOCK_MOVE_SUBJECT,
+        id: randomUUID(),
+        values: {
+          product: product.id,
+          warehouse: MAIN_WAREHOUSE_ID,
+          kind: "adjustment",
+          quantity: fromThousandths(delta),
+          reason,
+        },
+      },
+    ],
+  });
+  return {
+    preview,
+    product: { id: product.id, sku: product.sku, name: product.name },
+    unit: product.unit,
+    from: level.onHand,
+    to: target,
+  };
 }

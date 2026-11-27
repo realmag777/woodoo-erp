@@ -73,7 +73,8 @@ export const invoiceModel = defineModel({
     order: {
       type: "relation",
       label: k("fields.order"),
-      readOnly: true,
+      // Set only when an invoice is made from an order (the module's own action).
+      serviceOnly: true,
       target: "sales.order",
       column: "order_id",
     },

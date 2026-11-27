@@ -58,6 +58,11 @@ export type PlannedItem =
       readonly subject: string;
       /** The validated values in stored form (by column). */
       readonly values: Readonly<Record<string, unknown>>;
+      /**
+       * The new record's id, chosen by a module's own change set (`previewPlan`) so other items
+       * of the same set can point at it (an order and its lines). Never from caller input.
+       */
+      readonly id?: string;
     }
   | { readonly op: "delete"; readonly subject: string; readonly id: string }
   /** Undo: write the operation's before-values back. */

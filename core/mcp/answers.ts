@@ -180,6 +180,8 @@ export async function previewAnswer(
   preview: PreviewResult | UndoPreviewResult,
   context: ViewContext,
   meta: Answer = {},
+  /** What the tool adds to the preview in its own words (lines and totals…): data too. */
+  summary?: unknown,
 ): Promise<Answer> {
   const subjects = [
     ...new Set([...preview.items, ...preview.excluded].map((item) => item.subject)),
@@ -222,6 +224,7 @@ export async function previewAnswer(
   const ready = preview.token !== null && preview.count > 0;
   return dataAnswer(
     {
+      ...(summary === undefined ? {} : { summary }),
       records,
       excluded,
       side_effects: sideEffects,

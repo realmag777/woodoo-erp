@@ -69,7 +69,10 @@ recordPath?, lockedReason?, undoStrategy?, dataColumns? })` from `@/core/models/
   `permission`, `write`, `run`) and declares each name in its manifest's `mcpTools`; an undeclared
   or dotted name is dropped. A write tool never writes: it answers `{ kind: "preview", preview }`
   from the change-set engine and the client commits it with `apply`. Keys get a module tool by
-  name in their map (`tools`).
+  name in their map (`tools`). A document with its lines is one change set built with
+  `engine.changes.previewPlan` (creates with chosen ids, a module kind registered in the module's
+  migration); the tool may add a `summary` (lines, totals) to its preview. Examples:
+  `modules/sales/mcp.ts`, `modules/invoicing/mcp.ts`, `modules/inventory/mcp.ts`.
 - A status that only the module's actions may move (their checks and stock effects) is marked
   `serviceOnly: true` on the field; the action saves with `{ internal: true }` or previews a change
   set of the module's own kind.

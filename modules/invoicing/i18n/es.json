@@ -283,5 +283,8 @@
     },
     "viewAll": "Ver facturas",
     "viewOverdue": "Ver vencidas"
+  },
+  "kinds": {
+    "invoicing_from_order": "Factura desde pedido"
   }
 }

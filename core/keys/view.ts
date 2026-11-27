@@ -9,6 +9,10 @@ import { z } from "zod";
 import { withActor, type Actor } from "../db";
 import type { Engine } from "../engine";
 import { toolModels } from "../mcp/model-tools";
+import { checkModuleTools } from "../mcp/module-tools";
+import { coreToolNames } from "../mcp/toolset";
+import type { ModuleManifest } from "../modules";
+import { can } from "../permissions/can";
 import { permissionLevels, type PermissionLevel } from "../permissions/types";
 import { PermissionError } from "../permissions/errors";
 import type { ViewContext } from "../views/format";
@@ -39,10 +43,17 @@ function statusOf(key: AccessKeyInfo, now = Date.now()): KeyStatus {
 interface Grantable {
   readonly models: KeyModelOption[];
   readonly capabilities: KeyCapabilityOption[];
+  /** Module tools whose permission the person has. */
+  readonly tools: string[];
 }
 
 /** What the person may give a key: their role's levels on key-usable models, their capabilities. */
-async function grantable(engine: Engine, actor: Actor, context: ViewContext): Promise<Grantable> {
+async function grantable(
+  engine: Engine,
+  actor: Actor,
+  context: ViewContext,
+  manifests: readonly Pick<ModuleManifest, "id" | "mcpTools">[],
+): Promise<Grantable> {
   const rows = await withActor(
     actor,
     (tx) => tx<{ subject: string; read: boolean; write: boolean; delete: boolean }[]>`
@@ -73,7 +84,15 @@ async function grantable(engine: Engine, actor: Actor, context: ViewContext): Pr
   const capabilities = keyCapabilities
     .filter((name) => allowed?.[name] === true)
     .map((name) => ({ name, label: context.t(`keys.create.capability.${name}`) }));
-  return { models, capabilities };
+  const tools: string[] = [];
+  const trace = await engine.modules.hooks.traceFilters("mcp.tools", []);
+  for (const { tool } of checkModuleTools(trace, manifests, coreToolNames)) {
+    const permission = tool.permission;
+    if (!permission || (await can(actor, permission.subject, permission.level))) {
+      tools.push(tool.name);
+    }
+  }
+  return { models, capabilities, tools };
 }
 
 function rowView(key: AccessKeyInfo, context: ViewContext): KeyRowView {
@@ -93,11 +112,12 @@ export async function accessKeysPageData(
   actor: Actor,
   endpoint: string,
   context: ViewContext,
+  manifests: readonly Pick<ModuleManifest, "id" | "mcpTools">[],
 ): Promise<AccessKeysPageData | null> {
   if (actor.kind !== "human") return null;
   const [keys, allowed] = await Promise.all([
     listOwnKeys(actor),
-    grantable(engine, actor, context),
+    grantable(engine, actor, context, manifests),
   ]);
   return {
     type: "mcp",
@@ -105,6 +125,7 @@ export async function accessKeysPageData(
     keys: keys.filter((key) => key.type === "mcp").map((key) => rowView(key, context)),
     models: allowed.models,
     capabilities: allowed.capabilities,
+    moduleTools: allowed.tools.length,
   };
 }
 
@@ -112,6 +133,8 @@ const createSchema = z.strictObject({
   name: z.string().trim().min(1).max(KEY_NAME_MAX),
   models: z.record(z.string().max(64), z.enum(permissionLevels)),
   capabilities: z.record(z.string().max(64), z.boolean()),
+  // All module tools the person may use, or none (they only preview; apply commits).
+  moduleTools: z.boolean().default(false),
 });
 
 /** Creates an MCP key with at most what the person has; the plaintext is answered once. */
@@ -120,6 +143,7 @@ export async function createKeyForView(
   actor: Actor,
   input: unknown,
   context: ViewContext,
+  manifests: readonly Pick<ModuleManifest, "id" | "mcpTools">[],
 ): Promise<CreateKeyState> {
   const generic = { status: "error", message: context.t("keys.errors.generic") } as const;
   const parsed = createSchema.safeParse(input);
@@ -130,7 +154,7 @@ export async function createKeyForView(
       : generic;
   }
   if (actor.kind !== "human") return generic;
-  const allowed = await grantable(engine, actor, context);
+  const allowed = await grantable(engine, actor, context, manifests);
   const max = new Map(allowed.models.map((model) => [model.subject, model.max]));
   const rank = (level: PermissionLevel) => keyLevels.indexOf(level);
   const models: Record<string, PermissionLevel> = {};
@@ -149,7 +173,14 @@ export async function createKeyForView(
     capabilities[name] = true;
   }
   try {
-    const created = await createKey(actor, "mcp", parsed.data.name, { models, capabilities });
+    const tools = parsed.data.moduleTools
+      ? Object.fromEntries(allowed.tools.map((name) => [name, true]))
+      : {};
+    const created = await createKey(actor, "mcp", parsed.data.name, {
+      models,
+      capabilities,
+      ...(Object.keys(tools).length > 0 ? { tools } : {}),
+    });
     return { status: "created", plaintext: created.plaintext, name: created.key.name };
   } catch (error) {
     if (error instanceof PermissionError) return generic;

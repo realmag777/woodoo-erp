@@ -15,7 +15,9 @@
     "deliveries": "Albaranes"
   },
   "kinds": {
-    "sales_confirm": "Confirmación de pedido"
+    "sales_confirm": "Confirmación de pedido",
+    "sales_quotation": "Presupuesto con líneas",
+    "sales_cancel": "Cancelación de pedido"
   },
   "operations": {
     "sent": "Presupuesto {order} enviado",
@@ -26,7 +28,8 @@
     "lineRemoved": "Línea quitada de {order}",
     "deliveryCreated": "Albarán creado para {order}",
     "deliveryValidated": "Albarán {delivery} validado",
-    "deliveryCancelled": "Albarán {delivery} cancelado"
+    "deliveryCancelled": "Albarán {delivery} cancelado",
+    "quotationCreated": "Presupuesto para {customer} con {lines, plural, one {# línea} other {# líneas}}"
   },
   "order": {
     "singular": "Pedido",

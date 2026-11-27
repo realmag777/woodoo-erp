@@ -69,7 +69,10 @@ export interface ChangeEngineDeps {
   readonly batchSize?: number;
 }
 
-/** A change set built by a core service (custom fields), with requests it planned itself. */
+/**
+ * A change set built by a core service (custom fields) or a module's own MCP tool, with requests
+ * it planned itself — creates may carry chosen ids, so its items can point at each other.
+ */
 export interface ServicePlanInput {
   /** A registered kind other than `undo`. */
   readonly kind: string;
@@ -81,9 +84,10 @@ export interface ServicePlanInput {
 export interface ChangeEngine {
   preview(actor: Actor, changeSet: ChangeSetInput): Promise<PreviewResult>;
   /**
-   * Preview of a change set a core service built (it may hold `unset_custom` and target
-   * internal-only adapters). Same rights, plan, token and count as `preview`; never reachable
-   * from MCP or REST input.
+   * Preview of a change set a core service or a module's own action built (it may hold
+   * `unset_custom`, target internal-only adapters and create records with chosen ids). Same
+   * rights, plan, token and count as `preview`; its requests are built by that code, never taken
+   * from MCP or REST input as they are.
    */
   previewPlan(actor: Actor, input: ServicePlanInput): Promise<PreviewResult>;
   previewUndo(actor: Actor, operationId: string): Promise<UndoPreviewResult>;
@@ -118,10 +122,14 @@ const kindCapabilities: Readonly<Record<string, string>> = {
 
 /**
  * Capability a change set needs besides model rights: the kind's own (`undo`, `custom_fields`),
- * or `bulk` for more than one record.
+ * or `bulk` for more than one record of a generic kind. A module's own kind (a quotation with
+ * its lines, a confirmation and its reservation moves) is one document, not a bulk change: it
+ * needs only the model rights, and so does its undo.
  */
 function requiredCapability(kind: string, count: number): string | null {
-  return kindCapabilities[kind] ?? (count > 1 ? "bulk" : null);
+  const own = kindCapabilities[kind];
+  if (own) return own;
+  return !isInternalKind(kind) && count > 1 ? "bulk" : null;
 }
 
 async function checkRightsInTransaction(

@@ -32,6 +32,8 @@ export type PlanRequest =
       readonly subject: string;
       readonly values: Readonly<Record<string, unknown>>;
       readonly stored?: boolean;
+      /** A chosen id (a module's own change set: see PlannedItem). */
+      readonly id?: string;
     }
   | { readonly op: "delete"; readonly subject: string; readonly id: string }
   | {
@@ -181,7 +183,12 @@ function planOne(
     const result = adapter.validate(request.values, "create", undefined, validation);
     if (!result.ok) return exclude("invalid", { issues: result.issues });
     return entry(
-      { op: "create", subject: request.subject, values: result.values },
+      {
+        op: "create",
+        subject: request.subject,
+        values: result.values,
+        ...(request.id ? { id: request.id } : {}),
+      },
       changesOf(result.values, undefined),
     );
   }

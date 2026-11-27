@@ -6,6 +6,9 @@
 // first and again by the database. Each write is one operation, audited; an issue is never undone.
 import "server-only";
 
+import { randomUUID } from "node:crypto";
+
+import type { PreviewResult } from "@/core/changes";
 import { withActor, type Actor, type Tx } from "@/core/db";
 import type { Engine } from "@/core/engine";
 import { requirePermission } from "@/core/permissions/can";
@@ -281,6 +284,85 @@ export async function createFromOrder(
   actor: Actor,
   orderId: string,
 ): Promise<{ operationId: string; invoiceId: string; reference: string }> {
+  const { order, lines } = await invoiceDraftOf(engine, actor, orderId);
+
+  const { operationId, result } = await engine.records.operation(
+    actor,
+    {
+      kind: "save",
+      subject: INVOICE_SUBJECT,
+      summary: { key: "invoicing.operations.createdFromOrder", params: { order: order.number } },
+    },
+    async (context) => {
+      const insert = context.insert;
+      if (!insert) throw new Error("an invoice needs a write context of the core");
+      // The order is not a field people write (serviceOnly in the model): the invoice row is
+      // written here, inside this operation and as the actor (RLS, the guard and the audit apply).
+      const [invoice] = await context.tx<{ id: string; reference: string }[]>`
+        insert into app.invoicing_invoices (customer_id, order_id)
+        values (${order.customerId}::uuid, ${order.id}::uuid)
+        returning id::text, reference
+      `;
+      if (!invoice) throw new RecordError("not_found", { subject: INVOICE_SUBJECT });
+      for (const values of lines) {
+        await insert(INVOICE_LINE_SUBJECT, { invoice: invoice.id, ...values }, { internal: true });
+      }
+      return invoice;
+    },
+  );
+  return { operationId, invoiceId: result.id, reference: result.reference };
+}
+
+/**
+ * The preview of an invoice from an order (the MCP tool): the same checks and lines as
+ * `createFromOrder`, as a change set of kind `invoicing_from_order` — the draft invoice and its
+ * lines, linked by a chosen id — applied with the common `apply`. Issuing stays with a person.
+ */
+export async function previewFromOrder(
+  engine: Engine,
+  actor: Actor,
+  orderId: string,
+): Promise<{ preview: PreviewResult; invoiceId: string; order: string; lines: DraftLine[] }> {
+  const { order, lines } = await invoiceDraftOf(engine, actor, orderId);
+  const invoiceId = randomUUID();
+  const preview = await engine.changes.previewPlan(actor, {
+    kind: "invoicing_from_order",
+    subject: INVOICE_SUBJECT,
+    summary: { key: "invoicing.operations.createdFromOrder", params: { order: order.number } },
+    requests: [
+      {
+        op: "create",
+        subject: INVOICE_SUBJECT,
+        id: invoiceId,
+        values: { customer: order.customerId, order: order.id },
+      },
+      ...lines.map((values) => ({
+        op: "create" as const,
+        subject: INVOICE_LINE_SUBJECT,
+        id: randomUUID(),
+        values: { invoice: invoiceId, ...values },
+      })),
+    ],
+  });
+  return { preview, invoiceId, order: order.number, lines };
+}
+
+/** The values of an invoice line made from an order line (amounts in cents). */
+export interface DraftLine {
+  readonly order_line: string;
+  readonly product: string | null;
+  readonly description: string;
+  readonly quantity: number;
+  readonly unit_price: number;
+  readonly discount: number;
+  readonly tax_rate: string;
+  readonly tax_rate_bp: number;
+  readonly amount_net: number;
+  readonly amount_tax: number;
+}
+
+/** The order to invoice and its lines' values, after every check of an invoice from an order. */
+async function invoiceDraftOf(engine: Engine, actor: Actor, orderId: string) {
   await requirePermission(actor, INVOICE_SUBJECT, "write");
   await requirePermission(actor, INVOICE_LINE_SUBJECT, "write");
   const sales = engine.modules.getModuleApi("sales");
@@ -291,7 +373,7 @@ export async function createFromOrder(
   const existing = await withActor(actor, (tx) => orderLockedReason(tx, order.id));
   if (existing) throw invalid(INVOICE_SUBJECT, "order", "invoicing.errors.orderInvoiced");
 
-  const lines = order.lines.map((line) => {
+  const lines = order.lines.map((line): DraftLine => {
     const quantity = toUnits(Number(line.quantity), 3);
     const discount = toUnits(Number(line.discount), 2);
     if (quantity === null || discount === null) {
@@ -322,32 +404,7 @@ export async function createFromOrder(
       amount_tax: amounts.tax,
     };
   });
-
-  const { operationId, result } = await engine.records.operation(
-    actor,
-    {
-      kind: "save",
-      subject: INVOICE_SUBJECT,
-      summary: { key: "invoicing.operations.createdFromOrder", params: { order: order.number } },
-    },
-    async (context) => {
-      const insert = context.insert;
-      if (!insert) throw new Error("an invoice needs a write context of the core");
-      // The order is not a field people write (read-only in the model): the invoice row is
-      // written here, inside this operation and as the actor (RLS, the guard and the audit apply).
-      const [invoice] = await context.tx<{ id: string; reference: string }[]>`
-        insert into app.invoicing_invoices (customer_id, order_id)
-        values (${order.customerId}::uuid, ${order.id}::uuid)
-        returning id::text, reference
-      `;
-      if (!invoice) throw new RecordError("not_found", { subject: INVOICE_SUBJECT });
-      for (const values of lines) {
-        await insert(INVOICE_LINE_SUBJECT, { invoice: invoice.id, ...values }, { internal: true });
-      }
-      return invoice;
-    },
-  );
-  return { operationId, invoiceId: result.id, reference: result.reference };
+  return { order, lines };
 }
 
 export interface IssueInput {

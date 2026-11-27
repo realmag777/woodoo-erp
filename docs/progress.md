@@ -137,6 +137,8 @@ Ross judged several decisions "robotic" (e.g. the 4b leave guard). An independen
 - Later: separate tsconfig for tests so test-only hook augmentations are not visible to app code.
 - Secret scanner: name non-secret constants without secret words; tests take passwords from seed/env (see develop.md conventions).
 
+- From 7b review (note): `invoicing_payment_register` schema allows a 200-char reference, DB allows 100 — set `maxLength: 100` (a longer one previews as `nothing_to_apply` with the reason only in `excluded`).
+
 - From 2.6a review (in the briefs): own-profile edits only under `profile_self`, new users get the default language, doc fixes (2.6b); translated file picker (2.7); unreferenced upload cleanup (4); one source of truth for invoice counters (6); company settings readable by every key as an explicit decision with a `company_get` tool (7).
 
 ## Open questions for Ross (non-blocking, for the final report)

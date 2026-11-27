@@ -6,6 +6,9 @@
 // again by the database's guard, under the invoice's row lock.
 import "server-only";
 
+import { randomUUID } from "node:crypto";
+
+import type { PreviewResult } from "@/core/changes";
 import { withActor, type Actor, type Tx } from "@/core/db";
 import type { Engine } from "@/core/engine";
 import { requirePermission } from "@/core/permissions/can";
@@ -59,6 +62,37 @@ export async function registerPayment(
   actor: Actor,
   input: PaymentInput,
 ): Promise<{ operationId: string | null; paymentId: string }> {
+  const { invoice, values } = await paymentOf(actor, input);
+  const result = await engine.records.insertInternal(
+    actor,
+    PAYMENT_SUBJECT,
+    { values },
+    { summary: { key: "invoicing.operations.payment", params: { invoice: invoice.reference } } },
+  );
+  return { operationId: result.operationId, paymentId: result.record.id };
+}
+
+/**
+ * The preview of a payment (the MCP tool): the same checks as `registerPayment`, as a change set
+ * holding the payment, applied with the common `apply` (the database checks the amount due again).
+ */
+export async function previewPayment(
+  engine: Engine,
+  actor: Actor,
+  input: PaymentInput,
+): Promise<{ preview: PreviewResult; invoice: string; due: number }> {
+  const { invoice, values } = await paymentOf(actor, input);
+  const preview = await engine.changes.previewPlan(actor, {
+    kind: "save",
+    subject: PAYMENT_SUBJECT,
+    summary: { key: "invoicing.operations.payment", params: { invoice: invoice.reference } },
+    requests: [{ op: "create", subject: PAYMENT_SUBJECT, id: randomUUID(), values }],
+  });
+  return { preview, invoice: invoice.reference, due: invoice.amountDue };
+}
+
+/** The invoice a payment is for and the payment's values, after every check. */
+async function paymentOf(actor: Actor, input: PaymentInput) {
   await requirePermission(actor, PAYMENT_SUBJECT, "write");
   const invoice = await withActor(actor, (tx) => readInvoice(tx, input.invoiceId));
   if (!invoice) throw new RecordError("not_found", { subject: INVOICE_SUBJECT });
@@ -75,19 +109,14 @@ export async function registerPayment(
     throw invalid([{ field: "amount", messageKey: "invoicing.errors.overDue" }]);
   }
   const reference = input.reference?.trim() || null;
-  const result = await engine.records.insertInternal(
-    actor,
-    PAYMENT_SUBJECT,
-    {
-      values: {
-        invoice: invoice.id,
-        payment_date: input.date,
-        amount: input.amount,
-        method: input.method,
-        reference,
-      },
+  return {
+    invoice,
+    values: {
+      invoice: invoice.id,
+      payment_date: input.date,
+      amount: input.amount,
+      method: input.method,
+      reference,
     },
-    { summary: { key: "invoicing.operations.payment", params: { invoice: invoice.reference } } },
-  );
-  return { operationId: result.operationId, paymentId: result.record.id };
+  };
 }

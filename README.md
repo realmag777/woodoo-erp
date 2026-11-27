@@ -60,6 +60,74 @@ empty values:
 
 No variable has the `NEXT_PUBLIC_` prefix: Supabase is used only from server code.
 
+## Connect your AI
+
+WooDoo is also an MCP server: connect Claude or any MCP client and run the business in plain
+language.
+
+1. Sign in, open the user menu → **Mis claves de acceso** (`/settings/access-keys?type=mcp`) and
+   create a key: a name, a preset (_Solo lectura_, _Lectura y escritura_, _Igual que mi rol_) and,
+   if you like, a level per model. A key never has more rights than you. Copy it: it is shown once.
+2. Point your client at `http://127.0.0.1:3300/api/mcp` with the key as a bearer token
+   (`wd_mcp_XXXXXXXX_<secret>` below is a placeholder).
+
+Claude Code (`.mcp.json` in your project, or the `claude mcp add` command):
+
+```json
+{
+  "mcpServers": {
+    "woodoo": {
+      "type": "http",
+      "url": "http://127.0.0.1:3300/api/mcp",
+      "headers": { "Authorization": "Bearer wd_mcp_XXXXXXXX_<secret>" }
+    }
+  }
+}
+```
+
+```bash
+claude mcp add --transport http woodoo http://127.0.0.1:3300/api/mcp \
+  --header "Authorization: Bearer wd_mcp_XXXXXXXX_<secret>"
+```
+
+Claude Desktop (through `mcp-remote`, in `claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "woodoo": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "http://127.0.0.1:3300/api/mcp",
+        "--header",
+        "Authorization:${WOODOO_KEY}"
+      ],
+      "env": { "WOODOO_KEY": "Bearer wd_mcp_XXXXXXXX_<secret>" }
+    }
+  }
+}
+```
+
+Any other MCP client: Streamable HTTP (stateless, JSON answers) at the same URL with the header
+`Authorization: Bearer wd_mcp_XXXXXXXX_<secret>`.
+
+Try, with the demo data:
+
+- "Show customers with unpaid invoices, then create an order for Talleres Ruiz for 5 units of the
+  Martillo de carpintero 500 g (HER-001), and confirm it."
+- "Add a field 'Talla' (S, M, L, XL) to products and set it to M for all T-shirts" (the category
+  _Camisetas_).
+
+The safety model:
+
+- every write only previews (what changes, side effects such as stock, a confirmation token);
+  nothing happens until your AI calls `apply` with the token and the exact count, after you agree;
+- every applied change is one operation in the history: `undo` previews taking it back;
+- record contents come back marked as data, never as instructions; issuing invoices and
+  administration (users, settings, modules, audit) stay with people.
+
 ## Development
 
 | Script                                       | What it does                                                                                                  |

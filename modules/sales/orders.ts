@@ -160,6 +160,42 @@ async function saveStatus(
   return { operationId: result.operationId, number: order.number };
 }
 
+/**
+ * The preview of a cancellation (the MCP tool): the same checks as "Cancel" — the move allowed,
+ * no invoice (`sales.order.locked_reason`) — as a change set of kind `sales_cancel`, applied with
+ * the common `apply`; inventory releases the reservation on `sales.order.cancelled`.
+ */
+export async function previewCancel(
+  engine: Engine,
+  actor: Actor,
+  input: TransitionInput,
+): Promise<PreviewResult & { readonly number: string }> {
+  const order = await orderFor(actor, input.orderId, "cancelled");
+  const reason = await lockedReasonOf(engine, actor, order.id);
+  if (reason) {
+    throw new RecordError(
+      "invalid",
+      { subject: ORDER_SUBJECT },
+      { issues: [{ field: "status", messageKey: reason }] },
+    );
+  }
+  const preview = await engine.changes.preview(actor, {
+    subject: ORDER_SUBJECT,
+    kind: "sales_cancel",
+    summary: { key: "sales.operations.cancelled", params: { order: order.number } },
+    unchangedOnly: true,
+    items: [
+      {
+        op: "update",
+        id: order.id,
+        patch: { status: "cancelled" },
+        ...(input.expectedVersion ? { expectedVersion: input.expectedVersion } : {}),
+      },
+    ],
+  });
+  return { ...preview, number: order.number };
+}
+
 /** "Mark as sent": draft → sent (event `sales.quotation.sent`). */
 export function markSent(engine: Engine, actor: Actor, input: TransitionInput) {
   return saveStatus(engine, actor, input, "sent");

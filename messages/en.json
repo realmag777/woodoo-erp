@@ -1289,7 +1289,9 @@
         "undo": "Undo operations"
       },
       "adminNote": "Keys never manage users, settings, modules or the audit log. Every key may read the company data.",
-      "submit": "Create key"
+      "submit": "Create key",
+      "moduleTools": "Module actions ({count})",
+      "moduleToolsHelp": "Quotations and orders, invoices from orders, payments and stock adjustments, always previewed first. Issuing invoices stays with people."
     },
     "created": {
       "title": "Key created",

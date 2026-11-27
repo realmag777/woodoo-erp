@@ -24,6 +24,7 @@ const lineCommands = () => import("./commands/lines");
 const statusCommands = () => import("./commands/status");
 const deliveryCommands = () => import("./commands/deliveries");
 const documents = () => import("./documents");
+const mcp = () => import("./mcp");
 const deliveryTabs = () => import("./ui/delivery-tabs");
 const icon = (component: "ShoppingCart" | "Truck") => ({
   lazy: async () => ({ default: (await import("lucide-react"))[component] }),
@@ -54,7 +55,10 @@ export const sales = defineModule({
     order: async () => ({ default: (await documents()).orderDocument }),
     delivery: async () => ({ default: (await documents()).deliveryDocument }),
   },
+  // Tools for an AI through MCP (each previews; the common apply commits).
+  mcpTools: ["sales_quotation_create", "sales_order_confirm", "sales_order_cancel"],
   hooks: [
+    "mcp.tools",
     "palette.commands",
     "record.sales.order.saved",
     "record.sales.delivery.saved",
@@ -73,6 +77,7 @@ export const sales = defineModule({
   webhookEvents: [...salesEvents],
   api: salesApi,
   register(ctx) {
+    ctx.addFilter("mcp.tools", async (tools) => [...tools, ...(await mcp()).salesMcpTools]);
     ctx.on("record.sales.order.saved", async (saved, context) =>
       (await events()).onOrderSaved(saved, context, ctx.emit),
     );

@@ -692,4 +692,20 @@ wd_mcp_…` → `verifyKey(…, "mcp")` → actor `agent` (key name); a missing,
   key-usable models (checked again on the server). The plaintext is shown once with a copy button.
   Linked from the user menu and Settings.
 
+## Module tools and the showcases (stage 7b)
+
+- Change sets may create records with **chosen ids** (`PlannedItem` create `id`, `PlanRequest`
+  create `id`): only through `changes.previewPlan`, whose requests a core service or a module
+  builds itself (never taken from MCP or REST input as they are). Other items of the same set may
+  point at that id, so one preview → apply holds a document and its lines (a quotation, an invoice
+  from an order). Such creates are internal inserts (models whose generic create is off, e.g. a
+  stock move).
+- A module tool's preview may carry a `summary` (its lines, totals per rate, stock before and
+  after), returned inside `data` with the preview.
+- Module tools of 7b: sales `sales_quotation_create`, `sales_order_confirm`, `sales_order_cancel`;
+  invoicing `invoicing_invoice_from_order`, `invoicing_payment_register` (issuing needs
+  `invoicing_issue`, never on a key); inventory `inventory_stock_adjust`. The keys page offers
+  them with one switch ("Acciones de los módulos", on in the read-and-write and role presets): a
+  key then names every module tool whose permission its owner has.
+
 Core translations live in `messages/` at the repository root.

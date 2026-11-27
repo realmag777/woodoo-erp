@@ -11,6 +11,7 @@ import { AccessKeysManager } from "@/core/keys/components/access-keys-manager";
 import { accessKeysPageData } from "@/core/keys/view";
 import { SectionDenied } from "@/core/settings/components/section-header";
 import { viewContext } from "@/core/views/format";
+import { modules } from "@/modules";
 
 import { getEngine } from "@/app/_server/engine";
 import { createKeyAction, revokeKeyAction } from "@/app/_server/key-actions";
@@ -37,7 +38,7 @@ export default async function AccessKeysPage() {
     viewContext(),
     headers(),
   ]);
-  const data = await accessKeysPageData(engine, actor, endpointOf(list), context);
+  const data = await accessKeysPageData(engine, actor, endpointOf(list), context, modules);
   if (!data) {
     return (
       <SectionDenied

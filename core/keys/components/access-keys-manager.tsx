@@ -48,6 +48,7 @@ interface Draft {
   preset: KeyPreset | "custom";
   models: Record<string, Level>;
   capabilities: Record<string, boolean>;
+  moduleTools: boolean;
 }
 
 export function AccessKeysManager({
@@ -108,6 +109,7 @@ export function AccessKeysManager({
         name: draft.name,
         models: draft.models,
         capabilities: draft.capabilities,
+        moduleTools: draft.moduleTools,
       });
       if (result.status === "error") {
         if (result.field === "name") {
@@ -321,6 +323,23 @@ export function AccessKeysManager({
                   </label>
                 ))}
               </fieldset>
+            ) : null}
+            {data.moduleTools > 0 ? (
+              <label className="flex min-h-10 items-start gap-2 text-sm md:min-h-0">
+                <Switch
+                  className="mt-0.5"
+                  checked={draft.moduleTools}
+                  onCheckedChange={(checked) =>
+                    setDraft((current) => ({ ...current, preset: "custom", moduleTools: checked }))
+                  }
+                />
+                <span className="flex flex-col gap-0.5">
+                  {t("create.moduleTools", { count: data.moduleTools })}
+                  <span className="text-xs text-muted-foreground">
+                    {t("create.moduleToolsHelp")}
+                  </span>
+                </span>
+              </label>
             ) : null}
             <p className="text-xs text-muted-foreground">{t("create.adminNote")}</p>
             <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">

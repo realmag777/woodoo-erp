@@ -55,7 +55,10 @@ export const inventory = defineModule({
   commands: {
     adjustStock: () => import("./commands/adjust-stock"),
   },
+  // A tool for an AI through MCP (it previews; the common apply commits).
+  mcpTools: ["inventory_stock_adjust"],
   hooks: [
+    "mcp.tools",
     "palette.commands",
     "record.inventory.stock_move.saved",
     ...inventoryEvents,
@@ -70,6 +73,10 @@ export const inventory = defineModule({
   webhookEvents: [...inventoryEvents],
   api: inventoryApi,
   register(ctx) {
+    ctx.addFilter("mcp.tools", async (tools) => [
+      ...tools,
+      ...(await import("./mcp")).inventoryMcpTools,
+    ]);
     ctx.on("record.inventory.stock_move.saved", async (saved, context) =>
       (await events()).onStockMoveSaved(saved, context, ctx.emit),
     );

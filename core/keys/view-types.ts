@@ -34,6 +34,8 @@ export interface AccessKeysPageData {
   readonly keys: readonly KeyRowView[];
   readonly models: readonly KeyModelOption[];
   readonly capabilities: readonly KeyCapabilityOption[];
+  /** How many module tools (previewed writes) the person may give a key: all or none. */
+  readonly moduleTools: number;
 }
 
 export type CreateKeyState =
@@ -51,12 +53,19 @@ export const keyLevels = ["none", "read", "write", "delete"] as const;
 
 export type KeyPreset = "read" | "write" | "role";
 
-/** The map a preset gives: read only, read and write (+ undo), or everything the owner has. */
+/**
+ * The map a preset gives: read only, read and write (+ undo and the module tools), or everything
+ * the owner has.
+ */
 export function presetMap(
   preset: KeyPreset,
   models: readonly KeyModelOption[],
   capabilities: readonly KeyCapabilityOption[],
-): { models: Record<string, PermissionLevel>; capabilities: Record<string, boolean> } {
+): {
+  models: Record<string, PermissionLevel>;
+  capabilities: Record<string, boolean>;
+  moduleTools: boolean;
+} {
   const rank = (level: PermissionLevel) => keyLevels.indexOf(level);
   const capped = (wanted: PermissionLevel, max: PermissionLevel) =>
     rank(wanted) <= rank(max) ? wanted : max;
@@ -73,5 +82,6 @@ export function presetMap(
         preset === "role" || (preset === "write" && capability.name === "undo"),
       ]),
     ),
+    moduleTools: preset !== "read",
   };
 }

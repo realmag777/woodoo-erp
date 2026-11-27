@@ -10,6 +10,7 @@ import { requireUser } from "@/core/auth/session";
 import { createKeyForView, revokeKeyForView } from "@/core/keys/view";
 import type { CreateKeyState, RevokeKeyState } from "@/core/keys/view-types";
 import { viewContext } from "@/core/views/format";
+import { modules } from "@/modules";
 
 import { getEngine } from "./engine";
 
@@ -19,7 +20,7 @@ export async function createKeyAction(input: unknown): Promise<CreateKeyState> {
   if (!isSameOrigin(await headers())) {
     return { status: "error", message: context.t("keys.errors.generic") };
   }
-  return createKeyForView(await getEngine(), actor, input, context);
+  return createKeyForView(await getEngine(), actor, input, context, modules);
 }
 
 export async function revokeKeyAction(keyId: unknown): Promise<RevokeKeyState> {
