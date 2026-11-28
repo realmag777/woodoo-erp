@@ -2,11 +2,13 @@
 // four categories and fifteen products of a hardware shop — thirteen stockable products (three
 // T-shirts for the MCP showcase, stage 7b), two of them below their minimum, and two services —
 // with Spanish names, prices in EUR (integer cents), the company's VAT rates (21, 10, 4 and
-// 0 %), and their initial stock as `in` moves (stock is never a column, 3.5). Stage 9 extends it
-// to the full demo. Idempotent: fixed ids, `on conflict do nothing`. Run by
-// `npm run db:seed-modules` inside its system transaction (scripts/db/seed-modules.mts); the main
-// warehouse comes from the migration.
+// 0 %), and their initial stock as `in` moves (stock is never a column, 3.5). The full demo
+// (stage 9) follows it: ./demo-seed.mts, run at the end of `seed`. Idempotent: fixed ids,
+// `on conflict do nothing`. Run by `npm run db:seed-modules` inside its system transaction
+// (scripts/db/module-seeds.mts); the main warehouse comes from the migration.
 import type { Tx } from "@/core/db";
+
+import { seedDemo } from "./demo-seed.mts";
 
 const id = (group: number, n: number) =>
   `7b${group}f0000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -309,4 +311,6 @@ export async function seed(tx: Tx): Promise<void> {
       on conflict (id) do nothing
     `;
   }
+
+  await seedDemo(tx);
 }

@@ -446,11 +446,15 @@ describe.skipIf(skipDb)("generated access-control suite", () => {
   it("gives custom field definitions the custom_fields capability and the model's own levels", async () => {
     // One definition per model (as the admin, through the service), so readers have one to see.
     const seen: string[] = [];
+    // Only this test's fields go afterwards: the demo has fields of its own (crm.contact).
+    const keys: string[] = [];
     try {
       for (const definition of definitions) {
+        const key = `acc_visible_${Math.random().toString(36).slice(2, 8)}`;
+        keys.push(key);
         const preview = await engine.customFields.previewCreate(users.admin.actor, {
           subject: definition.subject,
-          key: `acc_visible_${Math.random().toString(36).slice(2, 8)}`,
+          key,
           type: "text",
           labels: { es: "Visible" },
         });
@@ -480,7 +484,7 @@ describe.skipIf(skipDb)("generated access-control suite", () => {
     } finally {
       await asSystem(
         (tx) =>
-          tx`delete from app.core_custom_fields where subject in ${tx(seen.length > 0 ? seen : [""])}`,
+          tx`delete from app.core_custom_fields where subject in ${tx(seen.length > 0 ? seen : [""])} and key in ${tx(keys.length > 0 ? keys : [""])}`,
       );
     }
   }, 120_000);

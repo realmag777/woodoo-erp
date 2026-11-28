@@ -1,9 +1,12 @@
 // Minimal seed of the crm module for its own tests and for trying it out (DIRECTRICES 8.3): three
 // companies, three people, five deals across the stages and four activities assigned to demo
-// users. Spanish data, amounts in EUR (integer cents). Stage 9 extends it to the full demo.
+// users. Spanish data, amounts in EUR (integer cents). The full demo (stage 9) follows it:
+// ./demo-seed.mts, run at the end of `seed`.
 // Idempotent: fixed ids, `on conflict do nothing`. Run by `npm run db:seed-modules` inside its
-// system transaction (scripts/db/seed-modules.mts); the pipeline stages come from the migration.
+// system transaction (scripts/db/module-seeds.mts); the pipeline stages come from the migration.
 import type { Tx } from "@/core/db";
+
+import { seedDemo } from "./demo-seed.mts";
 
 /** What the seed script hands over: the demo users' ids by e-mail. */
 export interface SeedContext {
@@ -238,4 +241,6 @@ export async function seed(tx: Tx, { users }: SeedContext): Promise<void> {
       on conflict (id) do nothing
     `;
   }
+
+  await seedDemo(tx, { users });
 }

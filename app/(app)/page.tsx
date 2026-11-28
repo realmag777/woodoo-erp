@@ -1,7 +1,7 @@
 // The dashboard (docs/design.md 11.6): a greeting and the grid of the slot `dashboard.widgets` —
 // 12 columns from 1024 px, 2 from 768 px, 1 below. Each widget streams on its own with its own
-// skeleton and error state, so a failing widget never breaks the page. Widgets arrive with the
-// modules and stage 9; until then the grid shows its empty state.
+// skeleton and error state, so a failing widget never breaks the page. Widgets get the actor and
+// the engine; with no widget at all (every module off, no rights) the grid shows its empty state.
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
@@ -44,7 +44,7 @@ export default async function DashboardPage() {
         ) : (
           <DashboardGrid
             entries={widgets}
-            props={{ actor }}
+            props={{ actor, engine }}
             errorText={t("shell.dashboard.widgetError")}
             loadingLabel={t("common.loading")}
           />

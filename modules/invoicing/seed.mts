@@ -6,12 +6,14 @@
 // counters, in date order (F<year>-0001…0005, R<year>-0001), and the customer's and the company's
 // tax data are snapshotted; a system job may date what it issues (the overdue one is back-dated).
 // Payments are written after the issue. Customers of the crm seed, orders of the sales seed,
-// Spanish descriptions, EUR, amounts computed by the sales module's totals. Idempotent: fixed ids,
+// Spanish descriptions, EUR, amounts computed by the sales module's totals. The full demo (stage 9,
+// ./demo-seed.mts) follows in the same list. Idempotent: fixed ids,
 // `on conflict do nothing`, lines only on an invoice without any, an issue only of a draft. Run by
-// `npm run db:seed-modules` inside its system transaction (scripts/db/seed-modules.mts), after crm,
+// `npm run db:seed-modules` inside its system transaction (scripts/db/module-seeds.mts), after crm,
 // inventory and sales.
 import type { Tx } from "@/core/db";
 
+import { demoInvoices } from "./demo-seed.mts";
 import { signedAmounts } from "./lib/amounts";
 
 const id = (n: number) => `6c1f0000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -43,7 +45,7 @@ interface ManualLine {
   readonly rate: keyof typeof rates;
 }
 
-interface PaymentSeed {
+export interface PaymentSeed {
   readonly n: number;
   readonly date: string;
   /** Cents. */
@@ -52,7 +54,7 @@ interface PaymentSeed {
   readonly reference: string | null;
 }
 
-interface InvoiceSeed {
+export interface InvoiceSeed {
   readonly id: string;
   readonly customer: string;
   /** From this order (all its lines), by hand with `lines`, or rectifying `rectifies`. */
@@ -64,10 +66,12 @@ interface InvoiceSeed {
   readonly issued: string | null;
   readonly notes?: string;
   readonly payments?: readonly PaymentSeed[];
+  /** One payment of everything still due, on the issue date (its amount from the database). */
+  readonly payInFull?: Pick<PaymentSeed, "n" | "method"> & { readonly reference?: string };
 }
 
 // In issue-date order: the numbers follow it.
-const invoices: readonly InvoiceSeed[] = [
+const minimalInvoices: readonly InvoiceSeed[] = [
   {
     id: seedIds.overdueLevante,
     customer: contact(1),
@@ -168,6 +172,9 @@ const invoices: readonly InvoiceSeed[] = [
   },
 ];
 
+// The full demo (stage 9) after them, issued later: the numbers keep following the dates.
+const invoices: readonly InvoiceSeed[] = [...minimalInvoices, ...demoInvoices];
+
 async function addLines(tx: Tx, invoice: InvoiceSeed): Promise<void> {
   const [existing] = await tx<{ n: number }[]>`
     select count(*)::int as n from app.invoicing_invoice_lines where invoice_id = ${invoice.id}::uuid
@@ -241,6 +248,18 @@ export async function seed(tx: Tx): Promise<void> {
         insert into app.invoicing_payments (id, invoice_id, payment_date, amount, method, reference)
         values (${paymentId(payment.n)}::uuid, ${invoice.id}::uuid, ${payment.date}::date,
           ${payment.amount}, ${payment.method}, ${payment.reference})
+        on conflict (id) do nothing
+      `;
+    }
+    if (invoice.payInFull && invoice.issued) {
+      await tx`
+        insert into app.invoicing_payments (id, invoice_id, payment_date, amount, method, reference)
+        select ${paymentId(invoice.payInFull.n)}::uuid, i.id, i.issue_date,
+          app.invoicing_amount_due(i.id), ${invoice.payInFull.method},
+          ${invoice.payInFull.reference ?? null}
+        from app.invoicing_invoices i
+        where i.id = ${invoice.id}::uuid and i.status = 'issued'
+          and app.invoicing_amount_due(i.id) > 0
         on conflict (id) do nothing
       `;
     }

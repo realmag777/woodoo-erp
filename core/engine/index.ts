@@ -44,6 +44,7 @@ import { writeModuleState } from "@/core/modules/state-writer";
 import { registerCorePaletteCommands } from "../palette/commands";
 import { registerCoreSettingsSections } from "../settings/sections";
 import { registerCoreMenu } from "../shell/menu";
+import { registerCoreWidgets } from "../shell/widgets";
 import { userUndoEffects } from "../users/effects";
 import { createNoteAdapter } from "../timeline/notes-adapter";
 import { createNotificationService, type NotificationService } from "../timeline/notifications";
@@ -118,6 +119,8 @@ export async function createEngine(
   registerCoreSettingsSections(modules.slots);
   // The core's app menu items (Panel, Settings) and palette commands (docs/design.md 11.1).
   registerCoreMenu(modules.slots);
+  // The core's dashboard widget (Recent operations, for the readers of the audit log).
+  registerCoreWidgets(modules.slots);
   registerCorePaletteCommands(modules.hooks);
   // What undo previews say (and refuse) besides values: module rules, user deactivation.
   modules.hooks.addFilter("changes.preview.side_effects", createModuleUndoEffects(modules));

@@ -383,7 +383,9 @@ describe.skipIf(skipDb)("timeline, notes and notifications under RLS", () => {
       expect(await visibleOps(readonly.actor, adminNoteOp)).toHaveLength(0);
       const listed = await withActor(
         readonly.actor,
-        (tx) => tx`select id from app.core_operations where subject = ${NOTE_SUBJECT}`,
+        // This test's note operations (the demo's notes on records readonly reads are visible).
+        (tx) => tx`select id from app.core_operations
+          where subject = ${NOTE_SUBJECT} and id in ${tx([adminNoteOp, salesNoteOp])}`,
       );
       expect(listed).toHaveLength(0);
       // On the open model: the manager reads it, readonly does not; the author always.

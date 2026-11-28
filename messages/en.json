@@ -1071,7 +1071,13 @@
       "widgets": "Indicators",
       "emptyTitle": "No indicators yet",
       "emptyText": "They appear here when you turn on modules such as Sales or Invoicing.",
-      "widgetError": "This indicator could not be loaded."
+      "widgetError": "This indicator could not be loaded.",
+      "recent": {
+        "title": "Recent operations",
+        "none": "No operations yet.",
+        "records": "{count, plural, one {# record} other {# records}}",
+        "viewAll": "View the audit log"
+      }
     },
     "notFound": {
       "home": "Go to the dashboard"

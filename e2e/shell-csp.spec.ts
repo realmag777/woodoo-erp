@@ -56,7 +56,8 @@ test("the shell raises no CSP violation and no console error", async ({ page }) 
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: sh.notifications.label }).click();
-  await expect(page.getByText(sh.notifications.empty)).toBeVisible();
+  // The popover (the demo admin has a mention from the seed, so its list may not be empty).
+  await expect(page.getByRole("heading", { name: sh.notifications.title })).toBeVisible();
   await page.keyboard.press("Escape");
   await userMenuButton(page).click();
   await expect(page.getByRole("menuitem", { name: sh.user.profile })).toBeVisible();

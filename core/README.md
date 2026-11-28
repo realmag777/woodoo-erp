@@ -435,7 +435,7 @@ Generic extension points added with the first module (crm), none of them module-
   catalog), under the field at fault; registered when an engine is built.
 - `shell/breadcrumbs.ts`: a model's list path is named by its plural label unless a menu item or
   Settings section names it (a module's Settings section page).
-- `db/transaction.ts`: system job `modules-seed` (`scripts/db/seed-modules.mts`).
+- `db/transaction.ts`: system job `modules-seed` (`scripts/db/module-seeds.mts`).
 
 ## What the third module needs from the core (stage 5a)
 

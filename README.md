@@ -29,6 +29,27 @@ Sign in at <http://127.0.0.1:3300/login> with one of the demo users, one per rol
 
 Stop the database with `npm run db:stop`.
 
+### Demo access
+
+`npm run db:reset` (or `npm run db:seed` on a database that already has the schema; it can run
+again without duplicating anything) loads a fictional hardware shop in Valencia,
+**Ferretería Albaida S.L.**, with prices in EUR and VAT at 21/10/4/0 %: 21 customers (companies
+and people), 40 products in 5 categories (four below their minimum stock), 16 deals across the
+pipeline, quotations and orders in every status, delivery notes, issued, paid, overdue and
+rectifying invoices, activities, notes with @mentions, the custom field _Canal de captación_ on
+contacts, and a short history of operations made by people, by an AI client (MCP) and by an online
+shop (REST), including an undo.
+
+- **Sign-in:** one demo user per role (admin, manager, sales, warehouse, read only), all with the
+  same password: see [docs/demo-credentials.md](docs/demo-credentials.md). The admin
+  (`admin@woodoo.test`) may do everything.
+- **An MCP or REST key in 30 seconds:** sign in as the admin, open the user menu → **Mis claves de
+  acceso**, pick **MCP (tu IA)** or **API REST**, press **Nueva clave**, type a name, choose the
+  preset _Igual que mi rol_ and press **Crear clave**. Copy the key it shows: it is shown once and
+  only its hash is stored. Then follow [Connect your AI](#connect-your-ai) or
+  [REST API](#rest-api). The two keys in the demo history ("Claude de Lucía", "Tienda online") are
+  revoked; no key is ever committed to the repository.
+
 The app listens on `127.0.0.1:3300` only. Local Supabase uses the CLI default ports:
 
 | Service                   | URL                                                   |

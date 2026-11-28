@@ -93,7 +93,7 @@ export const crm = defineModule({
     ctx.registerSlot(
       "dashboard.widgets",
       { lazy: async () => ({ default: (await widgets()).OpenDealsWidget }) },
-      { priority: 20, permission: { subject: "crm.deal", level: "read" }, span: 3 },
+      { priority: 12, permission: { subject: "crm.deal", level: "read" }, span: 3 },
     );
     ctx.registerSlot(
       "dashboard.widgets",

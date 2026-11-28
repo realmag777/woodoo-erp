@@ -138,16 +138,17 @@ export const invoicing = defineModule({
         tab: { id: "invoices", label: "invoicing.tabs.invoices" },
       },
     );
-    // What is still to be collected (overdue in danger), and what was invoiced this month.
+    // What was invoiced this month, then what is still to be collected (overdue in danger): the
+    // KPIs lead the dashboard (priorities 10–12, the crm's open deals right after them).
     ctx.registerSlot(
       "dashboard.widgets",
       { lazy: async () => ({ default: (await widgets()).ReceivablesWidget }) },
-      { priority: 40, permission: { subject: "invoicing.invoice", level: "read" }, span: 3 },
+      { priority: 11, permission: { subject: "invoicing.invoice", level: "read" }, span: 3 },
     );
     ctx.registerSlot(
       "dashboard.widgets",
       { lazy: async () => ({ default: (await widgets()).MonthRevenueWidget }) },
-      { priority: 41, permission: { subject: "invoicing.invoice", level: "read" }, span: 3 },
+      { priority: 10, permission: { subject: "invoicing.invoice", level: "read" }, span: 3 },
     );
     // Download PDF, Issue, Register payment, Rectify (each checks its rights again).
     ctx.registerSlot(

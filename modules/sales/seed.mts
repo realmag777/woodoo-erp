@@ -5,12 +5,13 @@
 // their stockable products reserved (`reservation` moves whose source is the order), validated
 // notes take them out (`out` moves of the note, and `release` moves of the order). Customers of the
 // crm seed, products of the inventory seed, Spanish descriptions, EUR, amounts computed by the
-// module's totals. Stage 9 extends it to the full demo. Idempotent: fixed ids, `on conflict do
-// nothing`. Run by `npm run db:seed-modules` inside its system transaction
-// (scripts/db/seed-modules.mts), after crm and inventory; the numbers come from the database
+// module's totals. The full demo (stage 9, ./demo-seed.mts) is appended to the lists. Idempotent:
+// fixed ids, `on conflict do nothing`. Run by `npm run db:seed-modules` inside its system transaction
+// (scripts/db/module-seeds.mts), after crm and inventory; the numbers come from the database
 // (P<year>-0001…, A<year>-0001…, in the order below).
 import type { Tx } from "@/core/db";
 
+import { demoDeliveries, demoOrders, demoServices } from "./demo-seed.mts";
 import { lineAmounts } from "./lib/totals";
 
 /** What the seed script hands over: the demo users' ids by e-mail. */
@@ -55,12 +56,12 @@ const products = {
   assembly: product(11),
   course: product(12),
 } as const;
-const services = new Set<string>([products.assembly, products.course]);
+const services = new Set<string>([products.assembly, products.course, ...demoServices]);
 const MAIN_WAREHOUSE = "7b1f0000-0000-4000-8000-000000000001";
 
 const rates = { iva21: 2100, iva10: 1000, iva4: 400, iva0: 0 } as const;
 
-interface LineSeed {
+export interface LineSeed {
   readonly product: string | null;
   readonly description: string;
   /** Decimal text. */
@@ -72,10 +73,10 @@ interface LineSeed {
   readonly rate: keyof typeof rates;
 }
 
-type OrderStatus =
+export type OrderStatus =
   "draft" | "sent" | "confirmed" | "partially_delivered" | "delivered" | "cancelled";
 
-interface OrderSeed {
+export interface OrderSeed {
   readonly id: string;
   readonly customer: string;
   readonly status: OrderStatus;
@@ -94,7 +95,7 @@ const line = (
   discount = "0",
 ): LineSeed => ({ product: productId, description, quantity, price, discount, rate });
 
-const orders: readonly OrderSeed[] = [
+const minimalOrders: readonly OrderSeed[] = [
   {
     id: seedIds.draftHotel,
     customer: customers.marAzul,
@@ -169,10 +170,13 @@ const orders: readonly OrderSeed[] = [
   },
 ];
 
+// The full demo (stage 9) after them: numbers and stock follow the same way.
+const orders: readonly OrderSeed[] = [...minimalOrders, ...demoOrders];
+
 /** The order line of `orders[order].lines[index]` (fixed ids). */
 const orderLineId = (order: number, index: number) => id(2, order * 10 + index + 1);
 
-interface DeliverySeed {
+export interface DeliverySeed {
   readonly id: string;
   /** Index in `orders`. */
   readonly order: number;
@@ -182,7 +186,7 @@ interface DeliverySeed {
   readonly lines: readonly (readonly [index: number, quantity: string])[];
 }
 
-const deliveries: readonly DeliverySeed[] = [
+const minimalDeliveries: readonly DeliverySeed[] = [
   {
     id: seedIds.deliveryLevanteFirst,
     order: 3,
@@ -212,6 +216,7 @@ const deliveries: readonly DeliverySeed[] = [
     ],
   },
 ];
+const deliveries: readonly DeliverySeed[] = [...minimalDeliveries, ...demoDeliveries];
 
 /** Thousandths or hundredths of a decimal text (seed values are exact). */
 const units = (text: string, factor: number) => Math.round(Number(text) * factor);

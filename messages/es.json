@@ -1071,7 +1071,13 @@
       "widgets": "Indicadores",
       "emptyTitle": "Aún no hay indicadores",
       "emptyText": "Aparecerán aquí cuando actives módulos como Ventas o Facturación.",
-      "widgetError": "No se ha podido cargar este indicador."
+      "widgetError": "No se ha podido cargar este indicador.",
+      "recent": {
+        "title": "Operaciones recientes",
+        "none": "Aún no hay operaciones.",
+        "records": "{count, plural, one {# registro} other {# registros}}",
+        "viewAll": "Ver el registro de auditoría"
+      }
     },
     "notFound": {
       "home": "Ir al panel"
