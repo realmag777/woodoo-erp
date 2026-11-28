@@ -158,3 +158,7 @@ Commit: 35ce089
 - Round 1: Testing FAIL — webhooks delivery-log table wider than its box at 1280 (Reintentar cut off with a failed delivery and a long URL)
 - Round 2: Testing PASS — table fits at 1280 in light and dark (738/738 px, no page overflow, retry works), scrolls inside its box at 360; new e2e assertion for the fit; demo data counts unchanged after the runs; all checks green, one full e2e (248 passed, 0 failed), 2200 tests, coverage 96.8 % lines, security, Linux node:22.
 Commit: 6440570
+
+## 2026-11-28 — 10 Deployment readiness (deploy guide, env check, migrate and seed scripts)
+- Round 1: Testing PASS — every `process.env` read listed in `docs/deploy.md` with the right name; `deploy:migrate -- --dry-run` against the local DB up to date; "first admin by hand" (Option B) on a fresh DB, then sign-in and main pages at 1280/360 on a production build; documented pg_cron + pg_net job with Vault secrets ran on its own and got 200 from the delivery route (401 with a wrong secret); Auth steps, headers (HSTS, nonce CSP) and demo-seed guards match the code; `deploy:check-env` never prints values; production build with fake env, no secrets in `.next`; MCP unknown-key refusal equals REST; all checks green, one full e2e (248 passed), 2210 tests, Linux node:22 (green after `db:reset`; the earlier red was a slow audit-CSV test on piled-up test data, not stage 10).
+Commit: 77ce61f

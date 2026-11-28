@@ -4,7 +4,7 @@ Updated: 2026-11-28
 
 ## Current stage
 
-**Stage 10 — Deployment readiness** in progress. Stages 0–9 done (tags `stage-0` … `stage-9`).
+**All stages 0–10 done** (tags `stage-0` … `stage-10`). Deployment to Supabase Cloud + Vercel is Ross's step: follow `docs/deploy.md`.
 
 ## Stages
 
@@ -20,10 +20,11 @@ Updated: 2026-11-28
 | 7 | MCP gateway | done (`stage-7`) |
 | 8 | REST API and webhooks | done (`stage-8`) |
 | 9 | Dashboard, seed data, demo user, polish | done (`stage-9`) |
-| 10 | Deployment readiness (prepare only, no cloud) | in progress |
+| 10 | Deployment readiness (prepare only, no cloud) | done (`stage-10`) |
 
 ## Done
 
+- 10 Deployment readiness: `docs/deploy.md` (Supabase EU + pg_cron/pg_net, env vars, migrate, demo seed or first admin, Vercel, Auth settings, webhook delivery job via Vault, verify checklist), `deploy:check-env` / `deploy:migrate` / `deploy:seed-demo` / `deploy:storage-cleanup`, `vercel.json` (fra1); MCP create/update refuse unknown keys like REST — Testing PASS in round 1 (Option B and the pg_cron job verified on a fresh local DB). Stage 10 tagged `stage-10`.
 - 9b Polish: webhooks delivery log fits at 1280, SSRF also refuses `::/96` and `2002::/16`, `npm run screenshots` (10 key screens in `docs/screenshots/`), final README (architecture, quality gates, agent team, author), demo e-mails on `.test`, read-only invoice snapshot fields — Testing PASS in round 2. Stage 9 tagged `stage-9`.
 - 9a Dashboard "Operaciones recientes" widget (agent/integration actors with key names) and the demo company Ferretería Albaida S.L. (20 contacts, 16 deals, 40 products, 15 orders in every status, 11 invoices, history with MCP agent, REST integration and an undo; seed idempotent) — Testing PASS in round 1.
 - 8b Webhooks: Settings page (secret once, encrypted), outbox delivery route + `npm run webhooks:deliver`, HMAC-SHA256 signature, retries 1m…12h, delivery log with retry, SSRF checks at save and in the agent lookup; module actions refuse early when a key lacks a needed model — Testing PASS in round 1. Stage 8 tagged `stage-8`.
@@ -96,7 +97,9 @@ Updated: 2026-11-28
 
 ## Next
 
-- Stage 10 deploy readiness per `docs/briefs/09-10-demo-and-deploy.md` (docs/config only, no cloud) + the two items "From 9b review". Then the MCP showcase from the Orchestrator session and the final report for Ross. Ross (2026-11-28): on Monday he publishes it himself (company's Supabase, GitHub) and sends a cover letter the Orchestrator drafts.
+- MCP showcase from the Orchestrator session and the final report for Ross.
+- Ross, on deploy day: keep the step 8 and 9 checks of `docs/deploy.md` — they cover what could not be verified offline (dashboard menu names, Vercel Deployment Protection on the production alias, `db push --remote` without an access token). Optional: `?sslmode=require` on the database URLs.
+- Test hygiene note (from stage 10 review): run the Linux unit run before the full e2e or after `db:reset` — piled-up audit rows make `bulk-history-visibility` "audit CSV" test slow (~14 s per 15k-row export). Ross (2026-11-28): on Monday he publishes it himself (company's Supabase, GitHub) and sends a cover letter the Orchestrator drafts.
 
 ## Process change (2026-11-26)
 
