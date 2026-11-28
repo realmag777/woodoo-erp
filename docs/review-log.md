@@ -153,3 +153,8 @@ Commit: 715e5ad
 ## 2026-11-28 — 9a Dashboard and demo company (Ferretería Albaida S.L.)
 - Round 1: Testing PASS — company settings, NIF control digit, Valencia address, EUR and IVA rates correct; Spanish data in every module, invoice numbers gap-free and in date order, PDFs carry company and customer tax data; dashboard checked as admin/sales/warehouse/readonly at 1280 and 360 in light and dark (no console errors, widgets per rights, KPI figures equal to SQL); seed idempotent and unchanged by test runs; the three adjusted tests still assert their intent; all checks green, one full e2e (one pipeline flake passed on re-run), 2194 tests, Linux.
 Commit: 35ce089
+
+## 2026-11-28 — 9b Polish, screenshots, final README
+- Round 1: Testing FAIL — webhooks delivery-log table wider than its box at 1280 (Reintentar cut off with a failed delivery and a long URL)
+- Round 2: Testing PASS — table fits at 1280 in light and dark (738/738 px, no page overflow, retry works), scrolls inside its box at 360; new e2e assertion for the fit; demo data counts unchanged after the runs; all checks green, one full e2e (248 passed, 0 failed), 2200 tests, coverage 96.8 % lines, security, Linux node:22.
+Commit: 6440570
