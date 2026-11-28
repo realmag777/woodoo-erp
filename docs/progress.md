@@ -4,7 +4,7 @@ Updated: 2026-11-28
 
 ## Current stage
 
-**Stage 8 — REST API and webhooks** in progress. Stages 0–7 done (tags `stage-0` … `stage-7`).
+**Stage 9 — Dashboard, seed data, demo user, polish** in progress. Stages 0–8 done (tags `stage-0` … `stage-8`).
 
 ## Stages
 
@@ -18,12 +18,13 @@ Updated: 2026-11-28
 | 5 | Module: Ventas | done |
 | 6 | Module: Facturación | done |
 | 7 | MCP gateway | done (`stage-7`) |
-| 8 | REST API and webhooks | in progress |
-| 9 | Dashboard, seed data, demo user, polish | pending |
+| 8 | REST API and webhooks | done (`stage-8`) |
+| 9 | Dashboard, seed data, demo user, polish | in progress |
 | 10 | Deployment readiness (prepare only, no cloud) | pending |
 
 ## Done
 
+- 8b Webhooks: Settings page (secret once, encrypted), outbox delivery route + `npm run webhooks:deliver`, HMAC-SHA256 signature, retries 1m…12h, delivery log with retry, SSRF checks at save and in the agent lookup; module actions refuse early when a key lacks a needed model — Testing PASS in round 1. Stage 8 tagged `stage-8`.
 - 8a REST API: `/api/v1` generated endpoints (single writes as one audited, undoable operation; bulk and module actions preview → apply with count), stable JSON errors, RateLimit headers, OpenAPI 3.1 per key, `/api/docs`, REST keys page — Testing PASS in round 1.
 - 7b MCP module tools (quotation with lines, confirm with stock impact, cancel, invoice from order, payment, stock adjustment — preview only, `apply` commits), keys page module-tools switch, both showcases as integration + e2e tests, Camisetas seed, README "Connect your AI" — Testing PASS in round 2.
 - 7a MCP gateway: /api/mcp with key auth and rate limits, tools generated within key ∩ role, preview → apply → undo, data marked as data, hidden fields and document statuses protected, MCP keys page — Testing PASS in round 2.
@@ -93,7 +94,7 @@ Updated: 2026-11-28
 
 ## Next
 
-- Stage 8b: webhooks (`docs/briefs/08-rest-webhooks.md`). Then stage 9 demo polish, stage 10 deploy readiness.
+- Stage 9: demo polish, seed, README, screenshots (`docs/briefs/09-10-demo-and-deploy.md`). Then stage 10 deploy readiness (docs/config only).
 
 ## Process change (2026-11-26)
 
@@ -101,6 +102,7 @@ Ross judged several decisions "robotic" (e.g. the 4b leave guard). An independen
 
 ## Stubs (deliberate simplifications for the localhost demo)
 
+- Webhooks 8b: `pg_cron` job prepared in stage 10 only; no test-delivery button; events are not replayed to webhooks created later; log shows the last 50; one row per webhook × event (last attempt); rotating `WEBHOOK_SECRET_KEY` makes existing secrets unreadable (recreate webhooks).
 - REST 8a: one sort field per list; public OpenAPI (no key) omits custom fields and data-driven choice options; no CSV over REST; `RateLimit-Reset` approximate.
 - MCP 7b: no invoice-issuing tool (issuing stays with people; keys never hold `invoicing_issue`); no delivery-note tools; `crm.deal.won` still reads the stage under the actor (a key without stage read emits none).
 - MCP 7a: key creation/revocation write no audit row (the key row keeps who and when); no key expiry in the UI; no admin "all keys" view; tool answers in English.
@@ -137,6 +139,7 @@ Ross judged several decisions "robotic" (e.g. the 4b leave guard). An independen
 - Stage 10 (cloud): client IP comes from `X-Forwarded-For` — trustworthy only behind a proxy that overwrites it (Vercel does); a bare `next start` exposed directly would let clients spoof it (per-account sign-in cap limits the impact). Set Supabase Auth rate limits deliberately (raised locally for e2e), add `<app>/reset-password` to the Auth redirect allow-list, configure SMTP.
 
 - Stage 7/8: validate `mcp.tools` / `rest.routes` filter output against the owner module's manifest (declared names only; names without dots, 6.2).
+- From 8b review (notes): manager opening `/settings/webhooks` directly sees the nav item next to the denied state; `sales_order_confirm` without `sales.order_line` says "Add at least one line" instead of a `needs` refusal.
 - Lint: absolute file-system import specifiers into module roots are not resolved by the manifest rule (low risk, machine-specific paths).
 - Later: separate tsconfig for tests so test-only hook augmentations are not visible to app code.
 - Secret scanner: name non-secret constants without secret words; tests take passwords from seed/env (see develop.md conventions).

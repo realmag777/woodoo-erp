@@ -145,3 +145,7 @@ Commit: 7489773
 ## 2026-11-28 — 8a REST API (generated endpoints, bulk, OpenAPI, docs, REST keys)
 - Round 1: Testing PASS — over real HTTP on a prod build: identical 401 for every bad key (incl. MCP keys and session cookies), per-IP and per-key 429 with headers, key ∩ role, IDOR 404s, hidden `cost` absent everywhere, document statuses and issued invoices not writable through PATCH/DELETE, one error format, single writes audited as `integration` and undoable, bulk preview → count → apply → undo, module actions with preview, OpenAPI 3.1 valid for public and per-key views, docs page under the nonce CSP; README curl examples verified; demo data unchanged; all checks green, one full e2e (243 passed), 2116 tests, Linux.
 Commit: d1c976c
+
+## 2026-11-28 — 8b Webhooks (signed delivery, retries, SSRF checks, Settings page)
+- Round 1: Testing PASS — every SSRF form refused at save (IPv4 encodings, v4-mapped/NAT64/ULA/link-local IPv6, `localhost.`, credentials in URL) and at connection (private answer, mixed answer, DNS rebinding — 0 hits on the receiver); redirect to 169.254.169.254 not followed; allow-list dropped in production; README `verify()` snippet verifies every delivery; secret absent from page, logs and SQL reads; delivery route refuses without the exact secret; only admins in person manage webhooks; retry gaps 60/300/1800/7200/43200 s then failed; `needs` refusal clear while the role preset still confirms; demo data unchanged; all checks green, one full e2e (244 passed), 2182 tests, Linux.
+Commit: 715e5ad
