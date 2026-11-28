@@ -1,7 +1,8 @@
 // Writes .env.local from `supabase status` of the local stack (DIRECTRICES 2.1).
 // Usage: npm run env:local   (local Supabase must be running: npm run db:start)
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -44,6 +45,21 @@ function poolerUrl(directUrl) {
   return url.toString();
 }
 
+// Values of the current .env.local kept across runs (webhook secrets: a new key would make the
+// stored webhook secrets unreadable).
+function previous(name) {
+  const file = new URL("../.env.local", import.meta.url);
+  if (!existsSync(file)) return null;
+  const line = readFileSync(file, "utf8")
+    .split(/\r?\n/)
+    .map((entry) => entry.trim())
+    .find((entry) => entry.startsWith(`${name}=`));
+  const value = line?.slice(name.length + 1).trim();
+  return value ? value : null;
+}
+
+const random = () => randomBytes(32).toString("base64url");
+
 const status = supabaseStatus();
 const directUrl = required(status, "DB_URL");
 
@@ -53,6 +69,10 @@ const values = {
   SUPABASE_SECRET_KEY: required(status, "SECRET_KEY", "SERVICE_ROLE_KEY"),
   DATABASE_URL: poolerUrl(directUrl),
   DATABASE_DIRECT_URL: directUrl,
+  WEBHOOK_SECRET_KEY: previous("WEBHOOK_SECRET_KEY") ?? random(),
+  WEBHOOK_DELIVERY_SECRET: previous("WEBHOOK_DELIVERY_SECRET") ?? random(),
+  // The e2e receiver (e2e/webhooks.spec.ts); ignored in production.
+  WEBHOOK_ALLOW_HOSTS: previous("WEBHOOK_ALLOW_HOSTS") ?? "127.0.0.1:3390",
 };
 
 const lines = [

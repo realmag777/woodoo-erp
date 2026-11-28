@@ -188,6 +188,62 @@ How writes work (a decision of stage 8a):
 - 600 requests per key and minute, with `RateLimit-Limit`, `RateLimit-Remaining` and
   `RateLimit-Reset` on every answer and 429 past the limit.
 
+## Webhooks
+
+WooDoo can POST business events (`sales.order.confirmed`, `invoicing.invoice.issued`, …) to
+another application.
+
+1. As an admin, open **Ajustes → Webhooks** (`/settings/webhooks`), enter the receiver's `https://`
+   URL and choose the events. Copy the signing secret: it is shown once (stored encrypted with
+   `WEBHOOK_SECRET_KEY`).
+2. Deliveries run every minute from the event outbox. In the cloud a `pg_cron` job calls
+   `POST /api/internal/webhooks/deliver` with the header `x-woodoo-delivery-secret:
+<WEBHOOK_DELIVERY_SECRET>` (set up in stage 10). Locally, run `npm run webhooks:deliver` after
+   the events you want sent.
+
+Each request is JSON with the headers `X-WooDoo-Event`, `X-WooDoo-Delivery` (the delivery id, the
+same on retries) and `X-WooDoo-Signature: t=<unix seconds>,v1=<hex>`:
+
+```json
+{
+  "id": "<delivery id>",
+  "event": "sales.order.confirmed",
+  "created_at": "2026-12-01T10:00:00.000Z",
+  "data": { "orderId": "…" }
+}
+```
+
+To verify it, compute HMAC-SHA256 with the webhook's secret over `<t>.<raw body>` and compare the
+hex digest with `v1` in constant time; refuse a `t` older than a few minutes (replays). In Node:
+
+```js
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+function verify(secret, header, rawBody, toleranceSeconds = 300) {
+  const parts = Object.fromEntries(header.split(",").map((part) => part.split("=")));
+  const expected = createHmac("sha256", secret).update(`${parts.t}.${rawBody}`).digest("hex");
+  const fresh = Math.abs(Date.now() / 1000 - Number(parts.t)) <= toleranceSeconds;
+  return (
+    fresh &&
+    expected.length === parts.v1?.length &&
+    timingSafeEqual(Buffer.from(expected), Buffer.from(parts.v1))
+  );
+}
+```
+
+Delivery rules:
+
+- answer with a 2xx within 5 s; redirects are not followed, and at most 64 KB of the answer is
+  read;
+- a failed delivery is retried after 1 min, 5 min, 30 min, 2 h and 12 h, then marked failed; the
+  delivery log on the Webhooks page shows each one and offers **Reintentar** for a failed one;
+- the URL must be `https` and resolve only to public addresses (no localhost, private, link-local
+  or metadata addresses such as `169.254.169.254`, CGNAT, IPv6 loopback/ULA/link-local); this is
+  checked on save and again at every delivery, at connection time, so a DNS change cannot point
+  it inside your network;
+- local testing only: `WEBHOOK_ALLOW_HOSTS=127.0.0.1:3390` lets that exact `host:port` be reached
+  over http (it is ignored when `NODE_ENV=production`).
+
 ## Development
 
 | Script                                       | What it does                                                                                                  |

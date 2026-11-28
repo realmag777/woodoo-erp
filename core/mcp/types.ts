@@ -56,5 +56,12 @@ export interface McpToolDefinition {
   readonly permission?: Permission;
   /** A write tool only previews: it must answer `kind: "preview"` (6.3). */
   readonly write: boolean;
+  /**
+   * Rights the action needs besides `permission` (on its own and other modules' models, e.g. read
+   * on the products and stock moves inventory touches when an order is confirmed): a key without
+   * one of them is refused before the preview, with a message that names it, instead of failing
+   * later (carried over from 8a).
+   */
+  readonly needs?: readonly Permission[];
   run(context: McpToolContext, input: Readonly<Record<string, unknown>>): Promise<McpToolOutput>;
 }

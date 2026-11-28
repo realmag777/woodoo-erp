@@ -59,6 +59,7 @@ const stockAdjust: McpToolDefinition = {
     additionalProperties: false,
   },
   permission: { subject: STOCK_MOVE_SUBJECT, level: "write" },
+  needs: [{ subject: PRODUCT_SUBJECT, level: "read" }],
   write: true,
   async run({ engine, actor }, input) {
     const parsed = args.parse(input);

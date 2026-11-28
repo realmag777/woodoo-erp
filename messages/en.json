@@ -834,6 +834,10 @@
       "accessKeys": {
         "title": "Access keys",
         "description": "Connect your AI (MCP) or other software (REST API)."
+      },
+      "webhooks": {
+        "title": "Webhooks",
+        "description": "Send events to other applications."
       }
     },
     "profile": {
@@ -1345,5 +1349,92 @@
     "yes": "Yes",
     "readOnly": "read only",
     "custom": "custom field"
+  },
+  "webhooks": {
+    "title": "Webhooks",
+    "description": "Send the business events you choose (an order confirmed, an invoice issued…) to another application. Every request is signed with the webhook's secret.",
+    "new": "New webhook",
+    "listLabel": "Webhooks",
+    "empty": {
+      "title": "No webhooks yet",
+      "text": "Create one to send events to another application."
+    },
+    "status": {
+      "active": "Active",
+      "inactive": "Off"
+    },
+    "created": "Created {date}",
+    "activate": "Activate",
+    "deactivate": "Deactivate",
+    "activateLabel": "Activate the webhook {url}",
+    "deactivateLabel": "Deactivate the webhook {url}",
+    "delete": "Delete",
+    "deleteLabel": "Delete the webhook {url}",
+    "deleteTitle": "Delete this webhook?",
+    "deleteText": "{url} gets no more events and its delivery log goes too. This cannot be undone.",
+    "deleteConfirm": "Delete webhook",
+    "cancel": "Cancel",
+    "activated": "Webhook activated.",
+    "deactivated": "Webhook deactivated: nothing is sent until you activate it again.",
+    "deleted": "Webhook deleted.",
+    "retried": "The delivery is tried again at the next run.",
+    "create": {
+      "title": "New webhook",
+      "description": "An https address of the receiving application and the events it gets. Addresses inside private networks are refused.",
+      "url": "URL",
+      "events": "Events",
+      "submit": "Create webhook"
+    },
+    "secret": {
+      "title": "Webhook created",
+      "text": "Copy the signing secret now: this is the only time it is shown. The receiver uses it to check the X-WooDoo-Signature header.",
+      "label": "Signing secret",
+      "copy": "Copy",
+      "copied": "Secret copied.",
+      "copyFailed": "Could not copy: select the secret and copy it by hand.",
+      "done": "Done"
+    },
+    "log": {
+      "title": "Delivery log",
+      "empty": "Nothing has been sent yet.",
+      "columns": {
+        "event": "Event",
+        "url": "URL",
+        "status": "Status",
+        "attempts": "Attempts",
+        "last": "Last attempt",
+        "answer": "Answer",
+        "actions": "Actions"
+      },
+      "status": {
+        "pending": "Pending",
+        "delivered": "Delivered",
+        "failed": "Failed"
+      },
+      "retry": "Retry",
+      "retryLabel": "Retry the delivery of {event}"
+    },
+    "deliveryErrors": {
+      "invalid": "invalid URL",
+      "not_https": "not https",
+      "credentials": "user or password in the URL",
+      "blocked_address": "private or reserved address",
+      "timeout": "no answer within 5 s",
+      "connection_failed": "connection failed",
+      "redirect_not_followed": "redirect (not followed)",
+      "http_error": "error answer",
+      "secret_unreadable": "secret unreadable (encryption key changed)"
+    },
+    "errors": {
+      "forbidden": "Only administrators manage webhooks.",
+      "url": "Enter the receiver's https URL.",
+      "events": "Choose at least one event.",
+      "invalid": "This is not a valid URL.",
+      "not_https": "The URL must start with https://.",
+      "credentials": "Leave the user and password out of the URL.",
+      "blocked_address": "This address points to a private, local or reserved network: webhooks only go to public addresses.",
+      "unresolved": "The host of this URL could not be found.",
+      "notFound": "The webhook or delivery does not exist any more."
+    }
   }
 }

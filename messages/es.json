@@ -834,6 +834,10 @@
       "accessKeys": {
         "title": "Claves de acceso",
         "description": "Conecta tu IA (MCP) u otros programas (API REST)."
+      },
+      "webhooks": {
+        "title": "Webhooks",
+        "description": "Envía eventos a otras aplicaciones."
       }
     },
     "profile": {
@@ -1345,5 +1349,92 @@
     "yes": "Sí",
     "readOnly": "solo lectura",
     "custom": "campo personalizado"
+  },
+  "webhooks": {
+    "title": "Webhooks",
+    "description": "Envía los eventos del negocio que elijas (un pedido confirmado, una factura emitida…) a otra aplicación. Cada envío va firmado con el secreto del webhook.",
+    "new": "Nuevo webhook",
+    "listLabel": "Webhooks",
+    "empty": {
+      "title": "Aún no hay webhooks",
+      "text": "Crea uno para enviar eventos a otra aplicación."
+    },
+    "status": {
+      "active": "Activo",
+      "inactive": "Desactivado"
+    },
+    "created": "Creado {date}",
+    "activate": "Activar",
+    "deactivate": "Desactivar",
+    "activateLabel": "Activar el webhook {url}",
+    "deactivateLabel": "Desactivar el webhook {url}",
+    "delete": "Eliminar",
+    "deleteLabel": "Eliminar el webhook {url}",
+    "deleteTitle": "¿Eliminar este webhook?",
+    "deleteText": "{url} no recibirá más eventos y su registro de envíos también se elimina. No se puede deshacer.",
+    "deleteConfirm": "Eliminar webhook",
+    "cancel": "Cancelar",
+    "activated": "Webhook activado.",
+    "deactivated": "Webhook desactivado: no se envía nada hasta que lo actives de nuevo.",
+    "deleted": "Webhook eliminado.",
+    "retried": "El envío se vuelve a intentar en la próxima ejecución.",
+    "create": {
+      "title": "Nuevo webhook",
+      "description": "Una dirección https de la aplicación que recibe y los eventos que le llegan. Se rechazan las direcciones de redes privadas.",
+      "url": "URL",
+      "events": "Eventos",
+      "submit": "Crear webhook"
+    },
+    "secret": {
+      "title": "Webhook creado",
+      "text": "Copia ahora el secreto de firma: es la única vez que se muestra. El receptor lo usa para comprobar la cabecera X-WooDoo-Signature.",
+      "label": "Secreto de firma",
+      "copy": "Copiar",
+      "copied": "Secreto copiado.",
+      "copyFailed": "No se pudo copiar: selecciona el secreto y cópialo a mano.",
+      "done": "Hecho"
+    },
+    "log": {
+      "title": "Registro de envíos",
+      "empty": "Todavía no se ha enviado nada.",
+      "columns": {
+        "event": "Evento",
+        "url": "URL",
+        "status": "Estado",
+        "attempts": "Intentos",
+        "last": "Último intento",
+        "answer": "Respuesta",
+        "actions": "Acciones"
+      },
+      "status": {
+        "pending": "Pendiente",
+        "delivered": "Entregado",
+        "failed": "Fallido"
+      },
+      "retry": "Reintentar",
+      "retryLabel": "Reintentar el envío de {event}"
+    },
+    "deliveryErrors": {
+      "invalid": "URL no válida",
+      "not_https": "no es https",
+      "credentials": "usuario o contraseña en la URL",
+      "blocked_address": "dirección privada o reservada",
+      "timeout": "sin respuesta en 5 s",
+      "connection_failed": "fallo de conexión",
+      "redirect_not_followed": "redirección (no se sigue)",
+      "http_error": "respuesta de error",
+      "secret_unreadable": "secreto ilegible (cambió la clave de cifrado)"
+    },
+    "errors": {
+      "forbidden": "Solo los administradores gestionan los webhooks.",
+      "url": "Escribe la URL https del receptor.",
+      "events": "Elige al menos un evento.",
+      "invalid": "No es una URL válida.",
+      "not_https": "La URL debe empezar por https://.",
+      "credentials": "Quita el usuario y la contraseña de la URL.",
+      "blocked_address": "Esta dirección apunta a una red privada, local o reservada: los webhooks solo van a direcciones públicas.",
+      "unresolved": "No se encuentra el servidor de esta URL.",
+      "notFound": "El webhook o el envío ya no existe."
+    }
   }
 }

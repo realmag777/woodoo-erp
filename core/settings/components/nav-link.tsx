@@ -17,6 +17,7 @@ import {
   SlidersHorizontal,
   User,
   Users,
+  Webhook,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -36,6 +37,7 @@ const icons: Record<SettingsIcon, typeof User> = {
   blocks: Blocks,
   history: History,
   key: KeyRound,
+  webhook: Webhook,
 };
 
 const focusRing =

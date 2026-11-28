@@ -101,6 +101,7 @@ export const corePages: readonly string[] = [
   "/settings/profile",
   "/settings/taxes",
   "/settings/users",
+  "/settings/webhooks",
 ];
 
 /**

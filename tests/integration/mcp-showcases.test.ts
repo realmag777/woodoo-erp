@@ -298,6 +298,18 @@ describe.skipIf(skipDb)("MCP showcases", () => {
     expect(long.body.error?.issues?.[0]?.field).toBe("reference");
   });
 
+  it("refuses confirming an order at preview when the key may not read the stock", async () => {
+    const client = await connect({
+      models: { "sales.order": "write", "sales.order_line": "write", "crm.contact": "read" },
+      tools: { sales_order_confirm: true },
+    });
+    const refused = await callTool(client, "sales_order_confirm", {
+      order_id: "5a1f0000-0000-4000-8000-000000000003",
+    });
+    expect(refused.body.error?.code).toBe("forbidden");
+    expect(refused.body.error?.message).toContain("Stock moves (inventory.stock_move)");
+  });
+
   it("adjusts stock with a reason, and undoes it with the opposite move", async () => {
     const client = await connect(everything());
     const adjust = await callTool(client, "inventory_stock_adjust", {

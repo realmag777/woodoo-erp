@@ -330,6 +330,12 @@ const settingsScreens: Screen[] = [
   { name: "custom fields", path: "/settings/custom-fields", heading: s.customFields.title },
   { name: "modules", path: "/settings/modules", heading: s.modules.title },
   {
+    name: "webhooks",
+    path: "/settings/webhooks",
+    heading: es.webhooks.title,
+    actions: (page) => [button(page, es.webhooks.new)],
+  },
+  {
     name: "audit log",
     path: "/settings/audit",
     heading: s.audit.title,

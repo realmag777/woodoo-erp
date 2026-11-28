@@ -24,6 +24,13 @@ import { LINE_SUBJECT, ORDER_SUBJECT } from "./models";
 import { previewCancel, previewConfirm } from "./orders";
 
 const write = { subject: ORDER_SUBJECT, level: "write" } as const;
+// What inventory reads when an order is confirmed or cancelled — the products and their stock
+// moves (by subject: no import of the other module's files).
+const PRODUCTS = "inventory.product";
+const stockRights = [
+  { subject: "inventory.stock_move", level: "read" },
+  { subject: PRODUCTS, level: "read" },
+] as const;
 const MAX_LINES = 100;
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -98,6 +105,10 @@ const quotationCreate: McpToolDefinition = {
     additionalProperties: false,
   },
   permission: write,
+  needs: [
+    { subject: LINE_SUBJECT, level: "write" },
+    { subject: PRODUCTS, level: "read" },
+  ],
   write: true,
   async run({ engine, actor }, input) {
     const args = quotationArgs.parse(input);
@@ -250,9 +261,12 @@ const orderConfirm: McpToolDefinition = {
     "Preview confirming a quotation (draft or sent, with lines) as an order: it reserves the " +
     "stock of its product lines. The side_effects list the stock impact per product " +
     '(available now → after); a negative availability is flagged "below zero" — tell the user ' +
-    "before applying. Nothing is written until apply with the confirmation_token and count.",
+    "before applying. Nothing is written until apply with the confirmation_token and count. " +
+    "The key also needs read on products and stock moves.",
   inputSchema: orderSchema,
   permission: write,
+  // Inventory reserves the stock in the same operation.
+  needs: stockRights,
   write: true,
   async run({ engine, actor }, input) {
     const args = orderArgs.parse(input);
@@ -270,9 +284,11 @@ const orderCancel: McpToolDefinition = {
   description:
     "Preview cancelling an order or quotation; a confirmed order's reserved stock is released. " +
     "Refused once the order has an invoice. Nothing is written until apply with the " +
-    "confirmation_token and count; undo takes it back.",
+    "confirmation_token and count; undo takes it back. The key also needs read on products " +
+    "and stock moves.",
   inputSchema: orderSchema,
   permission: write,
+  needs: stockRights,
   write: true,
   async run({ engine, actor }, input) {
     const args = orderArgs.parse(input);

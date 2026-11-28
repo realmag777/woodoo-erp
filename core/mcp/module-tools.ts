@@ -33,6 +33,15 @@ const definitionSchema = z.object({
     })
     .optional(),
   write: z.boolean(),
+  needs: z
+    .array(
+      z.strictObject({
+        subject: z.string().max(64),
+        level: z.enum(permissionLevels).exclude(["none"]),
+      }),
+    )
+    .max(20)
+    .optional(),
   run: z.custom<McpToolDefinition["run"]>((value) => typeof value === "function"),
 });
 
@@ -119,6 +128,29 @@ export async function usableModuleTools(
   return usable;
 }
 
+/**
+ * Refuses, before any preview, an action the actor lacks a needed right for (e.g. a key that
+ * confirms orders without read on stock moves): a clear refusal naming the model and level,
+ * instead of a failure later. Models of a disabled module are not touched, so not asked for.
+ */
+export async function requireActionNeeds(
+  engine: Engine,
+  actor: Actor,
+  tool: Pick<McpToolDefinition, "needs">,
+  context: ViewContext,
+): Promise<void> {
+  for (const { subject, level } of tool.needs ?? []) {
+    if (!engine.isAvailable(subject) || (await can(actor, subject, level))) continue;
+    const definition = engine.models.get(subject);
+    const name = definition ? `${context.label(definition.label.plural)} (${subject})` : subject;
+    throw new ToolRefusal(
+      "forbidden",
+      `This action also needs ${level} on ${name}, which this access key does not have: give ` +
+        "the key that level, or let a person do it in WooDoo.",
+    );
+  }
+}
+
 /** The module tools this actor may use, bound to the actor. */
 export async function moduleTools(
   engine: Engine,
@@ -136,6 +168,7 @@ export async function moduleTools(
       inputSchema: tool.inputSchema,
       readOnly: true,
       async run(input) {
+        await requireActionNeeds(engine, actor, tool, context);
         const output = await tool.run({ engine, actor }, input);
         if (output.kind === "preview") {
           return previewAnswer(

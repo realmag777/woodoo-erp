@@ -453,6 +453,20 @@ describe.skipIf(skipDb)("REST API", () => {
       expectError(await rest("GET", "/bulk/preview", { key: bulk }), 405, "method_not_allowed");
     });
 
+    it("refuses a module action at preview when the key lacks a right it needs (8a review)", async () => {
+      const salesOnly = await key(admin, {
+        models: { "sales.order": "write", "sales.order_line": "write", [CONTACT]: "read" },
+        tools: { sales_order_confirm: true },
+      });
+      // The seed's sent quotation: refused before anything is previewed or written.
+      const refused = await rest("POST", "/actions/sales_order_confirm", {
+        key: salesOnly,
+        body: { order_id: "5a1f0000-0000-4000-8000-000000000003" },
+      });
+      expectError(refused, 403, "forbidden");
+      expect(refused.body.error?.message).toContain("inventory.stock_move");
+    });
+
     it("previews a module action the key names, and hides the others", async () => {
       const allowed = await key(admin, {
         models: { "inventory.product": "read", "inventory.stock_move": "write" },

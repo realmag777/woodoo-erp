@@ -50,6 +50,7 @@ export const systemJobs = [
   "record-image-store",
   "record-image-read",
   "uploads-cleanup",
+  "webhooks-deliver",
 ] as const;
 export type SystemJob = (typeof systemJobs)[number];
 

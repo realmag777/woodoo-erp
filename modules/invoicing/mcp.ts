@@ -14,7 +14,12 @@ import { documentTotals } from "@/modules/sales/api";
 
 import { previewFromOrder } from "./invoices";
 import { paymentMethods } from "./lib/status";
-import { INVOICE_SUBJECT, PAYMENT_REFERENCE_MAX, PAYMENT_SUBJECT } from "./models";
+import {
+  INVOICE_LINE_SUBJECT,
+  INVOICE_SUBJECT,
+  PAYMENT_REFERENCE_MAX,
+  PAYMENT_SUBJECT,
+} from "./models";
 import { previewPayment } from "./payments";
 
 const fromOrder: McpToolDefinition = {
@@ -33,6 +38,7 @@ const fromOrder: McpToolDefinition = {
     additionalProperties: false,
   },
   permission: { subject: INVOICE_SUBJECT, level: "write" },
+  needs: [{ subject: INVOICE_LINE_SUBJECT, level: "write" }],
   write: true,
   async run({ engine, actor }, input) {
     const { order_id } = z.strictObject({ order_id: z.uuid() }).parse(input);

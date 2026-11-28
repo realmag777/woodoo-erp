@@ -753,4 +753,31 @@ excluded, side_effects }` (`gateway/preview.ts`, shared with MCP's answers);
 - `gateway/`: what MCP and REST share besides the core services — `preview.ts` (the content of
   a preview), `bulk.ts` (a bulk request checked and previewed), `refusal.ts` (`ToolRefusal`).
 
+## Webhooks (stage 8b)
+
+- Database (`supabase/migrations/20261211120000_core_webhooks.sql`): `app.core_webhooks` (URL,
+  events, the signing secret encrypted by the app, active) and `app.core_webhook_deliveries` (one
+  per webhook and outbox event: status `pending` / `delivered` / `failed`, attempts, next attempt,
+  last answer code, time and error code). Configuration like access keys: not operations of the
+  history; RLS lets a person with `settings` (in person, never a key) manage webhooks and read the
+  log; the secret column has no grant to read it; `app.webhook_delivery_retry` is the only write a
+  person makes to a delivery (a failed one back to pending).
+- `webhooks/` — `secret.ts` (`whsec_` secrets, AES-256-GCM with `WEBHOOK_SECRET_KEY`, the signature
+  `X-WooDoo-Signature: t=<ts>,v1=<hex HMAC-SHA256 of "t.body">`), `ssrf.ts` (blocked ranges with
+  `net.BlockList`, IPv4 in IPv6 included; `urlProblem`; `vettedAddresses` / `safeLookup`: every
+  resolved address checked inside the HTTP agent's own lookup, so the socket connects to what was
+  checked; `WEBHOOK_ALLOW_HOSTS` outside production only), `send.ts` (node http(s), 5 s, 64 KB, no
+  redirects), `schedule.ts` (1 min, 5 min, 30 min, 2 h, 12 h, then failed), `deliver.ts` (system job
+  `webhooks-deliver`: fan-out from the outbox to subscribed active webhooks, claim with a 10 min
+  lease, sign, send, record), `http.ts` (`/api/internal/webhooks/deliver`, header
+  `x-woodoo-delivery-secret` = `WEBHOOK_DELIVERY_SECRET`, off without it), `service.ts` (the page:
+  list, create — URL and every address checked, events from `modules.webhookEvents()`, the secret
+  answered once —, activate / deactivate, delete, retry), `components/webhooks-manager.tsx`.
+- Settings section `/settings/webhooks` (`settings` capability); `npm run webhooks:deliver` runs one
+  delivery locally; the pg_cron job that calls the route is stage 10.
+- Module actions (carried over from 8a): `McpToolDefinition.needs` lists the rights an action needs
+  besides its permission (read on products and stock moves to confirm or cancel an order); a key
+  without one is refused before the preview, MCP and REST alike (`requireActionNeeds`), naming the
+  model and level.
+
 Core translations live in `messages/` at the repository root.

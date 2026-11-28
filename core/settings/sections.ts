@@ -17,6 +17,7 @@ export const settingsIcons = [
   "blocks",
   "history",
   "key",
+  "webhook",
 ] as const;
 export type SettingsIcon = (typeof settingsIcons)[number];
 
@@ -113,6 +114,16 @@ export const coreSettingsSections: readonly SettingsSection[] = [
     icon: "blocks",
     priority: 70,
     permission: { subject: "modules", level: "write" },
+  },
+  {
+    // Outgoing webhooks (DIRECTRICES 10.5): admins in person, never a key.
+    id: "webhooks",
+    href: "/settings/webhooks",
+    label: "settings.sections.webhooks.title",
+    description: "settings.sections.webhooks.description",
+    icon: "webhook",
+    priority: 75,
+    permission: settingsWrite,
   },
   {
     id: "audit",

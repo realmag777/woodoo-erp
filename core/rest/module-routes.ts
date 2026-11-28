@@ -14,7 +14,7 @@ import type { Actor } from "../db";
 import type { Engine } from "../engine";
 import { httpMethods, type FilterTrace } from "../hooks";
 import { logger } from "../logger";
-import { keyAllows, usableModuleTools } from "../mcp/module-tools";
+import { keyAllows, requireActionNeeds, usableModuleTools } from "../mcp/module-tools";
 import { coreToolNames, reservedToolNames } from "../mcp/toolset";
 import type { McpToolDefinition, McpToolOutput } from "../mcp/types";
 import { MCP_TOOL_NAME } from "../mcp/types";
@@ -198,6 +198,7 @@ export async function runAction(call: ModuleCall, name: string): Promise<Respons
     (candidate) => candidate.name === name,
   );
   if (!action) throw new RestError("not_found");
+  await requireActionNeeds(call.engine, call.actor, action, call.context);
   const output = await action.run(
     { engine: call.engine, actor: call.actor },
     argumentsOf(call.body),
