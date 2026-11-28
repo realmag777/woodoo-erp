@@ -41,3 +41,6 @@ npm-debug.log*
 /e2e/.state/
 # Journal of shared changes of a unit-test run (tests/helpers/shared-state.ts)
 /tests/.state/
+
+# Private drafts (cover letter etc.), never committed
+/outbox/
