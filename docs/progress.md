@@ -95,7 +95,7 @@ Updated: 2026-11-28
 
 ## Next
 
-- Stage 9b: polish walk, ~8 screenshots, final README, fresh-clone check. Then stage 10 deploy readiness (docs/config only).
+- Stage 9b: round 1 Testing FAIL (webhooks delivery-log table wider than its box at 1280); round-2 fix written (uncommitted, in the working tree) but not verified — Docker Desktop degraded, `db:start` fails on the pooler health check. **Resume point:** restart Docker Desktop → `npm run db:start && npm run db:reset` → `E2E_SKIP_PROD=1 npx playwright test e2e/webhooks.spec.ts e2e/layout-smoke.spec.ts --project=desktop --project=mobile --project=tablet` → Testing round 2 (re-check the table + final checks) → commit 9b, tag `stage-9`. Then stage 10 deploy readiness (docs/config only).
 
 ## Process change (2026-11-26)
 

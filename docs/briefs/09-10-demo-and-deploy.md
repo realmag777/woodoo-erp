@@ -41,6 +41,11 @@
 3. Carry-overs from `docs/progress.md` resolved or documented (X-Forwarded-For on Vercel, reset timing with real SMTP, lockout trade-off).
 4. Acceptance: `npm run build` with a production-like env file (fake values) passes; `deploy:check-env` refuses missing/invalid values; docs reviewed by Testing for completeness and correctness against the code; all checks green.
 
+## From 9b review (do in stage 10)
+
+- README "Environment variables" table omits `WEBHOOK_SECRET_KEY`, `WEBHOOK_DELIVERY_SECRET`, `WEBHOOK_ALLOW_HOSTS` (in `.env.example` since 8b): add them, consistent with `docs/deploy.md`.
+- MCP `<model>_update` silently drops unknown keys in `values` (`nothing_to_apply`) where REST answers 422 — refuse with the same field error.
+
 ## Carried over from 3a
 
 - Not-found for unknown or disabled-module paths renders without the shell (root not-found, light theme only). Consider an in-shell 404 with a real status code that follows the theme cookie.
