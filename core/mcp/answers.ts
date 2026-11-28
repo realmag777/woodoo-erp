@@ -11,8 +11,9 @@ import type { PreviewResult, UndoPreviewResult } from "../changes/types";
 import type { Actor } from "../db";
 import type { Engine } from "../engine";
 import { CoreError } from "../errors";
+import { plainParams, previewContent } from "../gateway/preview";
+import { ToolRefusal } from "../gateway/refusal";
 import { logger } from "../logger";
-import type { ModelSchema } from "../models/resolver";
 import { RecordError } from "../records/errors";
 import type { ViewContext } from "../views/format";
 
@@ -29,16 +30,8 @@ export function dataAnswer(data: unknown, meta: Answer = {}): Answer {
   return { ...meta, note: DATA_NOTE, data };
 }
 
-/** A refusal the tool reports to the client (isError). */
-export class ToolRefusal extends Error {
-  constructor(
-    readonly code: string,
-    message: string,
-    readonly issues?: readonly { readonly field: string; readonly message: string }[],
-  ) {
-    super(message);
-  }
-}
+/** A refusal the tool reports to the client (isError); shared with REST. */
+export { ToolRefusal };
 
 export interface ErrorAnswer {
   readonly error: {
@@ -46,15 +39,6 @@ export interface ErrorAnswer {
     readonly message: string;
     readonly issues?: readonly { readonly field: string; readonly message: string }[];
   };
-}
-
-function plainParams(params: Readonly<Record<string, unknown>>): Record<string, string | number> {
-  return Object.fromEntries(
-    Object.entries(params).filter(
-      (entry): entry is [string, string | number] =>
-        typeof entry[1] === "string" || typeof entry[1] === "number",
-    ),
-  );
 }
 
 /** The one error shape of every tool (2.5): code + message (+ field issues), nothing else. */
@@ -104,72 +88,6 @@ export function errorAnswer(error: unknown, context: ViewContext): ErrorAnswer {
   };
 }
 
-/** Field keys by stored column, for the subjects of a preview (visible fields only). */
-async function columnKeys(
-  engine: Engine,
-  actor: Actor,
-  subjects: readonly string[],
-): Promise<Map<string, ModelSchema | null>> {
-  const schemas = new Map<string, ModelSchema | null>();
-  for (const subject of subjects) {
-    schemas.set(
-      subject,
-      engine.models.get(subject)
-        ? await engine.resolver.getModelSchema(subject, actor).catch(() => null)
-        : null,
-    );
-  }
-  return schemas;
-}
-
-interface ChangeView {
-  readonly field: string;
-  readonly before: unknown;
-  readonly after: unknown;
-}
-
-/**
- * A planned change by field key: columns become their field's key, `custom` becomes one change
- * per custom key, and a column the actor may not see (`visibleTo`) is left out. Subjects without
- * a model (custom field definitions) keep their column names.
- */
-function changesByField(
-  schema: ModelSchema | null,
-  changes: readonly { field: string; before: unknown; after: unknown }[],
-): ChangeView[] {
-  const views: ChangeView[] = [];
-  for (const change of changes) {
-    if (!schema) {
-      views.push(change);
-      continue;
-    }
-    if (change.field === "custom") {
-      const before = (change.before ?? {}) as Record<string, unknown>;
-      const after = (change.after ?? {}) as Record<string, unknown>;
-      for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
-        if (!schema.field(key)) continue;
-        if (JSON.stringify(before[key] ?? null) === JSON.stringify(after[key] ?? null)) continue;
-        views.push({ field: key, before: before[key] ?? null, after: after[key] ?? null });
-      }
-      continue;
-    }
-    if (change.field === "deleted_at") {
-      views.push({
-        field: "deleted",
-        before: change.before !== null,
-        after: change.after !== null,
-      });
-      continue;
-    }
-    const field = schema.fields.find(
-      (candidate) =>
-        candidate.storage.kind === "column" && candidate.storage.column === change.field,
-    );
-    if (field) views.push({ field: field.key, before: change.before, after: change.after });
-  }
-  return views;
-}
-
 /**
  * The answer of every write tool (6.3): what would change, what is left out and why, side
  * effects, and the token with the exact count `apply` needs. Nothing is written yet.
@@ -183,65 +101,27 @@ export async function previewAnswer(
   /** What the tool adds to the preview in its own words (lines and totals…): data too. */
   summary?: unknown,
 ): Promise<Answer> {
-  const subjects = [
-    ...new Set([...preview.items, ...preview.excluded].map((item) => item.subject)),
-  ];
-  const schemas = await columnKeys(engine, actor, subjects);
-  const records = preview.items.map((item) => ({
-    model: item.subject,
-    action: item.op,
-    id: item.id,
-    ...(item.title ? { title: item.title } : {}),
-    changes: changesByField(schemas.get(item.subject) ?? null, item.changes),
-    ...(item.changedSinceLoaded ? { changed_since_loaded: true } : {}),
-  }));
-  const excluded = preview.excluded.map((item) => ({
-    model: item.subject,
-    id: item.id,
-    reason: item.reason,
-    message: context.t(item.messageKey, plainParams(item.params ?? {})),
-    ...(item.issues && item.issues.length > 0
-      ? {
-          issues: item.issues.map((issue) => ({
-            field: issue.field,
-            message: context.t(issue.messageKey, plainParams(issue.params ?? {})),
-          })),
-        }
-      : {}),
-  }));
-  const sideEffects = preview.sideEffects.map((effect) =>
-    context.t(effect.messageKey, plainParams(effect.params ?? {})),
-  );
-  const overwrites =
-    "overwrites" in preview
-      ? preview.overwrites.map((warning) => ({
-          model: warning.subject,
-          id: warning.recordId,
-          ...(warning.title ? { title: warning.title } : {}),
-          fields: warning.fields,
-        }))
-      : [];
-  const ready = preview.token !== null && preview.count > 0;
+  const content = await previewContent(engine, actor, preview, context);
   return dataAnswer(
     {
       ...(summary === undefined ? {} : { summary }),
-      records,
-      excluded,
-      side_effects: sideEffects,
-      ...(overwrites.length > 0 ? { later_changes_overwritten: overwrites } : {}),
+      records: content.records,
+      excluded: content.excluded,
+      side_effects: content.sideEffects,
+      ...(content.overwrites.length > 0 ? { later_changes_overwritten: content.overwrites } : {}),
     },
     {
       ...meta,
-      status: ready ? "preview" : "nothing_to_apply",
+      status: content.ready ? "preview" : "nothing_to_apply",
       applied: false,
-      ...(ready
+      ...(content.ready
         ? {
-            confirmation_token: preview.token,
-            count: preview.count,
-            expires_at: preview.expiresAt?.toISOString() ?? null,
+            confirmation_token: content.token,
+            count: content.count,
+            expires_at: content.expiresAt,
             next_step:
               `Nothing has changed yet. Show this preview to the user. Only after the user ` +
-              `confirms, call apply with this confirmation_token and count ${preview.count}. ` +
+              `confirms, call apply with this confirmation_token and count ${content.count}. ` +
               `The token is single-use and expires at expires_at.`,
           }
         : {

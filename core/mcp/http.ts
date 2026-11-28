@@ -8,7 +8,7 @@ import "server-only";
 
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 
-import { clientIp } from "../auth/request";
+import { bearerToken, clientIp } from "../auth/request";
 import type { Actor } from "../db";
 import type { Engine } from "../engine";
 import { verifyKey } from "../keys";
@@ -71,11 +71,8 @@ export function rpcError(code: GatewayErrorCode, headers: Record<string, string>
   );
 }
 
-/** The bearer token of the request, or null. */
-export function bearerToken(request: Request): string | null {
-  const match = /^Bearer\s+(\S{1,200})$/i.exec(request.headers.get("authorization")?.trim() ?? "");
-  return match?.[1] ?? null;
-}
+/** The bearer token of the request, or null (shared with REST). */
+export { bearerToken };
 
 type Authentication = { readonly actor: Actor } | { readonly refused: Response };
 

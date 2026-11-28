@@ -14,7 +14,7 @@ export {
   exclusionMessageKeys,
   type ChangeErrorCode,
 } from "./errors";
-export { MAX_CHANGE_ITEMS, RESERVED_KINDS } from "./schema";
+export { GENERIC_KINDS, MAX_CHANGE_ITEMS } from "./schema";
 export type {
   ApplyResult,
   ChangeItemInput,

@@ -39,7 +39,14 @@ describe.skipIf(skipDb)("access keys page", () => {
   });
 
   it("offers the role's models up to its level and its capabilities, never admin subjects", async () => {
-    const data = await accessKeysPageData(engine, warehouse.actor, endpoint, context, modules);
+    const data = await accessKeysPageData(
+      engine,
+      warehouse.actor,
+      "mcp",
+      endpoint,
+      context,
+      modules,
+    );
     expect(data).toMatchObject({ type: "mcp", endpoint, keys: [] });
     const subjects = data?.models.map((model) => model.subject) ?? [];
     expect(subjects).toContain("inventory.product");
@@ -49,7 +56,7 @@ describe.skipIf(skipDb)("access keys page", () => {
       "bulk",
       "undo",
     ]);
-    const admins = await accessKeysPageData(engine, admin.actor, endpoint, context, modules);
+    const admins = await accessKeysPageData(engine, admin.actor, "mcp", endpoint, context, modules);
     expect(admins?.models.every((model) => model.max === "delete")).toBe(true);
     expect(admins?.capabilities.map((capability) => capability.name)).toContain("custom_fields");
     // Every module tool (6, stage 7b) for the admin; none of the write tools for a reader.
@@ -57,7 +64,14 @@ describe.skipIf(skipDb)("access keys page", () => {
   });
 
   it("creates a key within the role, shows the plaintext once, lists only its prefix", async () => {
-    const data = await accessKeysPageData(engine, warehouse.actor, endpoint, context, modules);
+    const data = await accessKeysPageData(
+      engine,
+      warehouse.actor,
+      "mcp",
+      endpoint,
+      context,
+      modules,
+    );
     const preset = presetMap("write", data?.models ?? [], data?.capabilities ?? []);
     const created = await createKeyForView(
       engine,
@@ -70,7 +84,14 @@ describe.skipIf(skipDb)("access keys page", () => {
     const plaintext = created.status === "created" ? created.plaintext : "";
     expect(plaintext).toMatch(/^wd_mcp_/);
 
-    const after = await accessKeysPageData(engine, warehouse.actor, endpoint, context, modules);
+    const after = await accessKeysPageData(
+      engine,
+      warehouse.actor,
+      "mcp",
+      endpoint,
+      context,
+      modules,
+    );
     const row = after?.keys.find((key) => key.name === "Almacén IA");
     expect(row).toMatchObject({ status: "active", lastUsed: null });
     expect(plaintext.startsWith(row?.prefix.replace("…", "") ?? "x")).toBe(true);
@@ -80,7 +101,14 @@ describe.skipIf(skipDb)("access keys page", () => {
       status: "revoked",
       message: "keys.revoked",
     });
-    const revoked = await accessKeysPageData(engine, warehouse.actor, endpoint, context, modules);
+    const revoked = await accessKeysPageData(
+      engine,
+      warehouse.actor,
+      "mcp",
+      endpoint,
+      context,
+      modules,
+    );
     expect(revoked?.keys.find((key) => key.id === row?.id)?.status).toBe("revoked");
     expect((await revokeKeyForView(warehouse.actor, row?.id, context)).status).toBe("error");
     expect((await revokeKeyForView(admin.actor, 42, context)).status).toBe("error");
@@ -164,6 +192,38 @@ describe.skipIf(skipDb)("access keys page", () => {
       keyId: admin.userId,
       keyName: "x",
     };
-    expect(await accessKeysPageData(engine, agent, endpoint, context, modules)).toBeNull();
+    expect(await accessKeysPageData(engine, agent, "mcp", endpoint, context, modules)).toBeNull();
+  });
+
+  it("lists and creates REST keys apart from MCP keys, with the same presets (stage 8a)", async () => {
+    const rest = "http://127.0.0.1:3300/api/v1";
+    const data = await accessKeysPageData(engine, admin.actor, "rest", rest, context, modules);
+    expect(data).toMatchObject({ type: "rest", endpoint: rest });
+    // The module actions are REST actions too (no module route yet).
+    expect(data?.moduleTools).toBe(6);
+    const created = await createKeyForView(
+      engine,
+      admin.actor,
+      { type: "rest", name: "ERP REST", ...presetMap("read", data?.models ?? [], []) },
+      context,
+      modules,
+    );
+    expect(created.status).toBe("created");
+    expect(created.status === "created" ? created.plaintext : "").toMatch(/^wd_rest_/);
+    const restKeys = await accessKeysPageData(engine, admin.actor, "rest", rest, context, modules);
+    expect(restKeys?.keys.map((key) => key.name)).toContain("ERP REST");
+    const mcpKeys = await accessKeysPageData(
+      engine,
+      admin.actor,
+      "mcp",
+      endpoint,
+      context,
+      modules,
+    );
+    expect(mcpKeys?.keys.map((key) => key.name)).not.toContain("ERP REST");
+    expect(
+      (await createKeyForView(engine, admin.actor, { type: "ftp", name: "x" }, context, modules))
+        .status,
+    ).toBe("error");
   });
 });

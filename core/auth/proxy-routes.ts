@@ -24,7 +24,13 @@ export type ProxyAnswer =
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Pages a guest may open, by exact path (any query string). */
-export const publicPages: readonly string[] = ["/login", "/forgot-password", "/reset-password"];
+export const publicPages: readonly string[] = [
+  "/login",
+  "/forgot-password",
+  "/reset-password",
+  // The REST API documentation (DIRECTRICES 10.6): the public shape for guests.
+  "/api/docs",
+];
 
 /**
  * Path prefixes a guest may request: route handlers that authenticate themselves (`/api/`, and

@@ -20,7 +20,7 @@ export const fixtureBeta = defineModule({
   ],
   slots: ["app.menu", "dashboard.widgets", "record.fixture_thing.actions"],
   mcpTools: ["fixture_beta_list"],
-  restRoutes: [{ method: "GET", path: "/fixture-beta/items" }],
+  restRoutes: [{ method: "GET", path: "/fixture_beta/items" }],
   webhookEvents: ["fixture_beta.done"],
   register(ctx) {
     ctx.addAction("fixture_alpha.ping", (log) => {
@@ -46,7 +46,14 @@ export const fixtureBeta = defineModule({
     ]);
     ctx.addFilter("rest.routes", (routes) => [
       ...routes,
-      { method: "GET", path: "/fixture-beta/items" },
+      {
+        method: "GET",
+        path: "/fixture_beta/items",
+        name: "fixture_beta_items",
+        description: "List the fixture's items. Read-only.",
+        write: false,
+        run: async () => ({ kind: "data", data: { items: ["uno", "dos"] } }),
+      },
     ]);
     ctx.addFilter("timeline.entries", (entries, target) => [
       ...entries,

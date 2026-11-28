@@ -287,6 +287,15 @@ describe.skipIf(skipDb)("MCP showcases", () => {
       method: "transfer",
     });
     expect(payment.body.error?.code).toBe("invalid");
+    // The reference has the table's limit (100), stated in the tool's schema (carried over).
+    const long = await callTool(client, "invoicing_payment_register", {
+      invoice_id: invoice.body.invoice_id,
+      amount: 100,
+      method: "transfer",
+      reference: "R".repeat(101),
+    });
+    expect(long.body.error).toMatchObject({ code: "invalid_input" });
+    expect(long.body.error?.issues?.[0]?.field).toBe("reference");
   });
 
   it("adjusts stock with a reason, and undoes it with the opposite move", async () => {

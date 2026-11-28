@@ -459,9 +459,10 @@ describe.skipIf(skipDb)("change-set engine", () => {
         items: [update(id, { qty: 2 })],
       }),
     ).rejects.toMatchObject({ code: "invalid_change_set", params: { issues: ["kind"] } });
-    // Reserved kinds come only from their own path: undo from previewUndo, custom_field from
-    // the custom field service (it carries the custom_fields capability instead of bulk).
-    for (const reserved of ["undo", "custom_field"]) {
+    // Other kinds come only from their own path: undo from previewUndo, custom_field from the
+    // custom field service (it carries the custom_fields capability instead of bulk), a module's
+    // own kind (registered, and allowed to write serviceOnly fields) from previewPlan.
+    for (const reserved of ["undo", "custom_field", "sales_confirm", "inventory_adjust"]) {
       await expect(
         engine.preview(manager.actor, {
           subject: model.subject,

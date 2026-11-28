@@ -708,4 +708,49 @@ wd_mcp_…` → `verifyKey(…, "mcp")` → actor `agent` (key name); a missing,
   them with one switch ("Acciones de los módulos", on in the read-and-write and role presets): a
   key then names every module tool whose permission its owner has.
 
+- Carried over from the 7b review: `changes.preview` takes only the generic kinds `save` and `bulk`
+  (`GENERIC_KINDS`); a module's own kind (which may write `serviceOnly` fields) goes through
+  `previewPlan` only (`ServicePlanInput.unchangedOnly` added), so no MCP or REST input can pass
+  one. The payment reference has the table's limit (`PAYMENT_REFERENCE_MAX`, 100) in the tool.
+
+## REST API (stage 8a)
+
+- `/api/v1/[...path]` (`app/api/v1/[...path]/route.ts` → `rest/http.ts`): `Authorization: Bearer
+wd_rest_…` → `verifyKey(…, "rest")` → actor `integration` (key name in the audit). Any other
+  credential — none, cookies only, an MCP key, a revoked, expired or disabled key — gets the same
+  401 (`rest/auth.ts`); failed attempts per client IP (20 / 5 min), 600 requests per key and
+  minute with `RateLimit-Limit/Remaining/Reset` on every answer and 429 past the limit
+  (`rate-limit` `rateLimitState` on `app.rate_limit_take`, migration
+  `20261210120000_core_rest_rate_limits.sql`: the sliding estimate moved into
+  `app.rate_limit_estimate_at`, `rate_limit_hit_at` answers as before). Bodies: JSON, 1 MB.
+- Generated endpoints (`rest/models.ts`) for every model a key may carry (`toolModels`, path from
+  `restPath` + the definition's `plural`): list (`q`, `filter[field][op]=value` — `filter[field]`
+  is the type's equality — one `sort`, `page`, `per_page` ≤ 100, `Link` header), get (`ETag` =
+  version), create, update (only the fields given; `If-Match` → stale check, 409), soft delete.
+  Reads through the data service, writes through the record service: **a single-record write
+  applies directly as one operation** (kind `save`), undoable. A body key that is not a field the
+  actor sees is refused (422); `serviceWrites` models and generic writes a model does not take
+  answer 405; a collection `PATCH`/`DELETE` answers `preview_required`.
+- Previewed changes (`rest/operations.ts`): `POST /bulk/preview` (`gateway/bulk.ts`, shared with
+  MCP's `bulk_preview`), `POST /actions/<name>` (the module MCP tools the key names —
+  `usableModuleTools`), `POST /operations/<id>/undo`; each answers `{ token, count, items,
+excluded, side_effects }` (`gateway/preview.ts`, shared with MCP's answers);
+  `POST /operations/apply` `{ token, count }` commits.
+- Module routes (`rest/module-routes.ts`, `rest/types.ts`): the filter `rest.routes` takes
+  `RestRouteDefinition`s (method, path under `/<module id>/` with `:param` segments, a key-map
+  name, English description, permission, `write`, `run`), checked against the owner's manifest
+  `restRoutes` (`RestRouteDeclaration`); a key uses one when its map names it. No module adds one
+  yet (the fixture module does). Generated endpoints win over a module route of the same shape.
+- Errors (`rest/errors.ts`): `{ error: { code, message, details? } }`, stable codes with their
+  status (`restErrorStatus`), English messages from the catalogs, never SQL or a stack trace.
+- OpenAPI 3.1 (`rest/openapi.ts`) at `/api/v1/openapi.json`, per request: the key's own view
+  (models, fields with custom ones, actions, routes, bulk and undo when it has them) or, without a
+  key, the public shape (built-in fields without `visibleTo`). `/api/docs` (`app/api/docs`, a
+  public page, `rest/docs-view.ts`, `rest/components/api-docs.tsx`) renders it server-side —
+  no script, no inline style — for the signed-in person or a guest.
+- Keys page: `?type=rest` (tabs MCP / REST API on the same component; texts of `keys.rest.*`);
+  the module actions switch also grants module REST routes.
+- `gateway/`: what MCP and REST share besides the core services — `preview.ts` (the content of
+  a preview), `bulk.ts` (a bulk request checked and previewed), `refusal.ts` (`ToolRefusal`).
+
 Core translations live in `messages/` at the repository root.

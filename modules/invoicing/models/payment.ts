@@ -13,6 +13,9 @@ const k = (key: string) => `invoicing.payment.${key}`;
 
 export const PAYMENT_SUBJECT = "invoicing.payment";
 
+/** Longest payment reference (the table's check: 100 characters). */
+export const PAYMENT_REFERENCE_MAX = 100;
+
 export const paymentModel = defineModel({
   subject: PAYMENT_SUBJECT,
   table: "app.invoicing_payments",
@@ -41,7 +44,7 @@ export const paymentModel = defineModel({
       required: true,
       options: paymentMethods.map((method) => ({ value: method, label: k(`methods.${method}`) })),
     },
-    reference: { type: "text", label: k("fields.reference"), max: 100 },
+    reference: { type: "text", label: k("fields.reference"), max: PAYMENT_REFERENCE_MAX },
   },
   list: {
     columns: ["invoice", "payment_date", "method", "amount", "reference"],

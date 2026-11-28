@@ -28,13 +28,13 @@ export interface KeyCapabilityOption {
 }
 
 export interface AccessKeysPageData {
-  readonly type: "mcp";
-  /** Where an MCP client connects. */
+  readonly type: "mcp" | "rest";
+  /** Where an MCP client connects, or the REST API's base address. */
   readonly endpoint: string;
   readonly keys: readonly KeyRowView[];
   readonly models: readonly KeyModelOption[];
   readonly capabilities: readonly KeyCapabilityOption[];
-  /** How many module tools (previewed writes) the person may give a key: all or none. */
+  /** How many module tools or routes (previewed writes) the person may give a key: all or none. */
   readonly moduleTools: number;
 }
 

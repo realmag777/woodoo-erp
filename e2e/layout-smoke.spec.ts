@@ -311,6 +311,12 @@ const settingsScreens: Screen[] = [
     heading: es.keys.title,
     actions: (page) => [button(page, es.keys.new)],
   },
+  {
+    name: "REST keys",
+    path: "/settings/access-keys?type=rest",
+    heading: es.keys.rest.title,
+    actions: (page) => [button(page, es.keys.new)],
+  },
   { name: "company", path: "/settings/company", heading: s.company.title, actions: save },
   { name: "languages", path: "/settings/languages", heading: s.languages.title },
   { name: "taxes", path: "/settings/taxes", heading: s.taxes.title },

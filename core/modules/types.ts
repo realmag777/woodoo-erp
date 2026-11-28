@@ -8,7 +8,7 @@ import type {
   FilterValue,
   HookName,
   HookRegistrar,
-  RestRouteDefinition,
+  RestRouteDeclaration,
 } from "../hooks";
 import type { ModelDefinition } from "../models/types";
 import type { Permission, PermissionLevel } from "../permissions/types";
@@ -199,8 +199,8 @@ export interface ModuleManifest {
   readonly slots?: readonly SlotName[];
   /** Names of the MCP tools it adds through the `mcp.tools` filter. */
   readonly mcpTools?: readonly string[];
-  /** REST routes it adds through the `rest.routes` filter. */
-  readonly restRoutes?: readonly RestRouteDefinition[];
+  /** REST routes it adds through the `rest.routes` filter (core/rest/module-routes.ts). */
+  readonly restRoutes?: readonly RestRouteDeclaration[];
   /** Domain events it emits that integrations may subscribe to (webhooks). */
   readonly webhookEvents?: readonly EventName[];
   readonly permissions?: ModulePermissions;

@@ -30,7 +30,10 @@ export type ChangeItemInput =
 
 export interface ChangeSetInput {
   readonly subject: string;
-  /** Operation kind; default `save` for one item and `bulk` for more. Never `undo`. */
+  /**
+   * Operation kind: `save` (the default for one item) or `bulk` (for more); anything else is
+   * refused. A module's own kind goes through `previewPlan` (changes/schema.ts GENERIC_KINDS).
+   */
   readonly kind?: string;
   readonly summary?: OperationSummary;
   /**

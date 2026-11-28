@@ -1,20 +1,25 @@
 // Generated access-control suite (DIRECTRICES 14.1, 2.3, 2.4): every registered model (the
 // core's, the modules', and a fixture model with every field type) × every role × list, get,
 // create, update, delete, CSV export — through the services, directly in the database under RLS,
-// through the HTTP surface (CSV route handler, form server action) and through MCP (the tools a key
-// with every level gets: key ∩ role = the role, stage 7a) — plus IDOR attempts and
+// through the HTTP surface (CSV route handler, form server action), through MCP (the tools a key
+// with every level gets: key ∩ role = the role, stage 7a) and through REST (the endpoints the same
+// key may use, stage 8a: list, get by id, create, update, delete) — plus IDOR attempts and
 // the custom field definitions of every model (capability + model levels, 2.5). The
 // expectation of each case comes from the model definition (expectedAccess). A last test proves
 // the suite is not vacuous: with one permission default changed in a copy of a definition, the
 // same observations no longer match.
+import { randomUUID } from "node:crypto";
+
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { closeDb, type Actor } from "@/core/db";
 import { createEngine, type Engine } from "@/core/engine";
 import { formatInput } from "@/core/fields/input";
+import { generateKey } from "@/core/keys/format";
 import { toolBase } from "@/core/mcp/model-tools";
 import { mcpTextContext } from "@/core/mcp/text";
 import { createToolset, type Toolset } from "@/core/mcp/toolset";
+import { modelPath, restModels } from "@/core/rest/models";
 import { createMemoryModuleStateStore } from "@/core/modules";
 import type { ModelDefinition } from "@/core/models/types";
 import { keyForbiddenSubjects, roles, type Role } from "@/core/permissions";
@@ -26,10 +31,12 @@ import {
   closeFixtureDb,
   createTestUser,
   deleteTestUsers,
+  fixtureDb,
   insertKey,
   skipDb,
   type TestUser,
 } from "@/tests/helpers/db";
+import { restClient } from "@/tests/helpers/rest";
 
 import {
   actions,
@@ -73,6 +80,10 @@ vi.mock("@/app/_server/engine", () => ({ getEngine: async () => current.engine }
 import { saveRecordAction } from "@/app/_server/record-actions";
 import { GET as exportRoute } from "@/app/api/models/[subject]/export/route";
 
+// A rule the definitions cannot express (14.1): writing pipeline stages also needs the
+// capability crm_pipeline, which no key may carry, so RLS refuses a key's stage update.
+const keyWriteBlocked = new Set(["crm.stage"]);
+
 const isRefusal = (error: unknown) =>
   error instanceof Error &&
   "code" in error &&
@@ -97,6 +108,29 @@ describe.skipIf(skipDb)("generated access-control suite", () => {
   let definitions: ModelDefinition[] = [];
   // MCP: per role, the toolset of a key whose map grants every model and capability.
   const toolsets = new Map<Role, { toolset: Toolset; names: Set<string> }>();
+  // REST: per role, a usable REST key with the same map.
+  const restKeys = new Map<Role, string>();
+
+  async function restKey(role: Role): Promise<string> {
+    let plaintext = restKeys.get(role);
+    if (!plaintext) {
+      const generated = generateKey("rest");
+      const subjects = definitions.map((definition) => definition.subject);
+      const permissions = {
+        models: Object.fromEntries(subjects.map((subject) => [subject, "delete"])),
+        capabilities: { custom_fields: true, bulk: true, undo: true },
+      };
+      const sql = fixtureDb();
+      await sql`
+        insert into app.core_access_keys (user_id, type, name, prefix, secret_hash, permissions)
+        values (${users[role].userId}, 'rest', 'suite', ${generated.prefix},
+          ${generated.secretHash}, ${sql.json(permissions)})
+      `;
+      plaintext = generated.plaintext;
+      restKeys.set(role, plaintext);
+    }
+    return plaintext;
+  }
 
   async function mcpTools(role: Role) {
     let found = toolsets.get(role);
@@ -324,6 +358,51 @@ describe.skipIf(skipDb)("generated access-control suite", () => {
     );
     results.push(record("mcp", "update", has("update"), keyable && expected.update));
     results.push(record("mcp", "delete", has("delete"), keyable && expected.delete));
+
+    // (e) REST: the same key map as a REST key; a model no key may carry has no endpoint at all.
+    // Reads by id give the record only to readers (IDOR); writes are tried so that an allowed one
+    // passes the permission check (key ∩ role) without changing anything: a create with a key
+    // that is no field (422, checked after the permission, so nothing is ever created), an empty
+    // patch of the target (it reads the row for update, so RLS answers too), the delete of an id
+    // that does not exist (404). A refusal is 403, 404 or 405.
+    const rest = restClient(engine);
+    const key = await restKey(role);
+    const path = `/${modelPath(definition)}`;
+    const served = keyable && restModels(engine).has(modelPath(definition));
+    const listed = await rest("GET", path, { key });
+    results.push(record("rest", "list", listed.status === 200, keyable && expected.list));
+    const byId = await rest("GET", `${path}/${fixture.targetId}`, { key });
+    const gotTarget =
+      byId.status === 200 &&
+      (byId.body.data as { id?: string } | undefined)?.id === fixture.targetId;
+    if (!gotTarget) {
+      expect(JSON.stringify(byId.body), `${subject} ${role}: REST refusal`).not.toContain(
+        fixture.targetId,
+      );
+    }
+    results.push(record("rest", "get", gotTarget, keyable && expected.get));
+    const posted = await rest("POST", path, { key, body: { not_a_field: true } });
+    results.push(
+      record(
+        "rest",
+        "create",
+        posted.status === 422,
+        keyable && expected.create && !definition.serviceWrites,
+      ),
+    );
+    const patched = await rest("PATCH", `${path}/${fixture.targetId}`, { key, body: {} });
+    results.push(
+      record(
+        "rest",
+        "update",
+        patched.status === 200,
+        keyable && expected.update && !keyWriteBlocked.has(subject),
+      ),
+    );
+    const deleted = await rest("DELETE", `${path}/${randomUUID()}`, { key });
+    results.push(
+      record("rest", "delete", served && deleted.status === 404, keyable && expected.delete),
+    );
     return results;
   }
 
@@ -355,6 +434,10 @@ describe.skipIf(skipDb)("generated access-control suite", () => {
     const mcp = outcomes.filter((o) => o.surface === "mcp");
     expect(mcp).toHaveLength(definitions.length * roles.length * 5);
     expect(mcp.some((o) => o.actual) && mcp.some((o) => !o.actual)).toBe(true);
+    // …and through REST (no export endpoint: CSV is the web export), given and refused.
+    const restOutcomes = outcomes.filter((o) => o.surface === "rest");
+    expect(restOutcomes).toHaveLength(definitions.length * roles.length * 5);
+    expect(restOutcomes.some((o) => o.actual) && restOutcomes.some((o) => !o.actual)).toBe(true);
     // Both answers occur: the suite is not all-allowed or all-refused.
     expect(outcomes.some((o) => o.actual)).toBe(true);
     expect(outcomes.some((o) => !o.actual)).toBe(true);

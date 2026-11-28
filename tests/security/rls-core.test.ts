@@ -95,6 +95,8 @@ describe.skipIf(skipDb)("row level security on the core tables", () => {
         "default_language",
         "module_states",
         "rate_limit_hit",
+        // The same limiter answered with what is left, for the REST RateLimit-* headers (8a).
+        "rate_limit_take",
       ]);
     });
 

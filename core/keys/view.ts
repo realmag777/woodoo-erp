@@ -1,5 +1,5 @@
-// The server side of the access keys page (DIRECTRICES 2.6, 2.4, 14.9): a person's own MCP keys,
-// what a new key may be given — the models and capabilities the person's role has, up to its
+// The server side of the access keys page (DIRECTRICES 2.6, 2.4, 14.9): a person's own MCP or
+// REST keys, what a new key may be given — the models and capabilities the person's role has, up to its
 // level, never the administration ones —, creating a key (its plaintext answered once) and
 // revoking one. Agents and integrations never manage keys (RLS refuses them too).
 import "server-only";
@@ -10,6 +10,7 @@ import { withActor, type Actor } from "../db";
 import type { Engine } from "../engine";
 import { toolModels } from "../mcp/model-tools";
 import { checkModuleTools } from "../mcp/module-tools";
+import { moduleRoutes } from "../rest/module-routes";
 import { coreToolNames } from "../mcp/toolset";
 import type { ModuleManifest } from "../modules";
 import { can } from "../permissions/can";
@@ -17,6 +18,7 @@ import { permissionLevels, type PermissionLevel } from "../permissions/types";
 import { PermissionError } from "../permissions/errors";
 import type { ViewContext } from "../views/format";
 
+import { accessKeyTypes, type AccessKeyType } from "./format";
 import { createKey, listOwnKeys, revokeKey, type AccessKeyInfo } from "./index";
 import {
   KEY_NAME_MAX,
@@ -43,16 +45,19 @@ function statusOf(key: AccessKeyInfo, now = Date.now()): KeyStatus {
 interface Grantable {
   readonly models: KeyModelOption[];
   readonly capabilities: KeyCapabilityOption[];
-  /** Module tools whose permission the person has. */
+  /** Module tools (and, for REST, module routes) whose permission the person has. */
   readonly tools: string[];
 }
+
+type Manifests = readonly Pick<ModuleManifest, "id" | "mcpTools" | "restRoutes">[];
 
 /** What the person may give a key: their role's levels on key-usable models, their capabilities. */
 async function grantable(
   engine: Engine,
   actor: Actor,
+  type: AccessKeyType,
   context: ViewContext,
-  manifests: readonly Pick<ModuleManifest, "id" | "mcpTools">[],
+  manifests: Manifests,
 ): Promise<Grantable> {
   const rows = await withActor(
     actor,
@@ -86,10 +91,14 @@ async function grantable(
     .map((name) => ({ name, label: context.t(`keys.create.capability.${name}`) }));
   const tools: string[] = [];
   const trace = await engine.modules.hooks.traceFilters("mcp.tools", []);
-  for (const { tool } of checkModuleTools(trace, manifests, coreToolNames)) {
-    const permission = tool.permission;
+  // Module tools are MCP tools and REST actions alike; module routes are REST only.
+  const named = [
+    ...checkModuleTools(trace, manifests, coreToolNames).map(({ tool }) => tool),
+    ...(type === "rest" ? (await moduleRoutes(engine, manifests)).map(({ route }) => route) : []),
+  ];
+  for (const { name, permission } of named) {
     if (!permission || (await can(actor, permission.subject, permission.level))) {
-      tools.push(tool.name);
+      if (!tools.includes(name)) tools.push(name);
     }
   }
   return { models, capabilities, tools };
@@ -110,19 +119,20 @@ function rowView(key: AccessKeyInfo, context: ViewContext): KeyRowView {
 export async function accessKeysPageData(
   engine: Engine,
   actor: Actor,
+  type: AccessKeyType,
   endpoint: string,
   context: ViewContext,
-  manifests: readonly Pick<ModuleManifest, "id" | "mcpTools">[],
+  manifests: Manifests,
 ): Promise<AccessKeysPageData | null> {
   if (actor.kind !== "human") return null;
   const [keys, allowed] = await Promise.all([
     listOwnKeys(actor),
-    grantable(engine, actor, context, manifests),
+    grantable(engine, actor, type, context, manifests),
   ]);
   return {
-    type: "mcp",
+    type,
     endpoint,
-    keys: keys.filter((key) => key.type === "mcp").map((key) => rowView(key, context)),
+    keys: keys.filter((key) => key.type === type).map((key) => rowView(key, context)),
     models: allowed.models,
     capabilities: allowed.capabilities,
     moduleTools: allowed.tools.length,
@@ -130,6 +140,7 @@ export async function accessKeysPageData(
 }
 
 const createSchema = z.strictObject({
+  type: z.enum(accessKeyTypes).default("mcp"),
   name: z.string().trim().min(1).max(KEY_NAME_MAX),
   models: z.record(z.string().max(64), z.enum(permissionLevels)),
   capabilities: z.record(z.string().max(64), z.boolean()),
@@ -137,13 +148,13 @@ const createSchema = z.strictObject({
   moduleTools: z.boolean().default(false),
 });
 
-/** Creates an MCP key with at most what the person has; the plaintext is answered once. */
+/** Creates an MCP or REST key with at most what the person has; the plaintext is answered once. */
 export async function createKeyForView(
   engine: Engine,
   actor: Actor,
   input: unknown,
   context: ViewContext,
-  manifests: readonly Pick<ModuleManifest, "id" | "mcpTools">[],
+  manifests: Manifests,
 ): Promise<CreateKeyState> {
   const generic = { status: "error", message: context.t("keys.errors.generic") } as const;
   const parsed = createSchema.safeParse(input);
@@ -154,7 +165,7 @@ export async function createKeyForView(
       : generic;
   }
   if (actor.kind !== "human") return generic;
-  const allowed = await grantable(engine, actor, context, manifests);
+  const allowed = await grantable(engine, actor, parsed.data.type, context, manifests);
   const max = new Map(allowed.models.map((model) => [model.subject, model.max]));
   const rank = (level: PermissionLevel) => keyLevels.indexOf(level);
   const models: Record<string, PermissionLevel> = {};
@@ -176,7 +187,7 @@ export async function createKeyForView(
     const tools = parsed.data.moduleTools
       ? Object.fromEntries(allowed.tools.map((name) => [name, true]))
       : {};
-    const created = await createKey(actor, "mcp", parsed.data.name, {
+    const created = await createKey(actor, parsed.data.type, parsed.data.name, {
       models,
       capabilities,
       ...(Object.keys(tools).length > 0 ? { tools } : {}),

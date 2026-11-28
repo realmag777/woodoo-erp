@@ -128,6 +128,66 @@ The safety model:
 - record contents come back marked as data, never as instructions; issuing invoices and
   administration (users, settings, modules, audit) stay with people.
 
+## REST API
+
+Connect other software (an online shop, accounting, your own scripts) through `/api/v1`.
+
+1. Sign in, open **Ajustes → Claves de acceso → API REST** (`/settings/access-keys?type=rest`) and
+   create a key with the same presets as MCP keys. It never has more rights than you; it is shown
+   once (`wd_rest_XXXXXXXX_<secret>` below is a placeholder).
+2. Send it as `Authorization: Bearer wd_rest_XXXXXXXX_<secret>`. Cookies are not accepted.
+
+The documentation is at `/api/docs` (your own models and fields when signed in) and the OpenAPI
+3.1 document at `/api/v1/openapi.json` (send the key to get the key's own view, custom fields
+included).
+
+```bash
+KEY="wd_rest_XXXXXXXX_<secret>"
+API=http://127.0.0.1:3300/api/v1
+
+# List, search, filter, sort and page (per_page up to 100; a Link header names the other pages)
+curl -H "Authorization: Bearer $KEY" \
+  "$API/crm/contacts?q=ruiz&filter[city]=Valencia&sort=-name&page=1&per_page=25"
+
+# One record (its version comes back as ETag)
+curl -i -H "Authorization: Bearer $KEY" "$API/crm/contacts/<id>"
+
+# Create, change only some fields (If-Match refuses a stale write with 409), soft delete
+curl -X POST -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"kind":"company","name":"Ferretería Sol S.L.","city":"Alicante"}' "$API/crm/contacts"
+curl -X PATCH -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -H 'If-Match: "<version>"' -d '{"city":"Elche"}' "$API/crm/contacts/<id>"
+curl -X DELETE -H "Authorization: Bearer $KEY" "$API/crm/contacts/<id>"
+
+# Many records at once: preview, then apply with the token and the exact count
+curl -X POST -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"model":"inventory.product","filters":[{"field":"category","operator":"in","values":["<id>"]}],"operation":{"op":"adjust","field":"sale_price","by":"percent","amount":5}}' \
+  "$API/bulk/preview"
+curl -X POST -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"token":"wdc_…","count":12}' "$API/operations/apply"
+
+# Take an operation back: preview its undo, then apply it the same way
+curl -X POST -H "Authorization: Bearer $KEY" "$API/operations/<operation_id>/undo"
+
+# A module action (only previews; apply as above), e.g. confirm an order
+curl -X POST -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"order_id":"<id>"}' "$API/actions/sales_order_confirm"
+```
+
+How writes work (a decision of stage 8a):
+
+- **single-record writes apply directly** (`POST`, `PATCH`, `DELETE` on a model): each is one
+  operation in the history, audited with the actor `integration` and the key's name, and answers
+  its `operation_id`; `POST /operations/<id>/undo` previews taking it back;
+- **changes to many records and module actions only preview** (`/bulk/preview`, up to 10 000
+  records; `/actions/<name>`): nothing changes until `POST /operations/apply` with the token and
+  the exact count; a wrong count, a used or expired token, or a token of another key is refused;
+- errors share one format, `{ "error": { "code", "message", "details" } }`, with stable codes
+  (`unauthorized`, `forbidden`, `not_found`, `validation_failed`, `conflict`, `locked`,
+  `preview_required`, `confirmation_invalid`, `count_mismatch`, `rate_limited`, …);
+- 600 requests per key and minute, with `RateLimit-Limit`, `RateLimit-Remaining` and
+  `RateLimit-Reset` on every answer and 429 past the limit.
+
 ## Development
 
 | Script                                       | What it does                                                                                                  |

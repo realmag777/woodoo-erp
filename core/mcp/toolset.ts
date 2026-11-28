@@ -52,16 +52,20 @@ export interface ToolsetDeps {
   readonly context: ViewContext;
 }
 
+/** Core and generated tool names: they belong to the core, a module tool never shadows one. */
+export function reservedToolNames(engine: Engine): ReadonlySet<string> {
+  return new Set([
+    ...coreToolNames,
+    ...toolModels(engine).flatMap((definition) =>
+      modelToolSuffixes.map((suffix) => `${toolBase(definition.subject)}_${suffix}`),
+    ),
+  ]);
+}
+
 export function createToolset({ engine, actor, manifests, context }: ToolsetDeps): Toolset {
   const definitions = toolModels(engine);
   const subjects = definitions.map((definition) => definition.subject);
-  // Core and generated names belong to the core: a module tool never shadows one.
-  const reserved = new Set([
-    ...coreToolNames,
-    ...subjects.flatMap((subject) =>
-      modelToolSuffixes.map((suffix) => `${toolBase(subject)}_${suffix}`),
-    ),
-  ]);
+  const reserved = reservedToolNames(engine);
 
   const schemaOf = (subject: string): Promise<ModelSchema | null> =>
     engine.resolver.getModelSchema(subject, actor).catch(() => null);

@@ -25,7 +25,7 @@ function property(field: ResolvedField, label?: (source: LabelSource) => string)
 
 /** The model's JSON Schema; `label` adds titles in the active language. */
 export function modelJsonSchema(
-  schema: ModelSchema,
+  schema: Pick<ModelSchema, "subject" | "fields">,
   mode: JsonSchemaMode = "read",
   label?: (source: LabelSource) => string,
 ): JsonSchema {

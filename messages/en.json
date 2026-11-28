@@ -833,7 +833,7 @@
       },
       "accessKeys": {
         "title": "Access keys",
-        "description": "Connect your AI with MCP keys."
+        "description": "Connect your AI (MCP) or other software (REST API)."
       }
     },
     "profile": {
@@ -1305,6 +1305,45 @@
     "errors": {
       "generic": "The key could not be saved. Check the permissions and try again.",
       "notFound": "The key does not exist or is already revoked."
+    },
+    "types": {
+      "label": "Key type",
+      "mcp": "MCP (your AI)",
+      "rest": "REST API"
+    },
+    "rest": {
+      "title": "REST API keys",
+      "description": "Connect other software (an online shop, accounting, your own scripts) to WooDoo through the REST API. Each key acts on your behalf and never has more rights than you.",
+      "endpoint": "REST API address:",
+      "docs": "API documentation",
+      "listLabel": "Your REST API keys",
+      "emptyText": "Create a key to connect another application to WooDoo.",
+      "createTitle": "New REST key",
+      "createDescription": "Choose what the application may do with this key. It never has more rights than your role.",
+      "namePlaceholder": "Online shop",
+      "moduleToolsHelp": "Quotations and orders, invoices from orders, payments and stock adjustments, always previewed first. Issuing invoices stays with people.",
+      "revokeText": "The application using this key loses access at once. This cannot be undone: to connect it again, create a new key."
     }
+  },
+  "restDocs": {
+    "title": "REST API",
+    "description": "Every endpoint of the WooDoo REST API, generated from the same models as the web interface.",
+    "own": "Showing what you may use, custom fields included. A key sees at most this.",
+    "public": "Public description: built-in fields only. Sign in, or send a key to /api/v1/openapi.json, to see your own fields.",
+    "openapi": "OpenAPI document (JSON)",
+    "keys": "Create a REST key",
+    "rules": "How it works",
+    "endpoints": "Endpoints",
+    "models": "Models and fields",
+    "method": "Method",
+    "path": "Path",
+    "summary": "What it does",
+    "field": "Field",
+    "type": "Type",
+    "required": "Required",
+    "notes": "Notes",
+    "yes": "Yes",
+    "readOnly": "read only",
+    "custom": "custom field"
   }
 }

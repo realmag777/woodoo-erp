@@ -45,3 +45,9 @@ export function clientIp(headers: HeaderReader): string {
   const ip = candidate.toLowerCase().replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/, "");
   return isIP(ip) ? ip : "unknown";
 }
+
+/** The bearer token of an API request (`Authorization: Bearer …`), or null. */
+export function bearerToken(request: Pick<Request, "headers">): string | null {
+  const match = /^Bearer\s+(\S{1,200})$/i.exec(request.headers.get("authorization")?.trim() ?? "");
+  return match?.[1] ?? null;
+}

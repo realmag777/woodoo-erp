@@ -833,7 +833,7 @@
       },
       "accessKeys": {
         "title": "Claves de acceso",
-        "description": "Conecta tu IA con claves MCP."
+        "description": "Conecta tu IA (MCP) u otros programas (API REST)."
       }
     },
     "profile": {
@@ -1305,6 +1305,45 @@
     "errors": {
       "generic": "No se pudo guardar la clave. Revisa los permisos e inténtalo de nuevo.",
       "notFound": "La clave no existe o ya está revocada."
+    },
+    "types": {
+      "label": "Tipo de clave",
+      "mcp": "MCP (tu IA)",
+      "rest": "API REST"
+    },
+    "rest": {
+      "title": "Claves de la API REST",
+      "description": "Conecta otros programas (una tienda online, la contabilidad, tus propios scripts) a WooDoo con la API REST. Cada clave actúa en tu nombre y nunca tiene más permisos que tú.",
+      "endpoint": "Dirección de la API REST:",
+      "docs": "Documentación de la API",
+      "listLabel": "Tus claves de la API REST",
+      "emptyText": "Crea una clave para conectar otra aplicación a WooDoo.",
+      "createTitle": "Nueva clave REST",
+      "createDescription": "Elige qué podrá hacer la aplicación con esta clave. Nunca tendrá más permisos que tu rol.",
+      "namePlaceholder": "Tienda online",
+      "moduleToolsHelp": "Presupuestos y pedidos, facturas desde pedidos, cobros y ajustes de stock, siempre con vista previa. Emitir facturas queda para las personas.",
+      "revokeText": "La aplicación que usa esta clave pierde el acceso al instante. No se puede deshacer: para volver a conectarla, crea una clave nueva."
     }
+  },
+  "restDocs": {
+    "title": "API REST",
+    "description": "Todos los endpoints de la API REST de WooDoo, generados a partir de los mismos modelos que la interfaz web.",
+    "own": "Se muestra lo que tú puedes usar, campos personalizados incluidos. Una clave ve como mucho esto.",
+    "public": "Descripción pública: solo los campos de serie. Inicia sesión, o envía una clave a /api/v1/openapi.json, para ver tus propios campos.",
+    "openapi": "Documento OpenAPI (JSON)",
+    "keys": "Crear una clave REST",
+    "rules": "Cómo funciona",
+    "endpoints": "Endpoints",
+    "models": "Modelos y campos",
+    "method": "Método",
+    "path": "Ruta",
+    "summary": "Qué hace",
+    "field": "Campo",
+    "type": "Tipo",
+    "required": "Obligatorio",
+    "notes": "Notas",
+    "yes": "Sí",
+    "readOnly": "solo lectura",
+    "custom": "campo personalizado"
   }
 }

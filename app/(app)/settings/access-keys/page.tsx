@@ -1,6 +1,7 @@
-// Access keys (DIRECTRICES 2.6, SPEC "MCP"): the signed-in person's own MCP keys — create one with
-// a preset and a model × level table (never more than their role), see its plaintext once, revoke
-// it. `?type=mcp` (REST keys come with stage 8). Linked from the user menu and Settings.
+// Access keys (DIRECTRICES 2.6, 10.3, SPEC "MCP"): the signed-in person's own MCP keys
+// (`?type=mcp`, the default) or REST keys (`?type=rest`) — create one with a preset and a model ×
+// level table (never more than their role), see its plaintext once, revoke it. Linked from the
+// user menu and Settings.
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { getTranslations } from "next-intl/server";
@@ -23,22 +24,35 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("keys.title") };
 }
 
-/** The MCP endpoint as the browser reaches this site. */
-function endpointOf(list: Headers): string {
+/** The MCP endpoint, or the REST API's base address, as the browser reaches this site. */
+function endpointOf(list: Headers, type: "mcp" | "rest"): string {
   const host = requestHost(list) ?? "127.0.0.1:3300";
   const forwarded = list.get("x-forwarded-proto")?.split(",")[0]?.trim();
   const protocol = forwarded === "https" || forwarded === "http" ? forwarded : "http";
-  return `${protocol}://${host}/api/mcp`;
+  return `${protocol}://${host}${type === "rest" ? "/api/v1" : "/api/mcp"}`;
 }
 
-export default async function AccessKeysPage() {
-  const [{ actor }, engine, context, list] = await Promise.all([
+export default async function AccessKeysPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const [{ actor }, engine, context, list, params] = await Promise.all([
     requireUser(),
     getEngine(),
     viewContext(),
     headers(),
+    searchParams,
   ]);
-  const data = await accessKeysPageData(engine, actor, endpointOf(list), context, modules);
+  const type = params.type === "rest" ? "rest" : "mcp";
+  const data = await accessKeysPageData(
+    engine,
+    actor,
+    type,
+    endpointOf(list, type),
+    context,
+    modules,
+  );
   if (!data) {
     return (
       <SectionDenied

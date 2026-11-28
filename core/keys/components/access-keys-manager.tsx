@@ -1,11 +1,12 @@
 "use client";
 
-// The access keys page (DIRECTRICES 2.6, docs/design.md 11.8, 13.2–13.6): the person's MCP keys
-// (name, prefix, created, last used, status) with "Revoke" behind a confirmation, and "New key":
+// The access keys page (DIRECTRICES 2.6, 10.3, docs/design.md 11.8, 13.2–13.6): the person's MCP
+// or REST keys — two tabs, one per type — (name, prefix, created, last used, status) with "Revoke" behind a confirmation, and "New key":
 // a name, a preset (read only / read and write / same as my role) and one model × level table
 // plus the capabilities, never above the person's own role. The plaintext key is shown once,
 // with a copy button; afterwards only its prefix is listed.
 import { Copy, KeyRound, Loader2, Plus } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -21,6 +22,7 @@ import { SelectField, type SelectOption } from "@/core/ui/select";
 import { StatusBadge } from "@/core/ui/status-badge";
 import { Switch } from "@/core/ui/switch";
 import { toast } from "@/core/ui/toast";
+import { cn } from "@/core/lib/utils";
 
 import {
   KEY_NAME_MAX,
@@ -43,6 +45,24 @@ const tones: Record<KeyStatus, StatusTone> = {
 
 type Level = (typeof keyLevels)[number];
 
+const tabClass =
+  "-mb-px border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
+
+/** Texts that differ by key type: the MCP ones at the top of `keys`, the REST ones in `keys.rest`. */
+const restTexts = {
+  title: "rest.title",
+  description: "rest.description",
+  endpoint: "rest.endpoint",
+  listLabel: "rest.listLabel",
+  "empty.text": "rest.emptyText",
+  "create.title": "rest.createTitle",
+  "create.description": "rest.createDescription",
+  "create.namePlaceholder": "rest.namePlaceholder",
+  "create.moduleToolsHelp": "rest.moduleToolsHelp",
+  revokeText: "rest.revokeText",
+} as const;
+type TypedText = keyof typeof restTexts;
+
 interface Draft {
   name: string;
   preset: KeyPreset | "custom";
@@ -62,6 +82,7 @@ export function AccessKeysManager({
 }) {
   const t = useTranslations("keys");
   const tc = useTranslations("common");
+  const typed = (key: TypedText) => t(data.type === "rest" ? restTexts[key] : key);
   const router = useRouter();
   const initial = React.useCallback(
     (): Draft => ({
@@ -106,6 +127,7 @@ export function AccessKeysManager({
     }
     startTransition(async () => {
       const result = await create({
+        type: data.type,
         name: draft.name,
         models: draft.models,
         capabilities: draft.capabilities,
@@ -148,17 +170,49 @@ export function AccessKeysManager({
   return (
     <section className="flex max-w-[960px] flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <SectionHeader title={t("title")} description={t("description")} />
+        <SectionHeader title={typed("title")} description={typed("description")} />
         <Button onClick={() => setCreating(true)}>
           <Plus aria-hidden="true" />
           {t("new")}
         </Button>
       </div>
+      <nav aria-label={t("types.label")} className="flex gap-1 border-b border-border">
+        {(["mcp", "rest"] as const).map((type) =>
+          type === data.type ? (
+            <span key={type} aria-current="page" className={cn(tabClass, "border-primary")}>
+              {t(`types.${type}`)}
+            </span>
+          ) : (
+            <Link
+              key={type}
+              href={`/settings/access-keys?type=${type}`}
+              className={cn(
+                tabClass,
+                "rounded-t-sm border-transparent text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {t(`types.${type}`)}
+            </Link>
+          ),
+        )}
+      </nav>
       <p className="text-sm text-muted-foreground">
-        {t("endpoint")}{" "}
+        {typed("endpoint")}{" "}
         <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs break-all text-foreground">
           {data.endpoint}
         </code>
+        {data.type === "rest" ? (
+          <>
+            {" "}
+            <Link
+              href="/api/docs"
+              prefetch={false}
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              {t("rest.docs")}
+            </Link>
+          </>
+        ) : null}
       </p>
 
       {data.keys.length === 0 ? (
@@ -168,10 +222,10 @@ export function AccessKeysManager({
         >
           <KeyRound aria-hidden="true" className="size-10 text-muted-foreground" />
           <h2 className="text-lg font-semibold">{t("empty.title")}</h2>
-          <p className="text-sm text-muted-foreground">{t("empty.text")}</p>
+          <p className="text-sm text-muted-foreground">{typed("empty.text")}</p>
         </div>
       ) : (
-        <ul className="flex flex-col gap-2" aria-label={t("listLabel")}>
+        <ul className="flex flex-col gap-2" aria-label={typed("listLabel")}>
           {data.keys.map((key) => (
             <li
               key={key.id}
@@ -224,8 +278,8 @@ export function AccessKeysManager({
         }}
       >
         <DialogContent closeLabel={tc("close")} className="md:max-w-2xl">
-          <DialogTitle>{t("create.title")}</DialogTitle>
-          <DialogDescription>{t("create.description")}</DialogDescription>
+          <DialogTitle>{typed("create.title")}</DialogTitle>
+          <DialogDescription>{typed("create.description")}</DialogDescription>
           <form noValidate onSubmit={submit} className="flex flex-col gap-4">
             {message ? (
               <Alert variant="danger" role="alert">
@@ -239,7 +293,7 @@ export function AccessKeysManager({
                 autoComplete="off"
                 aria-required="true"
                 maxLength={KEY_NAME_MAX}
-                placeholder={t("create.namePlaceholder")}
+                placeholder={typed("create.namePlaceholder")}
                 value={draft.name}
                 onChange={(event) => {
                   setNameError(null);
@@ -336,7 +390,7 @@ export function AccessKeysManager({
                 <span className="flex flex-col gap-0.5">
                   {t("create.moduleTools", { count: data.moduleTools })}
                   <span className="text-xs text-muted-foreground">
-                    {t("create.moduleToolsHelp")}
+                    {typed("create.moduleToolsHelp")}
                   </span>
                 </span>
               </label>
@@ -383,7 +437,7 @@ export function AccessKeysManager({
       <Dialog open={revoking !== null} onOpenChange={(open) => (open ? null : setRevoking(null))}>
         <DialogContent closeLabel={tc("close")} className="md:max-w-md">
           <DialogTitle>{t("revokeTitle", { name: revoking?.name ?? "" })}</DialogTitle>
-          <DialogDescription>{t("revokeText")}</DialogDescription>
+          <DialogDescription>{typed("revokeText")}</DialogDescription>
           <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
             <Button type="button" variant="outline" onClick={() => setRevoking(null)}>
               {t("cancel")}

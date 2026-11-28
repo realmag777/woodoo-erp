@@ -8,10 +8,12 @@ import { SUBJECT_MAX_LENGTH, subjectPattern } from "../models/subject";
 export const MAX_CHANGE_ITEMS = 10_000;
 
 /**
- * Operation kinds a caller may not name: an undo comes only from previewUndo, a custom field
- * change only from the custom field service (core/custom-fields).
+ * The only kinds a caller of `preview` may name: the generic ones. Every other kind comes from
+ * its own path — an undo from previewUndo, a custom field change from the custom field service,
+ * a module's own kind (`sales_confirm`, which may write `serviceOnly` fields) from
+ * `previewPlan` — so no REST or MCP input can pass one through (carried over from 7b).
  */
-export const RESERVED_KINDS: readonly string[] = ["undo", "custom_field"];
+export const GENERIC_KINDS = ["save", "bulk"] as const;
 
 const name = /^[a-z][a-z0-9_]*$/;
 const subject = z.string().max(SUBJECT_MAX_LENGTH).regex(subjectPattern);
@@ -54,7 +56,7 @@ export const changeItemSchema = z.discriminatedUnion("op", [updateInput, createI
 export const changeSetSchema = z
   .strictObject({
     subject,
-    kind: kind.refine((value) => !RESERVED_KINDS.includes(value), "reserved kind").optional(),
+    kind: z.enum(GENERIC_KINDS).optional(),
     summary: summarySchema.optional(),
     unchangedOnly: z.boolean().optional(),
     items: z.array(changeItemSchema).min(1).max(MAX_CHANGE_ITEMS),

@@ -106,6 +106,8 @@ describe("change set schema", () => {
     ],
     [{ subject: "t_x", items: [{ op: "drop", id: A }] }, "items.0.op"],
     [{ subject: "t_x", kind: "undo", items: [{ op: "delete", id: A }] }, "kind"],
+    // A module's own kind only through previewPlan (carried over from 7b).
+    [{ subject: "t_x", kind: "sales_confirm", items: [{ op: "delete", id: A }] }, "kind"],
     [
       {
         subject: "t_x",

@@ -179,14 +179,16 @@ export async function previewCancel(
       { issues: [{ field: "status", messageKey: reason }] },
     );
   }
-  const preview = await engine.changes.preview(actor, {
+  // A module's own kind (it writes the serviceOnly status): only through previewPlan.
+  const preview = await engine.changes.previewPlan(actor, {
     subject: ORDER_SUBJECT,
     kind: "sales_cancel",
     summary: { key: "sales.operations.cancelled", params: { order: order.number } },
     unchangedOnly: true,
-    items: [
+    requests: [
       {
         op: "update",
+        subject: ORDER_SUBJECT,
         id: order.id,
         patch: { status: "cancelled" },
         ...(input.expectedVersion ? { expectedVersion: input.expectedVersion } : {}),
@@ -223,15 +225,17 @@ export async function previewConfirm(
       { issues: [{ field: "status", messageKey: "sales.errors.noLines" }] },
     );
   }
-  const preview = await engine.changes.preview(actor, {
+  // A module's own kind (it writes the serviceOnly status): only through previewPlan.
+  const preview = await engine.changes.previewPlan(actor, {
     subject: ORDER_SUBJECT,
     kind: "sales_confirm",
     summary: { key: "sales.operations.confirmed", params: { order: order.number } },
     // The person confirms what the preview showed: a change of the order since is refused.
     unchangedOnly: true,
-    items: [
+    requests: [
       {
         op: "update",
+        subject: ORDER_SUBJECT,
         id: order.id,
         patch: { status: "confirmed" },
         ...(input.expectedVersion ? { expectedVersion: input.expectedVersion } : {}),

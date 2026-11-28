@@ -209,7 +209,7 @@ describe("module registry", () => {
       widgets: ["fixture_beta"],
       recordActions: ["fixture_beta"],
       mcpTools: ["fixture_beta_list"],
-      restRoutes: ["GET /fixture-beta/items"],
+      restRoutes: ["GET /fixture_beta/items"],
       timeline: ["fixture_beta.note-r1"],
       webhookEvents: ["fixture_alpha.created", "fixture_beta.done"],
       deliverable: ["fixture_alpha.created:true", "fixture_beta.done:true"],

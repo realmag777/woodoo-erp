@@ -14,7 +14,7 @@ import { documentTotals } from "@/modules/sales/api";
 
 import { previewFromOrder } from "./invoices";
 import { paymentMethods } from "./lib/status";
-import { INVOICE_SUBJECT, PAYMENT_SUBJECT } from "./models";
+import { INVOICE_SUBJECT, PAYMENT_REFERENCE_MAX, PAYMENT_SUBJECT } from "./models";
 import { previewPayment } from "./payments";
 
 const fromOrder: McpToolDefinition = {
@@ -80,7 +80,7 @@ const paymentArgs = z.strictObject({
   amount: z.int().positive(),
   date: z.iso.date().optional(),
   method: z.enum(paymentMethods),
-  reference: z.string().max(200).optional(),
+  reference: z.string().max(PAYMENT_REFERENCE_MAX).optional(),
 });
 
 const payment: McpToolDefinition = {
@@ -98,7 +98,7 @@ const payment: McpToolDefinition = {
       amount: { type: "integer", minimum: 1, description: "Cents." },
       date: { type: "string", format: "date" },
       method: { type: "string", enum: [...paymentMethods] },
-      reference: { type: "string", maxLength: 200 },
+      reference: { type: "string", maxLength: PAYMENT_REFERENCE_MAX },
     },
     required: ["invoice_id", "amount", "method"],
     additionalProperties: false,

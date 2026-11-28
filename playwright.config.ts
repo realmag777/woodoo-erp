@@ -126,6 +126,7 @@ export default defineConfig({
         "bulk-editor-csp.spec.ts",
         "sales-csp.spec.ts",
         "invoicing-csp.spec.ts",
+        "rest-docs-csp.spec.ts",
         // The board's moves, focus and undo against a build too: their timing differs from dev.
         "crm-pipeline.spec.ts",
         // Forms against a build too: saving, the refresh after it and where the focus ends up

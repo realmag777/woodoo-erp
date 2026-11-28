@@ -13,6 +13,7 @@
 import type { Actor } from "../db/actor";
 import type { McpToolDefinition } from "../mcp/types";
 import type { PaletteCommand } from "../palette/types";
+import type { RestRouteDefinition } from "../rest/types";
 
 import type { EmitContext } from "./outbox";
 
@@ -21,12 +22,14 @@ export type { McpToolDefinition };
 export const httpMethods = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 export type HttpMethod = (typeof httpMethods)[number];
 
-/** A REST route a module contributes through the `rest.routes` filter (stage 8 extends it). */
-export interface RestRouteDefinition {
+/** A REST route as a module declares it in its manifest (`restRoutes`). */
+export interface RestRouteDeclaration {
   readonly method: HttpMethod;
-  /** Path under /api/v1, starting with "/". */
+  /** Path under /api/v1, starting with "/<module id>/"; `:name` segments are parameters. */
   readonly path: string;
 }
+
+export type { RestRouteDefinition };
 
 /** The record whose timeline is being built. */
 export interface TimelineTarget {

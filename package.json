@@ -58,6 +58,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
+    "@seriousme/openapi-schema-validator": "2.12.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.5",
     "@types/react": "^19",

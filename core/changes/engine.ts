@@ -79,6 +79,8 @@ export interface ServicePlanInput {
   readonly subject: string;
   readonly summary: OperationSummary;
   readonly requests: readonly PlanRequest[];
+  /** See `ChangeSetInput.unchangedOnly`. */
+  readonly unchangedOnly?: boolean;
 }
 
 export interface ChangeEngine {
@@ -599,7 +601,14 @@ export function createChangeEngine({
       }
       requireAdapter(adapters, input.subject);
       input.requests.forEach((request) => requireAdapter(adapters, request.subject));
-      return planAndStore(actor, input.kind, input.subject, input.summary, input.requests);
+      return planAndStore(
+        actor,
+        input.kind,
+        input.subject,
+        input.summary,
+        input.requests,
+        input.unchangedOnly === true,
+      );
     },
 
     async previewUndo(actor, operationId) {

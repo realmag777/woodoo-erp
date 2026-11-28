@@ -89,13 +89,34 @@ export function checkModuleTools(
   return kept;
 }
 
-/** Does the acting key name `tool` in its map (people: always)? */
-async function keyAllows(actor: Actor, tool: string): Promise<boolean> {
+/** Does the acting key name `tool` (a module tool or REST route) in its map (people: always)? */
+export async function keyAllows(actor: Actor, tool: string): Promise<boolean> {
   const [row] = await withActor(
     actor,
     (tx) => tx<{ allowed: boolean }[]>`select app.key_tool_allowed(${tool}) as allowed`,
   );
   return row?.allowed === true;
+}
+
+/**
+ * The module tools this actor may use: checked, their permission held and named by the key.
+ * MCP serves them as tools, REST as `POST /api/v1/actions/<name>`.
+ */
+export async function usableModuleTools(
+  engine: Engine,
+  actor: Actor,
+  manifests: readonly Pick<ModuleManifest, "id" | "mcpTools">[],
+  reserved: ReadonlySet<string>,
+): Promise<McpToolDefinition[]> {
+  const trace = await engine.modules.hooks.traceFilters("mcp.tools", []);
+  const usable: McpToolDefinition[] = [];
+  for (const { tool } of checkModuleTools(trace, manifests, reserved)) {
+    if (tool.permission && !(await can(actor, tool.permission.subject, tool.permission.level))) {
+      continue;
+    }
+    if (await keyAllows(actor, tool.name)) usable.push(tool);
+  }
+  return usable;
 }
 
 /** The module tools this actor may use, bound to the actor. */
@@ -106,13 +127,8 @@ export async function moduleTools(
   reserved: ReadonlySet<string>,
   context: ViewContext,
 ): Promise<McpTool[]> {
-  const trace = await engine.modules.hooks.traceFilters("mcp.tools", []);
   const tools: McpTool[] = [];
-  for (const { tool } of checkModuleTools(trace, manifests, reserved)) {
-    if (tool.permission && !(await can(actor, tool.permission.subject, tool.permission.level))) {
-      continue;
-    }
-    if (!(await keyAllows(actor, tool.name))) continue;
+  for (const tool of await usableModuleTools(engine, actor, manifests, reserved)) {
     tools.push({
       name: tool.name,
       title: tool.title ?? tool.name,

@@ -169,14 +169,22 @@ describe("filters", () => {
       run: async () => ({ kind: "data" as const, data: null }),
     };
     hooks.addFilter("mcp.tools", (tools) => [...tools, tool]);
-    hooks.addFilter("rest.routes", (routes) => [...routes, { method: "GET", path: "/x" }]);
+    const route = {
+      method: "GET" as const,
+      path: "/x/y",
+      name: "x_y",
+      description: "d",
+      write: false,
+      run: async () => ({ kind: "data" as const, data: null }),
+    };
+    hooks.addFilter("rest.routes", (routes) => [...routes, route]);
     hooks.addFilter("timeline.entries", (entries, target) => [
       ...entries,
       { id: target.recordId, at: "2026-01-01T00:00:00.000Z", kind: "k", summaryKey: "k.s" },
     ]);
 
     expect(await hooks.applyFilters("mcp.tools", [])).toEqual([tool]);
-    expect(await hooks.applyFilters("rest.routes", [])).toEqual([{ method: "GET", path: "/x" }]);
+    expect(await hooks.applyFilters("rest.routes", [])).toEqual([route]);
     const timeline = await hooks.applyFilters("timeline.entries", [], {
       model: "m",
       recordId: "r1",

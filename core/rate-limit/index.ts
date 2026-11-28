@@ -39,3 +39,35 @@ export async function rateLimit(
 export function rateLimitBucketHash(bucket: string): string {
   return createHash("sha256").update(bucket, "utf8").digest("hex");
 }
+
+export interface RateLimitState {
+  readonly allowed: boolean;
+  /** Hits left in the window (0 at the limit). */
+  readonly remaining: number;
+  /** Seconds until the current window ends. */
+  readonly resetSeconds: number;
+}
+
+/**
+ * Like `rateLimit`, and also says how many hits are left and when the window ends — for the
+ * REST API's `RateLimit-*` headers (10.7). Same sliding window and buckets (app.rate_limit_take).
+ */
+export async function rateLimitState(
+  bucket: string,
+  max: number,
+  windowSeconds: number,
+): Promise<RateLimitState> {
+  const input = inputSchema.parse({ bucket, max, windowSeconds });
+  const hashed = rateLimitBucketHash(input.bucket);
+  const [row] = await withAnonymous(
+    (tx) => tx<{ allowed: boolean; remaining: number; reset_seconds: number }[]>`
+      select allowed, remaining, reset_seconds
+      from app.rate_limit_take(${hashed}, ${input.max}, ${input.windowSeconds})
+    `,
+  );
+  return {
+    allowed: row?.allowed === true,
+    remaining: row?.remaining ?? 0,
+    resetSeconds: row?.reset_seconds ?? input.windowSeconds,
+  };
+}

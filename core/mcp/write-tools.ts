@@ -6,13 +6,10 @@ import "server-only";
 
 import { z } from "zod";
 
-import { applyOperation, compatible, operationsFor, roundingEndings } from "../changes/bulk-ops";
-import type { BulkOperation } from "../changes/bulk-ops";
 import { customFieldTypes } from "../custom-fields/types";
 import type { Actor } from "../db";
 import type { Engine } from "../engine";
-import { filterOperators } from "../fields/types";
-import { bulkField } from "../views/bulk/service";
+import { bulkInputSchema, previewBulk } from "../gateway/bulk";
 import { BULK_MAX_RECORDS } from "../views/bulk/types";
 import type { ViewContext } from "../views/format";
 
@@ -200,54 +197,6 @@ export function customFieldTools(
   return tools;
 }
 
-const fieldKey = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/);
-const valueArg = z.union([
-  z.string().max(10_000),
-  z.number(),
-  z.boolean(),
-  z.null(),
-  z.array(z.string().max(200)).max(100),
-]);
-const operationArg = z.discriminatedUnion("op", [
-  z.strictObject({ op: z.literal("set"), field: fieldKey, value: valueArg }),
-  z.strictObject({
-    op: z.literal("adjust"),
-    field: fieldKey,
-    by: z.enum(["amount", "percent"]),
-    amount: z.number().finite().gte(-1e12).lte(1e12),
-  }),
-  z.strictObject({ op: z.literal("round"), field: fieldKey, ending: z.enum(roundingEndings) }),
-  z.strictObject({ op: z.literal("copy"), from: fieldKey, to: fieldKey }),
-  z.strictObject({
-    op: z.literal("replace"),
-    field: fieldKey,
-    find: z.string().min(1).max(200),
-    replace: z.string().max(200),
-    case_sensitive: z.boolean().default(false),
-  }),
-]);
-const bulkArgs = z
-  .strictObject({
-    model: z.string().max(64),
-    q: z.string().max(200).optional(),
-    filters: z
-      .array(
-        z.strictObject({
-          field: z.string().max(64),
-          operator: z.enum(filterOperators),
-          values: z.array(z.string().max(200)).max(50).default([]),
-        }),
-      )
-      .max(20)
-      .optional(),
-    ids: z.array(z.uuid()).min(1).max(BULK_MAX_RECORDS).optional(),
-    operation: operationArg,
-  })
-  .refine((args) => args.ids !== undefined || args.q !== undefined || args.filters !== undefined, {
-    message: "give ids, q or filters",
-    path: ["filters"],
-  });
-
 /** `bulk_preview`: one operation over the records of a filter or a selection (13). */
 export function bulkTool(
   engine: Engine,
@@ -265,118 +214,15 @@ export function bulkTool(
       `an ending (99, 95, 00); copy one field into a compatible one; replace text. Custom ` +
       `fields are set by their key. ${PREVIEW_RULE} The apply is refused if a record changed ` +
       `since the preview.`,
-    inputSchema: {
-      type: "object",
-      properties: {
-        model: { type: "string", enum: models },
-        q: { type: "string", maxLength: 200 },
-        filters: {
-          type: "array",
-          maxItems: 20,
-          description: "As in <model>_list: all must match.",
-          items: {
-            type: "object",
-            properties: {
-              field: { type: "string" },
-              operator: { type: "string", enum: [...filterOperators] },
-              values: { type: "array", items: { type: "string" } },
-            },
-            required: ["field", "operator"],
-            additionalProperties: false,
-          },
-        },
-        ids: { type: "array", items: { type: "string", format: "uuid" } },
-        operation: {
-          type: "object",
-          description:
-            'One of: {"op":"set","field","value"}, {"op":"adjust","field","by":"amount"|' +
-            '"percent","amount"}, {"op":"round","field","ending":"99"|"95"|"00"}, ' +
-            '{"op":"copy","from","to"}, {"op":"replace","field","find","replace",' +
-            '"case_sensitive"}.',
-          properties: {
-            op: { type: "string", enum: ["set", "adjust", "round", "copy", "replace"] },
-          },
-          required: ["op"],
-        },
-      },
-      required: ["model", "operation"],
-      additionalProperties: false,
-    },
+    inputSchema: bulkInputSchema(models),
     readOnly: true,
     async run(input) {
-      const args = bulkArgs.parse(input);
-      if (!models.includes(args.model)) {
-        throw new ToolRefusal("forbidden", "This key cannot change this model in bulk.");
-      }
-      const schema = await engine.resolver.getModelSchema(args.model, actor);
-      const operation: BulkOperation =
-        args.operation.op === "replace"
-          ? {
-              op: "replace",
-              field: args.operation.field,
-              find: args.operation.find,
-              replace: args.operation.replace,
-              caseSensitive: args.operation.case_sensitive,
-            }
-          : args.operation;
-      const writable = new Map(
-        schema.fields
-          .filter((field) => field.writable)
-          .map((field) => [field.key, bulkField(field)]),
-      );
-      const readable = new Map(schema.fields.map((field) => [field.key, bulkField(field)]));
-      const target = operation.op === "copy" ? operation.to : operation.field;
-      const field = writable.get(target);
-      if (!field || !operationsFor(field).includes(operation.op)) {
-        throw new ToolRefusal(
-          "invalid_input",
-          `The field "${target}" cannot take the operation "${operation.op}".`,
-        );
-      }
-      if (operation.op === "copy") {
-        const source = readable.get(operation.from);
-        if (!source || !compatible(source, field)) {
-          throw new ToolRefusal("invalid_input", "These fields are not compatible for a copy.");
-        }
-      }
-      const found = await engine.data.matching(
-        actor,
-        args.model,
-        {
-          ...(args.q !== undefined || args.filters !== undefined
-            ? { query: { ...(args.q ? { q: args.q } : {}), filters: args.filters ?? [] } }
-            : {}),
-          ...(args.ids ? { ids: args.ids } : {}),
-        },
-        BULK_MAX_RECORDS,
-      );
-      if (found.more) {
-        throw new ToolRefusal(
-          "too_many",
-          `More than ${BULK_MAX_RECORDS} records match: narrow the filter.`,
-        );
-      }
-      const skipped: { id: string; reason: string }[] = [];
-      const items = found.rows.flatMap((row) => {
-        const result = applyOperation(operation, readable, row.values);
-        if (!result.change) {
-          if (result.reason) skipped.push({ id: row.id, reason: context.t(result.reason) });
-          return [];
-        }
-        return [
-          {
-            op: "update" as const,
-            id: row.id,
-            patch: { [result.field]: result.value },
-            expectedVersion: row.version,
-          },
-        ];
-      });
-      if (items.length === 0) {
+      const outcome = await previewBulk(engine, actor, context, models, input);
+      if (outcome.kind === "nothing") {
         return dataAnswer(
-          { matched: found.rows.length, skipped },
+          { matched: outcome.matched, skipped: outcome.skipped },
           {
-            model: args.model,
+            model: outcome.model,
             status: "nothing_to_apply",
             applied: false,
             count: 0,
@@ -384,18 +230,10 @@ export function bulkTool(
           },
         );
       }
-      const preview = await engine.changes.preview(actor, {
-        subject: args.model,
-        kind: "bulk",
-        summary: { key: "views.bulk.summary", fields: [target] },
-        // Values computed from what the preview showed are never applied over a later write.
-        unchangedOnly: true,
-        items,
-      });
-      return previewAnswer(engine, actor, preview, context, {
-        model: args.model,
-        matched: found.rows.length,
-        ...(skipped.length > 0 ? { skipped: skipped.length } : {}),
+      return previewAnswer(engine, actor, outcome.preview, context, {
+        model: outcome.model,
+        matched: outcome.matched,
+        ...(outcome.skipped.length > 0 ? { skipped: outcome.skipped.length } : {}),
       });
     },
   };
