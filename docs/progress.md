@@ -24,6 +24,7 @@ Updated: 2026-11-28
 
 ## Done
 
+- 8a REST API: `/api/v1` generated endpoints (single writes as one audited, undoable operation; bulk and module actions preview → apply with count), stable JSON errors, RateLimit headers, OpenAPI 3.1 per key, `/api/docs`, REST keys page — Testing PASS in round 1.
 - 7b MCP module tools (quotation with lines, confirm with stock impact, cancel, invoice from order, payment, stock adjustment — preview only, `apply` commits), keys page module-tools switch, both showcases as integration + e2e tests, Camisetas seed, README "Connect your AI" — Testing PASS in round 2.
 - 7a MCP gateway: /api/mcp with key auth and rate limits, tools generated within key ∩ role, preview → apply → undo, data marked as data, hidden fields and document statuses protected, MCP keys page — Testing PASS in round 2.
 
@@ -92,7 +93,7 @@ Updated: 2026-11-28
 
 ## Next
 
-- Stage 8a: REST endpoints generated from the schema resolver, bulk preview/apply/undo, OpenAPI + docs page, REST keys page (`docs/briefs/08-rest-webhooks.md`). Then 8b webhooks, stage 9 demo polish, stage 10 deploy readiness.
+- Stage 8b: webhooks (`docs/briefs/08-rest-webhooks.md`). Then stage 9 demo polish, stage 10 deploy readiness.
 
 ## Process change (2026-11-26)
 
@@ -100,6 +101,7 @@ Ross judged several decisions "robotic" (e.g. the 4b leave guard). An independen
 
 ## Stubs (deliberate simplifications for the localhost demo)
 
+- REST 8a: one sort field per list; public OpenAPI (no key) omits custom fields and data-driven choice options; no CSV over REST; `RateLimit-Reset` approximate.
 - MCP 7b: no invoice-issuing tool (issuing stays with people; keys never hold `invoicing_issue`); no delivery-note tools; `crm.deal.won` still reads the stage under the actor (a key without stage read emits none).
 - MCP 7a: key creation/revocation write no audit row (the key row keeps who and when); no key expiry in the UI; no admin "all keys" view; tool answers in English.
 

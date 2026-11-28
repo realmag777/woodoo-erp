@@ -35,6 +35,10 @@ DIRECTRICES 10 (all), 14.4 (SSRF), 2.6 (keys), 3.4 (actor `integration`), 13.1 (
 - The change-set engine trusts the `kind` it is given: `engine.changes.preview(actor, {kind: "sales_quotation", items: [...]})` skips `bulk` and counts as internal (`serviceOnly` writable). No caller path passes a kind today — make `preview` refuse module kinds (leave them to `previewPlan`), so REST cannot ever pass one through.
 - `invoicing_payment_register` accepts a 200-char `reference`, the DB allows 100: set `maxLength: 100` in the tool schema (and the same limit for REST).
 
+## Carried over from 8a review (do in 8b)
+
+- A module action (MCP tool or REST `/actions/<name>`) previews fine but fails at apply with the generic "batch failed" when the key lacks a model the action writes (e.g. `sales_order_confirm` without `inventory.stock_move`); the preview also shows stock as 0 because the key cannot read it. Simplest answer: refuse at preview with a clear message naming the missing permission (or, if that is not cheap, say it in the tool description and docs).
+
 ## DIRECTRICES sections
 
 2.4–2.6, 3.4, 10.1–10.9, 13.1, 14.1, 14.3, 14.4, 14.7, 14.9.
