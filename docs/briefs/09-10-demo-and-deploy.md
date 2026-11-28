@@ -7,6 +7,7 @@
 - Screenshots: about 8 key screens, not every screen × device × theme.
 - Keep the fresh-clone check in `.tmp/`.
 - Carry-overs ListSkeleton density, focus to heading after save, in-shell 404, "deleted — undo" state, bulk-grid Ctrl+C/V → ROADMAP.
+- **Split stage 9 into two tasks:** **9a** — dashboard widgets and the realistic demo company seed (items 1–3), extending the existing seed rather than rewriting it; **9b** — polish walk, ~8 screenshots, final README, fresh-clone check (items 4–6) and the carry-overs below.
 - Stage 10: drop "measure reset timing with real SMTP"; document the remaining cloud notes one line each.
 
 ## Stage 9 — Dashboard, seed data, demo users, polish
@@ -22,6 +23,11 @@
 
 - `ListSkeleton` (`core/views/states.tsx`) draws 40 px bars even in compact density: follow `data-density` so nothing jumps when rows arrive.
 - After a successful save that re-renders a form, focus lands on `<body>` for mouse users: move it to the page heading or the success toast region (announced), per design.md 13.6.
+
+### Carried over from 8b review (do in 9b)
+
+- Webhooks delivery log at 1280 px: "Respuesta" and the actions column sit past the box edge, and the `sr-only` header span adds ~56 px horizontal page scroll — fit the table (fewer/narrower columns or wrap) without page scroll.
+- SSRF blocklist: add IPv4-compatible `::/96` and 6to4 `2002::/16` (defense in depth, one line each with a test).
 
 ## Stage 10 — Deployment readiness (prepare and document only — no accounts, no deploy, no cloud calls)
 
