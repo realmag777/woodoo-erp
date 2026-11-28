@@ -149,3 +149,7 @@ Commit: d1c976c
 ## 2026-11-28 — 8b Webhooks (signed delivery, retries, SSRF checks, Settings page)
 - Round 1: Testing PASS — every SSRF form refused at save (IPv4 encodings, v4-mapped/NAT64/ULA/link-local IPv6, `localhost.`, credentials in URL) and at connection (private answer, mixed answer, DNS rebinding — 0 hits on the receiver); redirect to 169.254.169.254 not followed; allow-list dropped in production; README `verify()` snippet verifies every delivery; secret absent from page, logs and SQL reads; delivery route refuses without the exact secret; only admins in person manage webhooks; retry gaps 60/300/1800/7200/43200 s then failed; `needs` refusal clear while the role preset still confirms; demo data unchanged; all checks green, one full e2e (244 passed), 2182 tests, Linux.
 Commit: 715e5ad
+
+## 2026-11-28 — 9a Dashboard and demo company (Ferretería Albaida S.L.)
+- Round 1: Testing PASS — company settings, NIF control digit, Valencia address, EUR and IVA rates correct; Spanish data in every module, invoice numbers gap-free and in date order, PDFs carry company and customer tax data; dashboard checked as admin/sales/warehouse/readonly at 1280 and 360 in light and dark (no console errors, widgets per rights, KPI figures equal to SQL); seed idempotent and unchanged by test runs; the three adjusted tests still assert their intent; all checks green, one full e2e (one pipeline flake passed on re-run), 2194 tests, Linux.
+Commit: 35ce089

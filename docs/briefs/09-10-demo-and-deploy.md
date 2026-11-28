@@ -29,6 +29,11 @@
 - Webhooks delivery log at 1280 px: "Respuesta" and the actions column sit past the box edge, and the `sr-only` header span adds ~56 px horizontal page scroll — fit the table (fewer/narrower columns or wrap) without page scroll.
 - SSRF blocklist: add IPv4-compatible `::/96` and 6to4 `2002::/16` (defense in depth, one line each with a test).
 
+### From 9a review (in scope of 9b)
+
+- Demo company e-mails use realistic `.es` domains and realistic phone numbers that may belong to real businesses: switch companies to `.test`/`example.com` domains and clearly fictional numbers (no real data, item 2).
+- README: say that test runs leave operations in "Operaciones recientes" and `npm run db:reset` restores the demo.
+
 ## Stage 10 — Deployment readiness (prepare and document only — no accounts, no deploy, no cloud calls)
 
 1. `docs/deploy.md`: step-by-step for Ross — create Supabase project (region EU), enable extensions `pg_cron`, `pg_net`; create Vercel project from the repo; env vars table (names only, which are secret, where to get each: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `DATABASE_URL` = pooler transaction mode port 6543, `DATABASE_DIRECT_URL` for migrations, `WEBHOOK_SECRET_KEY`, internal delivery secret, `APP_URL`, `DATABASE_POOL_MAX`); one migration command `npm run deploy:migrate` (= `supabase db push` against the direct URL + `db:sync-permissions`); optional demo seed with `ALLOW_DEMO_SEED=1` (explicit warning); Auth settings (site URL, redirect URLs incl. `/reset-password`, SMTP, rate limits chosen deliberately, JWT expiry 600, sign-up disabled); `pg_cron` job URL update; verify checklist after deploy (login, MCP call, REST call, webhook test, headers incl. HSTS).

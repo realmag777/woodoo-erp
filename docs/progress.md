@@ -24,6 +24,7 @@ Updated: 2026-11-28
 
 ## Done
 
+- 9a Dashboard "Operaciones recientes" widget (agent/integration actors with key names) and the demo company Ferretería Albaida S.L. (20 contacts, 16 deals, 40 products, 15 orders in every status, 11 invoices, history with MCP agent, REST integration and an undo; seed idempotent) — Testing PASS in round 1.
 - 8b Webhooks: Settings page (secret once, encrypted), outbox delivery route + `npm run webhooks:deliver`, HMAC-SHA256 signature, retries 1m…12h, delivery log with retry, SSRF checks at save and in the agent lookup; module actions refuse early when a key lacks a needed model — Testing PASS in round 1. Stage 8 tagged `stage-8`.
 - 8a REST API: `/api/v1` generated endpoints (single writes as one audited, undoable operation; bulk and module actions preview → apply with count), stable JSON errors, RateLimit headers, OpenAPI 3.1 per key, `/api/docs`, REST keys page — Testing PASS in round 1.
 - 7b MCP module tools (quotation with lines, confirm with stock impact, cancel, invoice from order, payment, stock adjustment — preview only, `apply` commits), keys page module-tools switch, both showcases as integration + e2e tests, Camisetas seed, README "Connect your AI" — Testing PASS in round 2.
@@ -94,7 +95,7 @@ Updated: 2026-11-28
 
 ## Next
 
-- Stage 9: demo polish, seed, README, screenshots (`docs/briefs/09-10-demo-and-deploy.md`). Then stage 10 deploy readiness (docs/config only).
+- Stage 9b: polish walk, ~8 screenshots, final README, fresh-clone check. Then stage 10 deploy readiness (docs/config only).
 
 ## Process change (2026-11-26)
 
