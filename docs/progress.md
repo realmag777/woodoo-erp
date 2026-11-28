@@ -4,7 +4,7 @@ Updated: 2026-11-28
 
 ## Current stage
 
-**Stage 9 — Dashboard, seed data, demo user, polish** in progress. Stages 0–8 done (tags `stage-0` … `stage-8`).
+**Stage 10 — Deployment readiness** in progress. Stages 0–9 done (tags `stage-0` … `stage-9`).
 
 ## Stages
 
@@ -19,11 +19,12 @@ Updated: 2026-11-28
 | 6 | Module: Facturación | done |
 | 7 | MCP gateway | done (`stage-7`) |
 | 8 | REST API and webhooks | done (`stage-8`) |
-| 9 | Dashboard, seed data, demo user, polish | in progress |
-| 10 | Deployment readiness (prepare only, no cloud) | pending |
+| 9 | Dashboard, seed data, demo user, polish | done (`stage-9`) |
+| 10 | Deployment readiness (prepare only, no cloud) | in progress |
 
 ## Done
 
+- 9b Polish: webhooks delivery log fits at 1280, SSRF also refuses `::/96` and `2002::/16`, `npm run screenshots` (10 key screens in `docs/screenshots/`), final README (architecture, quality gates, agent team, author), demo e-mails on `.test`, read-only invoice snapshot fields — Testing PASS in round 2. Stage 9 tagged `stage-9`.
 - 9a Dashboard "Operaciones recientes" widget (agent/integration actors with key names) and the demo company Ferretería Albaida S.L. (20 contacts, 16 deals, 40 products, 15 orders in every status, 11 invoices, history with MCP agent, REST integration and an undo; seed idempotent) — Testing PASS in round 1.
 - 8b Webhooks: Settings page (secret once, encrypted), outbox delivery route + `npm run webhooks:deliver`, HMAC-SHA256 signature, retries 1m…12h, delivery log with retry, SSRF checks at save and in the agent lookup; module actions refuse early when a key lacks a needed model — Testing PASS in round 1. Stage 8 tagged `stage-8`.
 - 8a REST API: `/api/v1` generated endpoints (single writes as one audited, undoable operation; bulk and module actions preview → apply with count), stable JSON errors, RateLimit headers, OpenAPI 3.1 per key, `/api/docs`, REST keys page — Testing PASS in round 1.
@@ -95,7 +96,7 @@ Updated: 2026-11-28
 
 ## Next
 
-- Stage 9b: round 1 Testing FAIL (webhooks delivery-log table wider than its box at 1280); round-2 fix written (uncommitted, in the working tree) but not verified — Docker Desktop degraded, `db:start` fails on the pooler health check. **Resume point:** restart Docker Desktop → `npm run db:start && npm run db:reset` → `E2E_SKIP_PROD=1 npx playwright test e2e/webhooks.spec.ts e2e/layout-smoke.spec.ts --project=desktop --project=mobile --project=tablet` → Testing round 2 (re-check the table + final checks) → commit 9b, tag `stage-9`. Then stage 10 deploy readiness (docs/config only).
+- Stage 10 deploy readiness per `docs/briefs/09-10-demo-and-deploy.md` (docs/config only, no cloud) + the two items "From 9b review". Then the MCP showcase from the Orchestrator session and the final report for Ross. Ross (2026-11-28): on Monday he publishes it himself (company's Supabase, GitHub) and sends a cover letter the Orchestrator drafts.
 
 ## Process change (2026-11-26)
 
