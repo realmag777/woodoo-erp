@@ -29,6 +29,7 @@
     "env:local": "node scripts/env-local.mjs",
     "storage:cleanup": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx scripts/storage/cleanup-uploads.mts",
     "webhooks:deliver": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx scripts/webhooks/deliver.mts",
+    "screenshots": "node --import tsx scripts/screenshots.mts",
     "security": "npm run security:secrets && npm run security:audit && npm run security:tests",
     "security:secrets": "node scripts/security/secrets.mts",
     "security:audit": "node scripts/security/audit.mts",

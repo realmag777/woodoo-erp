@@ -1,9 +1,10 @@
 // Where a webhook may point (DIRECTRICES 14.4): an https URL whose host resolves only to public
 // addresses — never localhost, private, link-local (the cloud metadata 169.254.169.254
 // included), CGNAT, multicast or reserved ranges, IPv6 loopback, ULA or link-local, nor an IPv4
-// one wrapped in IPv6. Checked when a webhook is saved and again at every delivery, inside the
-// HTTP agent's own `lookup`: the connection goes to the address that was checked, so a DNS answer
-// that changes between the check and the connection (rebinding) changes nothing.
+// one wrapped in IPv6 (mapped, NAT64, IPv4-compatible, and all of 6to4). Checked when a webhook
+// is saved and again at every delivery, inside the HTTP agent's own `lookup`: the connection
+// goes to the address that was checked, so a DNS answer that changes between the check and the
+// connection (rebinding) changes nothing.
 //
 // Local testing only: WEBHOOK_ALLOW_HOSTS (`host:port` list) lets those exact hosts be reached
 // over http or https at any address — honoured only when NODE_ENV is not "production".
@@ -30,8 +31,11 @@ for (const [network, prefix] of [
   blocked.addSubnet(network, prefix, "ipv4");
 }
 for (const [network, prefix] of [
-  ["::", 128],
+  // The unspecified address, loopback and the deprecated IPv4-compatible ::a.b.c.d (::/96).
+  ["::", 96],
   ["::1", 128],
+  // 6to4 (2002::/16) wraps an IPv4 address in the prefix: 2002:7f00:1:: is 127.0.0.1.
+  ["2002::", 16],
   ["fc00::", 7],
   ["fe80::", 10],
   ["ff00::", 8],

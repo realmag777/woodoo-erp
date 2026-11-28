@@ -2,8 +2,8 @@
 // ids and numbers the tests rely on: fourteen more customers of Ferretería Albaida (twenty in
 // all, companies and people), eleven more deals (sixteen, in every stage) and activities for every
 // demo user who works with activities — the warehouse role does not read them, so it gets none.
-// All fictional; the tax ids only pass the checksum, the e-mail domains of private people are
-// `.test`. Idempotent: fixed ids, `on conflict do nothing`; due and close dates are relative to
+// All fictional: the tax ids only pass the checksum, every e-mail domain is `.test` (reserved) and
+// every phone number is +34 600 000 1xx. Idempotent: fixed ids, `on conflict do nothing`; due and close dates are relative to
 // the first seed.
 import type { Tx } from "@/core/db";
 
@@ -66,8 +66,8 @@ const contacts: readonly ContactSeed[] = [
     name: "Reformas Turia S.L.",
     taxId: "B46345674",
     address: ["Calle de Cuba 18", "46006", "Valencia", "Valencia"],
-    emails: ["obras@reformasturia.es"],
-    phones: ["+34 963 456 789"],
+    emails: ["obras@reformasturia.test"],
+    phones: ["+34 600 000 106"],
     tags: ["reformas", "recurrente"],
   },
   {
@@ -76,8 +76,8 @@ const contacts: readonly ContactSeed[] = [
     name: "Carpintería Hermanos Belda S.L.",
     taxId: "B46456786",
     address: ["Polígono Tisneres, calle 3, nave 12", "46600", "Alzira", "Valencia"],
-    emails: ["pedidos@carpinteriabelda.es"],
-    phones: ["+34 962 412 345"],
+    emails: ["pedidos@carpinteriabelda.test"],
+    phones: ["+34 600 000 107"],
     tags: ["carpintería"],
   },
   {
@@ -86,8 +86,8 @@ const contacts: readonly ContactSeed[] = [
     name: "Comunidad de Propietarios Residencial Las Palmeras",
     taxId: "H46567897",
     address: ["Avenida al Vedat 101", "46900", "Torrent", "Valencia"],
-    emails: ["administracion@residenciallaspalmeras.es"],
-    phones: ["+34 961 556 677"],
+    emails: ["administracion@residenciallaspalmeras.test"],
+    phones: ["+34 600 000 108"],
     tags: ["comunidad"],
   },
   {
@@ -96,8 +96,8 @@ const contacts: readonly ContactSeed[] = [
     name: "Viveros La Huerta S.L.",
     taxId: "B46678900",
     address: ["Camino de Moncada 40", "46980", "Paterna", "Valencia"],
-    emails: ["hola@viveroslahuerta.es"],
-    phones: ["+34 961 378 910"],
+    emails: ["hola@viveroslahuerta.test"],
+    phones: ["+34 600 000 109"],
     tags: ["jardinería"],
   },
   {
@@ -106,8 +106,8 @@ const contacts: readonly ContactSeed[] = [
     name: "Instalaciones Eléctricas Sagunto S.L.",
     taxId: "B46789012",
     address: ["Avenida del Mediterráneo 77", "46520", "Puerto de Sagunto", "Valencia"],
-    emails: ["oficina@ielsagunto.es"],
-    phones: ["+34 962 690 123"],
+    emails: ["oficina@ielsagunto.test"],
+    phones: ["+34 600 000 110"],
     tags: ["instalador"],
   },
   {
@@ -116,8 +116,8 @@ const contacts: readonly ContactSeed[] = [
     name: "Bar Restaurante El Racó S.L.",
     taxId: "B46890125",
     address: ["Plaza del Mercado 3", "46800", "Xàtiva", "Valencia"],
-    emails: ["elraco@elracoxativa.es"],
-    phones: ["+34 962 275 432"],
+    emails: ["elraco@elracoxativa.test"],
+    phones: ["+34 600 000 111"],
     tags: ["hostelería"],
   },
   {
@@ -126,8 +126,8 @@ const contacts: readonly ContactSeed[] = [
     name: "Inmobiliaria Costa Blanca S.L.",
     taxId: "B03901238",
     address: ["Avenida de Europa 210", "03503", "Benidorm", "Alicante"],
-    emails: ["mantenimiento@inmocostablanca.es"],
-    phones: ["+34 965 851 234"],
+    emails: ["mantenimiento@inmocostablanca.test"],
+    phones: ["+34 600 000 112"],
     tags: ["inmobiliaria"],
   },
   {
@@ -136,8 +136,8 @@ const contacts: readonly ContactSeed[] = [
     name: "Colegio Santa Bárbara, Coop. V.",
     taxId: "F12012340",
     address: ["Calle Mayor 54", "12001", "Castellón de la Plana", "Castellón"],
-    emails: ["secretaria@colegiosantabarbara.es"],
-    phones: ["+34 964 221 345"],
+    emails: ["secretaria@colegiosantabarbara.test"],
+    phones: ["+34 600 000 113"],
     tags: ["educación"],
   },
   {
@@ -146,8 +146,8 @@ const contacts: readonly ContactSeed[] = [
     name: "Laura Pérez Gil",
     company: demoIds.turia,
     taxId: null,
-    emails: ["laura.perez@reformasturia.es"],
-    phones: ["+34 611 234 567"],
+    emails: ["laura.perez@reformasturia.test"],
+    phones: ["+34 600 000 114"],
     tags: [],
   },
   {
@@ -156,8 +156,8 @@ const contacts: readonly ContactSeed[] = [
     name: "Sergio Navarro Ibáñez",
     company: demoIds.belda,
     taxId: null,
-    emails: ["sergio@carpinteriabelda.es"],
-    phones: ["+34 622 345 678"],
+    emails: ["sergio@carpinteriabelda.test"],
+    phones: ["+34 600 000 115"],
     tags: [],
   },
   {
@@ -167,7 +167,7 @@ const contacts: readonly ContactSeed[] = [
     taxId: "73456789X",
     address: ["Calle de Sueca 25, 3.º", "46006", "Valencia", "Valencia"],
     emails: ["rosa.marti@correo.test"],
-    phones: ["+34 633 456 789"],
+    phones: ["+34 600 000 116"],
     tags: ["particular"],
   },
   {
@@ -177,7 +177,7 @@ const contacts: readonly ContactSeed[] = [
     taxId: "29567890X",
     address: ["Calle Ramón y Cajal 8", "46900", "Torrent", "Valencia"],
     emails: ["vllorens@correo.test"],
-    phones: ["+34 644 567 890"],
+    phones: ["+34 600 000 117"],
     tags: ["particular", "recurrente"],
   },
   {
@@ -186,8 +186,8 @@ const contacts: readonly ContactSeed[] = [
     name: "Pilar Castro Vidal",
     company: demoIds.huerta,
     taxId: null,
-    emails: ["pilar@viveroslahuerta.es"],
-    phones: ["+34 655 678 901"],
+    emails: ["pilar@viveroslahuerta.test"],
+    phones: ["+34 600 000 118"],
     tags: [],
   },
   {
@@ -197,7 +197,7 @@ const contacts: readonly ContactSeed[] = [
     taxId: "19678901D",
     address: ["Avenida del Sur 14", "46920", "Mislata", "Valencia"],
     emails: ["andres.sanz@correo.test"],
-    phones: ["+34 666 789 012"],
+    phones: ["+34 600 000 119"],
     tags: ["particular"],
   },
 ];

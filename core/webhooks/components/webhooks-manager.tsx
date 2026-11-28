@@ -177,62 +177,77 @@ export function WebhooksManager({
           <p className="text-sm text-muted-foreground">{t("log.empty")}</p>
         ) : (
           <div className="overflow-x-auto rounded-lg border border-border">
+            {/* Four columns and the action, so the whole log fits its box at 1280 px: the URL
+                under its event, the attempts under the status, the answer as its code (the
+                whole text in a tooltip). */}
             <table className="w-full text-sm">
               <caption className="sr-only">{t("log.title")}</caption>
               <thead className="border-b border-border bg-muted/50">
                 <tr>
-                  {(["event", "url", "status", "attempts", "last", "answer"] as const).map(
-                    (column) => (
-                      <th
-                        key={column}
-                        scope="col"
-                        className="px-3 py-2 text-start font-medium text-muted-foreground"
-                      >
-                        {t(`log.columns.${column}`)}
-                      </th>
-                    ),
-                  )}
-                  <th scope="col" className="px-3 py-2">
+                  {(["event", "status", "last", "answer"] as const).map((column) => (
+                    <th
+                      key={column}
+                      scope="col"
+                      className="px-3 py-2 text-start font-medium text-muted-foreground"
+                    >
+                      {t(`log.columns.${column}`)}
+                    </th>
+                  ))}
+                  {/* relative: the hidden label stays inside the scroll box (no page scroll). */}
+                  <th scope="col" className="relative px-3 py-2">
                     <span className="sr-only">{t("log.columns.actions")}</span>
                   </th>
                 </tr>
               </thead>
               <tbody>
-                {data.deliveries.map((delivery) => (
-                  <tr key={delivery.id} className="border-b border-border last:border-0">
-                    <td className="px-3 py-2 font-mono text-xs">{delivery.event}</td>
-                    <td className="max-w-[220px] truncate px-3 py-2 font-mono text-xs">
-                      {delivery.url}
-                    </td>
-                    <td className="px-3 py-2">
-                      <StatusBadge tone={deliveryTones[delivery.status]}>
-                        {t(`log.status.${delivery.status}`)}
-                      </StatusBadge>
-                    </td>
-                    <td className="px-3 py-2 tabular-nums">{delivery.attempts}</td>
-                    <td className="px-3 py-2 whitespace-nowrap">{delivery.lastAttempt ?? "—"}</td>
-                    <td className="px-3 py-2">
-                      {[delivery.code, delivery.error]
-                        .filter((part) => part !== null)
-                        .join(" · ") || "—"}
-                    </td>
-                    <td className="px-3 py-2 text-end">
-                      {delivery.retryable ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={pending}
-                          aria-label={t("log.retryLabel", { event: delivery.event })}
-                          onClick={() =>
-                            startTransition(async () => notify(await retry(delivery.id)))
-                          }
+                {data.deliveries.map((delivery) => {
+                  const answer = [delivery.code, delivery.error]
+                    .filter((part) => part !== null)
+                    .join(" · ");
+                  return (
+                    <tr key={delivery.id} className="border-b border-border last:border-0">
+                      <td className="max-w-[16rem] px-3 py-2">
+                        <div className="truncate font-mono text-xs">{delivery.event}</div>
+                        <div
+                          className="truncate font-mono text-xs text-muted-foreground"
+                          title={delivery.url}
                         >
-                          {t("log.retry")}
-                        </Button>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
+                          {delivery.url}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2">
+                        <StatusBadge tone={deliveryTones[delivery.status]}>
+                          {t(`log.status.${delivery.status}`)}
+                        </StatusBadge>
+                        <div className="mt-1 text-xs text-muted-foreground tabular-nums">
+                          {t("log.columns.attempts")}: {delivery.attempts}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2">{delivery.lastAttempt ?? "—"}</td>
+                      <td
+                        className="max-w-[10rem] truncate px-3 py-2 tabular-nums"
+                        title={answer || undefined}
+                      >
+                        {delivery.code ?? delivery.error ?? "—"}
+                      </td>
+                      <td className="px-3 py-2 text-end">
+                        {delivery.retryable ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={pending}
+                            aria-label={t("log.retryLabel", { event: delivery.event })}
+                            onClick={() =>
+                              startTransition(async () => notify(await retry(delivery.id)))
+                            }
+                          >
+                            {t("log.retry")}
+                          </Button>
+                        ) : null}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

@@ -72,6 +72,12 @@ describe("SSRF rules", () => {
     "::ffff:10.0.0.1",
     "::ffff:a9fe:a9fe",
     "64:ff9b::7f00:1",
+    "::7f00:1",
+    "::10.0.0.1",
+    "::a9fe:a9fe",
+    "2002:7f00:1::",
+    "2002:a9fe:a9fe::1",
+    "2002:808:808::1",
     "not-an-ip",
   ])("blocks %s", (address) => {
     expect(isBlockedAddress(address)).toBe(true);

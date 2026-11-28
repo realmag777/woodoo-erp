@@ -80,7 +80,7 @@ export function PermissionDenied({ title, text }: { title: string; text: string 
   return <StateBlock icon={Lock} title={title} text={text} role="alert" />;
 }
 
-/** Skeleton of a list page: header, toolbar and rows at comfortable density. */
+/** Skeleton of a list page: header, toolbar and rows at the person's density (no jump). */
 export function ListSkeleton({ label }: { label: string }) {
   return (
     <div
@@ -96,7 +96,8 @@ export function ListSkeleton({ label }: { label: string }) {
       </div>
       <div className="flex flex-col gap-px overflow-hidden rounded-lg border border-border">
         {Array.from({ length: 8 }, (_, index) => (
-          <div key={index} className="h-10 bg-muted/60" />
+          // The rows the list will draw: 40 px, 32 px in compact density (desktop only).
+          <div key={index} className="h-10 bg-muted/60 md:compact:h-8" />
         ))}
       </div>
     </div>

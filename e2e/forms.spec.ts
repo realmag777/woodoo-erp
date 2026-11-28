@@ -250,8 +250,11 @@ test("the undo dialog keeps labels whole next to a long value (toast and audit d
   // pass by being early.
   await expect.poll(() => before?.evaluate((element) => element.isConnected)).toBe(false);
   await expect(name).toHaveValue(long);
-  if (touch) await expect(name).not.toBeFocused();
-  else await expect(name).toBeFocused();
+  if (touch) {
+    // Not in the field (the keyboard stays closed), not lost on the page: on the heading (13.6).
+    await expect(name).not.toBeFocused();
+    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeFocused();
+  } else await expect(name).toBeFocused();
 
   // From the record page: the toast's Undo.
   await toast.getByRole("button", { name: v.form.undo }).click();

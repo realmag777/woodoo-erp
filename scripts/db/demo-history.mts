@@ -197,7 +197,7 @@ export async function seedDemoHistory(engine: Engine, people: DemoPeople): Promi
       kind: "person",
       name: "Irene Soler Climent",
       emails: ["irene.soler@correo.test"],
-      phones: ["+34 677 890 123"],
+      phones: ["+34 600 000 120"],
       street: "Calle de Doctor Sumsi 9",
       postal_code: "46005",
       city: "Valencia",

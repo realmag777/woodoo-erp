@@ -45,7 +45,12 @@
       "kind": "Type",
       "rectifies": "Rectifies",
       "rectifyReason": "Reason for the rectification",
-      "due": "Still due"
+      "due": "Still due",
+      "billName": "Billing name",
+      "companyName": "Issuing company",
+      "companyLegalName": "Issuer legal name",
+      "companyTaxId": "Issuer tax ID",
+      "companyAddress": "Issuer address"
     },
     "help": {
       "reference": "The invoice number once issued; a provisional reference while it is a draft.",

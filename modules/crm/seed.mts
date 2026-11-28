@@ -1,6 +1,7 @@
 // Minimal seed of the crm module for its own tests and for trying it out (DIRECTRICES 8.3): three
 // companies, three people, five deals across the stages and four activities assigned to demo
-// users. Spanish data, amounts in EUR (integer cents). The full demo (stage 9) follows it:
+// users. Spanish data (fictional: `.test` e-mail domains, +34 600 000 1xx numbers), amounts in EUR
+// (integer cents). The full demo (stage 9) follows it:
 // ./demo-seed.mts, run at the end of `seed`.
 // Idempotent: fixed ids, `on conflict do nothing`. Run by `npm run db:seed-modules` inside its
 // system transaction (scripts/db/module-seeds.mts); the pipeline stages come from the migration.
@@ -44,8 +45,8 @@ export async function seed(tx: Tx, { users }: SeedContext): Promise<void> {
       "46004",
       "Valencia",
       "Valencia",
-      ["info@construccioneslevante.es"],
-      ["+34 963 123 456"],
+      ["info@construccioneslevante.test"],
+      ["+34 600 000 101"],
       ["constructora"],
     ],
     [
@@ -56,8 +57,8 @@ export async function seed(tx: Tx, { users }: SeedContext): Promise<void> {
       "03114",
       "Alicante",
       "Alicante",
-      ["taller@talleresruiz.es"],
-      ["+34 965 234 567"],
+      ["taller@talleresruiz.test"],
+      ["+34 600 000 102"],
       ["taller", "recurrente"],
     ],
     [
@@ -68,8 +69,8 @@ export async function seed(tx: Tx, { users }: SeedContext): Promise<void> {
       "46730",
       "Gandía",
       "Valencia",
-      ["compras@hotelmarazul.es"],
-      ["+34 962 345 678"],
+      ["compras@hotelmarazul.test"],
+      ["+34 600 000 103"],
       ["hostelería"],
     ],
   ] as const;
@@ -100,23 +101,23 @@ export async function seed(tx: Tx, { users }: SeedContext): Promise<void> {
       "Ana Martínez",
       seedIds.levante,
       "48123456G",
-      ["ana.martinez@construccioneslevante.es"],
-      ["+34 600 111 222"],
+      ["ana.martinez@construccioneslevante.test"],
+      ["+34 600 000 104"],
     ],
     [
       seedIds.jorge,
       "Jorge Sánchez",
       seedIds.ruiz,
       null,
-      ["jorge@talleresruiz.es"],
-      ["+34 600 333 444"],
+      ["jorge@talleresruiz.test"],
+      ["+34 600 000 105"],
     ],
     [
       seedIds.marta,
       "Marta López",
       seedIds.marAzul,
       "20345678Q",
-      ["marta.lopez@hotelmarazul.es"],
+      ["marta.lopez@hotelmarazul.test"],
       [],
     ],
   ] as const;

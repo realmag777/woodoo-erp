@@ -155,4 +155,38 @@ test("a confirmed order reaches the webhook's receiver, signed", async ({ page }
   await page.goto("/settings/webhooks");
   const row = page.getByRole("row").filter({ hasText: "sales.order.confirmed" }).first();
   await expect(row.getByText(w.log.status.delivered)).toBeVisible();
+
+  // A failed delivery with a long URL (as a real receiver has): at 1280 px the whole log, Retry
+  // included, fits its box — nothing to scroll sideways. Made so in the database: the run's
+  // webhook and its delivery go in afterAll.
+  const sql = postgres(requireEnv("DATABASE_URL"), { prepare: false, max: 1, onnotice: () => {} });
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('app.actor_type', 'system', true)`;
+      await tx`
+        update app.core_webhooks
+        set url = ${`https://hooks.tienda-albaida.test/woodoo/eventos/pedidos-${tag}${hookPath}`}
+        where url like ${`%${hookPath}`}
+      `;
+      await tx`
+        update app.core_webhook_deliveries d
+        set status = 'failed', attempts = 6, response_code = 500, error = 'http_error'
+        from app.core_webhooks h
+        where h.id = d.webhook_id and h.url like ${`%${hookPath}`}
+      `;
+    });
+  } finally {
+    await sql.end({ timeout: 5 });
+  }
+  await page.reload();
+  const retry = page.getByRole("button", {
+    name: w.log.retryLabel.replace("{event}", "sales.order.confirmed"),
+  });
+  await expect(retry.first()).toBeVisible();
+  const table = page.getByRole("table", { name: w.log.title });
+  const fits = await table.evaluate((element) => {
+    const box = element.parentElement as HTMLElement;
+    return { table: element.scrollWidth, box: box.clientWidth };
+  });
+  if ((page.viewportSize()?.width ?? 0) >= 1280) expect(fits.table).toBeLessThanOrEqual(fits.box);
 });

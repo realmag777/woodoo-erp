@@ -2,9 +2,97 @@
 
 WooDoo is an AI-driven ERP for small businesses. People run the business from a modern web
 interface; owners can also connect their own AI assistant (Claude or any MCP client) and run it in
-plain language, with a preview and a confirmation before every change. This is demo software.
+plain language, with a preview and a confirmation before every change. This is demo software: it
+makes no claim of compliance with any tax regulation.
 
 Author: Rostislav Sofronov ([realmag777](https://realmag777.com)).
+
+![Dashboard of the demo company](docs/screenshots/dashboard-light.png)
+
+## Features
+
+- **CRM** — companies and people, a drag-and-drop pipeline of deals, activities with "My
+  activities", the customer card with its deals, orders and invoices.
+- **Products and inventory** — products and services, categories, stock as moves (never a
+  number typed over), low stock, and a **bulk editor**: a spreadsheet grid with inline editing, bulk
+  operations (± amount or %, round to .99, set, copy, replace), a preview with the exact count,
+  history and undo.
+- **Sales** — quotations and orders (draft → sent → confirmed → delivered), delivery notes with
+  partial deliveries, stock reserved and taken out as they go.
+- **Invoicing** — invoices from orders or by hand, gap-free numbering per series and year, PDF,
+  payments, paid and overdue states, rectifying invoices.
+- **Custom fields without code** — add a field in Settings and it appears in the form, the list,
+  the filters, the CSV export, MCP and REST.
+- **History and undo** — every change is an operation in the audit log (who: a person, an AI
+  agent or an integration by its key), with before → after values, record timelines, notes with
+  @mentions and a notifications bell; most operations can be undone after a preview.
+- **Your AI, safely** — an MCP server: tools generated from the models, previews and an `apply`
+  with a confirmation token and exact count before every write.
+- **REST API and webhooks** — `/api/v1` generated from the same models, OpenAPI 3.1 and a docs
+  page, signed outgoing webhooks with retries and SSRF checks.
+- **For people** — Spanish and English, light and dark, desktop and mobile (from 360 px), keyboard
+  and command palette (Ctrl/Cmd+K), roles and permissions down to the database (Row Level
+  Security).
+
+## Screenshots
+
+|                                                         |                                                                                 |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| ![Dashboard, dark](docs/screenshots/dashboard-dark.png) | ![Contacts](docs/screenshots/contacts.png)                                      |
+| ![CRM pipeline](docs/screenshots/pipeline.png)          | ![Bulk editor](docs/screenshots/bulk-editor.png)                                |
+| ![Order with lines](docs/screenshots/order.png)         | ![Invoice](docs/screenshots/invoice.png)                                        |
+| ![MCP keys](docs/screenshots/mcp-keys.png)              | ![Audit log: an AI agent and an integration](docs/screenshots/audit-agents.png) |
+
+On the phone: [dashboard at 360 px](docs/screenshots/mobile-dashboard.png). The pictures are
+taken headless from the demo with `npm run screenshots` (see [Development](#development)).
+
+## Architecture
+
+A small **core** with hook points, and **modules** that plug into them, in the spirit of
+WordPress actions and filters. Adding a module folder to `modules/` and to the module list is
+enough for its pages, menu items, fields, dashboard widgets, MCP tools and REST routes to appear;
+a module can be turned off at runtime in Settings.
+
+```mermaid
+flowchart LR
+  subgraph clients[" "]
+    web["Web UI<br/>(people)"]
+    mcp["MCP clients<br/>(your AI)"]
+    rest["REST clients<br/>(other software)"]
+  end
+  subgraph core["Core"]
+    hooks["Hooks, filters, events<br/>UI slots, module registry"]
+    engine["Model engine<br/>schema resolver, list, form"]
+    changes["Record service and change-set engine<br/>preview → confirm → apply → undo"]
+    audit["Audit, operations, timeline"]
+  end
+  subgraph mods["Modules"]
+    crm["crm"]
+    inv["inventory"]
+    sales["sales"]
+    bill["invoicing"]
+  end
+  db[("Postgres (Supabase)<br/>Row Level Security,<br/>audit triggers, outbox")]
+  web --> engine
+  mcp --> engine
+  rest --> engine
+  engine --> changes
+  changes --> db
+  audit --> db
+  mods -- "manifest: models, slots,<br/>hooks, MCP tools, routes" --> hooks
+  hooks --> engine
+  db -- "event outbox" --> wh["Webhooks"]
+```
+
+- The web UI, MCP and REST share one schema resolver, one record service and one change-set
+  engine, so a rule written once holds on every path.
+- Every write runs as the acting person (or their key) under Row Level Security; audit entries come
+  from database triggers with the actor's type and key name.
+- A module talks to the core and to other modules only through hooks, events and the public API in
+  its manifest (enforced by ESLint).
+
+Stack: Next.js (App Router, TypeScript strict), Supabase (Postgres, Auth, RLS), Tailwind CSS with
+shadcn/ui on Base UI, next-intl, Vitest and Playwright.
 
 ## Run locally from zero
 
@@ -49,6 +137,9 @@ shop (REST), including an undo.
   only its hash is stored. Then follow [Connect your AI](#connect-your-ai) or
   [REST API](#rest-api). The two keys in the demo history ("Claude de Lucía", "Tienda online") are
   revoked; no key is ever committed to the repository.
+- **After running the tests:** test runs clean up their records but leave their operations in the
+  history, so the dashboard's "Operaciones recientes" and the audit log show them.
+  `npm run db:reset` restores the demo as it was.
 
 The app listens on `127.0.0.1:3300` only. Local Supabase uses the CLI default ports:
 
@@ -279,11 +370,12 @@ Delivery rules:
 | `npm run test:e2e`                           | Playwright, headless Chromium, 2 workers (`E2E_WORKERS` overrides); see [End-to-end tests](#end-to-end-tests) |
 | `npm run db:start` / `db:stop` / `db:status` | Local Supabase stack                                                                                          |
 | `npm run db:reset`                           | Recreate the local database: migrations, permission sync, then seed                                           |
-| `npm run db:seed`                            | Permission sync, `supabase/seed.sql`, then the demo users (idempotent)                                        |
+| `npm run db:seed`                            | Permission sync, `supabase/seed.sql`, the demo users, the module seeds and the demo history (idempotent)      |
 | `npm run db:seed-users`                      | Create or update the demo users and their profiles (`supabase/seed-users.json`); local Supabase only          |
 | `npm run db:sync-permissions`                | Write the default role permissions (core + module manifests) to the database; keeps admin overrides           |
 | `npm run env:local`                          | Write `.env.local` from `supabase status`                                                                     |
 | `npm run security`                           | Secret scan + dependency audit + security unit tests                                                          |
+| `npm run screenshots`                        | README pictures into `docs/screenshots/`, headless, from the app on `127.0.0.1:3300` (`SCREENSHOTS_URL`)      |
 
 Before every `npm test` / `npm run test:coverage` run, the global test setup puts the demo users' roles and active flags back as `supabase/seed-users.json` defines them, so a role you change on a demo account by hand is reset by the next test run.
 
@@ -466,15 +558,35 @@ goes through Docker networking. The suite is
 sized for that: `vitest.config.mts` allows 20 s per test and 60 s per hook and runs at most 3
 workers, so the pooler is not flooded.
 
-## Agent setup
+## The agent team
 
-WooDoo is built by three Claude Code agents:
+WooDoo was built by three Claude Code agents working as a team:
 
-- **Orchestrator** — `CLAUDE.md`: plans stages, writes task briefs, runs the Develop ⇄ Testing loop,
-  commits.
-- **Develop** — `.claude/agents/develop.md`: implements one task brief with its tests.
-- **Testing** — `.claude/agents/testing.md`: checks the work against the rules and returns PASS or
-  a list of failures.
+- **Orchestrator** — `CLAUDE.md`: plans the stages, writes a brief per task, runs the Develop ⇄
+  Testing loop, commits and keeps the logs.
+- **Develop** — `.claude/agents/develop.md`: implements one brief with its unit, end-to-end and
+  security tests.
+- **Testing** — `.claude/agents/testing.md`: checks the work against
+  [docs/DIRECTRICES.md](docs/DIRECTRICES.md), runs every check and returns PASS or the list of
+  failures, which goes back to Develop until it passes.
+
+Every round of every task — each FAIL with its reasons, then the PASS and the commit — is in
+[docs/review-log.md](docs/review-log.md).
+
+## Quality gates
+
+A task is done only when all of these pass (Testing runs them; Develop runs them before handing
+over):
+
+- `npm run typecheck` (TypeScript strict), `npm run lint` (including the core/module boundaries),
+  `npm run format:check`;
+- `npm run test:coverage`: unit and integration tests against the local database, with a coverage
+  gate (80 % lines, statements and functions, 75 % branches; 60 % lines for any one file), and a
+  generated access-control suite that tries every model, role and path (including IDOR attempts);
+- `npm run security`: secret scan (gitleaks), dependency audit, security tests;
+- `npm run build`, and `npm run test:e2e`: Playwright on desktop, phone and tablet sizes, plus a
+  production build for the CSP and security headers;
+- the unit tests once more on Linux (`node:22` in Docker).
 
 ## Documentation
 

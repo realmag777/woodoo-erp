@@ -84,6 +84,20 @@ function ReadOnlyField({ field, display }: { field: ClientField; display: string
 
 const TOAST_WITH_ACTION_MS = 10_000;
 
+/**
+ * After a save, when the focus fell to the page (a mouse click on Save, a re-render), the page
+ * heading takes it (docs/design.md 13.6): keyboard and screen reader users go on from the top of
+ * the record instead of from nowhere. Focus left on anything else is the person's: untouched.
+ */
+function focusHeadingIfLost(): void {
+  const active = document.activeElement;
+  if (active && active !== document.body && active !== document.documentElement) return;
+  const heading = document.querySelector<HTMLElement>("main h1");
+  if (!heading) return;
+  if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
+  heading.focus({ preventScroll: true });
+}
+
 export function FormView(props: FormViewProps) {
   const { subject, recordId, sections, fields, values, displays, context, canEdit } = props;
   const t = useTranslations("views.form");
@@ -124,6 +138,8 @@ export function FormView(props: FormViewProps) {
   // On submit with errors, focus moves to the first invalid field (design.md 13.5): after the
   // client validation of a blocked submit, and after server field errors are shown — each time
   // once the render that marks the fields has been committed.
+  // Set by a save until its re-render: where the focus goes when nothing in the form keeps it.
+  const savedFocus = React.useRef(false);
   const focusFirstInvalid = useFocusFirstInvalid(formRef);
   React.useEffect(() => {
     if (fieldErrorCount > 0) focusFirstInvalid();
@@ -152,6 +168,9 @@ export function FormView(props: FormViewProps) {
         },
       });
       router.refresh();
+      // A mouse save leaves the focus nowhere once the page re-renders: give it to the heading.
+      savedFocus.current = true;
+      requestAnimationFrame(focusHeadingIfLost);
     } else if (state.status === "unchanged") {
       toast.add({ title: t("unchanged"), type: "info" });
     }
@@ -170,7 +189,12 @@ export function FormView(props: FormViewProps) {
   React.useLayoutEffect(() => {
     const key = focusedField.current;
     const form = formRef.current;
-    if (!key || !form) return;
+    if (!key) {
+      // No field to restore after a save: the heading, not the page, gets the focus (13.6).
+      if (savedFocus.current) focusHeadingIfLost();
+      return;
+    }
+    if (!form) return;
     const active = document.activeElement;
     // Still in the form, or moved on by the person: nothing to restore.
     if (active && active !== document.body && active !== document.documentElement) return;
@@ -240,6 +264,7 @@ export function FormView(props: FormViewProps) {
         key={resetCount}
         ref={formRef}
         onFocus={(event) => {
+          savedFocus.current = false;
           const container = (event.target as HTMLElement).closest("[data-field-key]");
           focusedField.current = container?.getAttribute("data-field-key") ?? null;
         }}

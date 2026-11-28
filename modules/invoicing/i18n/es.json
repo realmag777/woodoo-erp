@@ -45,7 +45,12 @@
       "kind": "Tipo",
       "rectifies": "Rectifica a",
       "rectifyReason": "Motivo de la rectificación",
-      "due": "Pendiente de cobro"
+      "due": "Pendiente de cobro",
+      "billName": "Nombre fiscal",
+      "companyName": "Empresa emisora",
+      "companyLegalName": "Razón social del emisor",
+      "companyTaxId": "NIF del emisor",
+      "companyAddress": "Dirección del emisor"
     },
     "help": {
       "reference": "El número de la factura al emitirla; mientras es borrador, una referencia provisional.",

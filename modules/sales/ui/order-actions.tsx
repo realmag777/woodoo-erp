@@ -39,7 +39,8 @@ export default async function OrderActions({ recordId, actions }: RecordSlotProp
   const toDeliver = remaining.filter((line) => line.remaining > 0);
   const f = context.formatters;
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    // `contents`: the bar and the buttons flow with the other modules' actions in the header.
+    <div className="contents">
       {step === null ? null : (
         <ol
           aria-label={context.t("sales.status.bar")}

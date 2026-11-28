@@ -9,6 +9,7 @@
 // due date when read; a rectifying invoice (`kind`) corrects an issued one, which becomes
 // cancelled once rectified to zero.
 import { defineModel } from "@/core/models/define";
+import type { DataColumnDef } from "@/core/models/types";
 import type { UndoStrategy } from "@/core/records";
 
 import { invoiceKinds, invoiceLockedReason, invoiceStates, invoiceStatuses } from "../lib/status";
@@ -17,6 +18,17 @@ const k = (key: string) => `invoicing.invoice.${key}`;
 
 export const INVOICE_SUBJECT = "invoicing.invoice";
 export const INVOICE_PATH = "/invoicing/invoices";
+
+/**
+ * A tax-data snapshot column set by the database at issue (the customer's name, the company's
+ * data): not a field, never written through the app (refused), named in the record's history.
+ */
+const snapshot = (label: string): DataColumnDef => ({
+  label: k(`fields.${label}`),
+  json: false,
+  parse: () => ({ ok: false, issues: [{ field: label, messageKey: "validation.notWritable" }] }),
+  describe: (value) => (typeof value === "string" ? value : ""),
+});
 
 const tones = {
   draft: "draft",
@@ -200,6 +212,14 @@ export const invoiceModel = defineModel({
   paletteSearch: true,
   lockedReason: (record) => invoiceLockedReason(record.values.status),
   undoStrategy: invoiceUndoStrategy,
+  // The issue's snapshot columns that are not fields, so the history names them.
+  dataColumns: {
+    bill_name: snapshot("billName"),
+    company_name: snapshot("companyName"),
+    company_legal_name: snapshot("companyLegalName"),
+    company_tax_id: snapshot("companyTaxId"),
+    company_address: snapshot("companyAddress"),
+  },
   constraintMessages: {
     invoicing_invoices_locked: { messageKey: "invoicing.locks.issued" },
     invoicing_invoices_status_transition: { messageKey: "invoicing.errors.statusTransition" },
