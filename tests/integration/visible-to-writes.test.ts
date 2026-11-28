@@ -133,10 +133,13 @@ describe.skipIf(skipDb)("fields hidden by visibleTo are not writable", () => {
       id: record,
       values: { price: 1 },
     });
-    expect(write.body).toMatchObject({ status: "nothing_to_apply", count: 0 });
-    expect(
-      (write.body.data as { excluded: { issues: { field: string }[] }[] }).excluded[0]?.issues,
-    ).toEqual([expect.objectContaining({ field: "price" })]);
+    // A field the actor cannot see is no field for it: refused like REST's 422, naming it.
+    expect(write.isError).toBe(true);
+    expect(write.body.error).toMatchObject({
+      code: "validation_failed",
+      issues: [expect.objectContaining({ field: "price" })],
+    });
+    expect(write.body).not.toHaveProperty("confirmation_token");
 
     const bulk = await callTool(salesClient, "bulk_preview", {
       model: model.subject,

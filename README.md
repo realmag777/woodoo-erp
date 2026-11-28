@@ -161,16 +161,26 @@ stack is for local development only: never expose this machine's ports or reuse 
 `npm run env:local` writes `.env.local` (git-ignored). `.env.example` lists the same names with
 empty values:
 
-| Variable                   | Meaning                                                                                      |
-| -------------------------- | -------------------------------------------------------------------------------------------- |
-| `SUPABASE_URL`             | Supabase API gateway                                                                         |
-| `SUPABASE_PUBLISHABLE_KEY` | Publishable (anon) key                                                                       |
-| `SUPABASE_SECRET_KEY`      | Secret (service-role) key — server only, never sent to the browser                           |
-| `DATABASE_URL`             | Postgres through the pooler in transaction mode — used by the app                            |
-| `DATABASE_DIRECT_URL`      | Direct Postgres connection — for migrations only                                             |
-| `ALLOW_DEMO_SEED`          | Optional, `1` lets `npm run db:seed-users` seed a non-local Supabase (demo deployments only) |
+| Variable                   | Meaning                                                                                                        |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `SUPABASE_URL`             | Supabase API gateway                                                                                           |
+| `SUPABASE_PUBLISHABLE_KEY` | Publishable (anon) key                                                                                         |
+| `SUPABASE_SECRET_KEY`      | Secret (service-role) key — server only, never sent to the browser                                             |
+| `DATABASE_URL`             | Postgres through the pooler in transaction mode — used by the app                                              |
+| `DATABASE_DIRECT_URL`      | Session pooler or direct connection — deploy scripts only                                                      |
+| `DATABASE_POOL_MAX`        | Optional, connections per server process to the pooler (default 5)                                             |
+| `LOG_LEVEL`                | Optional, `debug`, `info` (default), `warn` or `error`                                                         |
+| `WEBHOOK_SECRET_KEY`       | 32+ random characters that encrypt the webhook signing secrets; changing it makes existing webhooks unsignable |
+| `WEBHOOK_DELIVERY_SECRET`  | 32+ random characters the scheduler sends to `/api/internal/webhooks/deliver`; unset, the route is off         |
+| `WEBHOOK_ALLOW_HOSTS`      | Local testing only, ignored in production: `host:port` list a webhook may reach over http / a private address  |
+| `ALLOW_DEMO_SEED`          | Optional, `1` lets the demo seed write to a non-local Supabase (demo deployments only)                         |
+| `DEMO_SEED_PASSWORD`       | Optional, replaces the published demo password when seeding (required by `npm run deploy:seed-demo`)           |
 
-No variable has the `NEXT_PUBLIC_` prefix: Supabase is used only from server code.
+`npm run env:local` generates the two webhook secrets once and keeps them on later runs. No
+variable has the `NEXT_PUBLIC_` prefix: Supabase is used only from server code.
+
+To run WooDoo on Supabase Cloud and Vercel, follow [docs/deploy.md](docs/deploy.md): the same
+variables with their production values, one migration command and a checklist.
 
 ## Connect your AI
 
@@ -310,7 +320,7 @@ another application.
    `WEBHOOK_SECRET_KEY`).
 2. Deliveries run every minute from the event outbox. In the cloud a `pg_cron` job calls
    `POST /api/internal/webhooks/deliver` with the header `x-woodoo-delivery-secret:
-<WEBHOOK_DELIVERY_SECRET>` (set up in stage 10). Locally, run `npm run webhooks:deliver` after
+<WEBHOOK_DELIVERY_SECRET>` (set up as in [docs/deploy.md](docs/deploy.md), step 8). Locally, run `npm run webhooks:deliver` after
    the events you want sent.
 
 Each request is JSON with the headers `X-WooDoo-Event`, `X-WooDoo-Delivery` (the delivery id, the
@@ -591,6 +601,7 @@ over):
 ## Documentation
 
 - [Demo credentials](docs/demo-credentials.md) — sign-in data of the demo users, one per role
+- [Deploying to Supabase Cloud and Vercel](docs/deploy.md)
 - [Scope](docs/SPEC.md)
 - [Rules for every change](docs/DIRECTRICES.md)
 - [Progress](docs/progress.md)

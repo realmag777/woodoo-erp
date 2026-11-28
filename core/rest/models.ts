@@ -10,6 +10,7 @@ import "server-only";
 import type { Actor } from "../db";
 import type { Engine } from "../engine";
 import { fieldTypes } from "../fields/registry";
+import { unknownFieldsRefusal } from "../gateway/fields";
 import type { FilterOperator } from "../fields/types";
 import { toolModels } from "../mcp/model-tools";
 import { canCreate, canDelete, canUpdate } from "../models/registry";
@@ -67,16 +68,8 @@ function expectedVersion(request: Request): string | undefined {
 
 /** Every key of the body must be a field the actor sees (the OpenAPI document lists them). */
 function checkKeys(schema: ModelSchema, values: Record<string, unknown>, context: ViewContext) {
-  const unknown = Object.keys(values).filter((key) => !schema.field(key));
-  if (unknown.length > 0) {
-    throw new RestError(
-      "validation_failed",
-      context.t("errors.records.invalid", { subject: schema.subject }),
-      unknown
-        .slice(0, 50)
-        .map((field) => ({ field, message: context.t("validation.notWritable") })),
-    );
-  }
+  const refusal = unknownFieldsRefusal(schema, values, context);
+  if (refusal) throw new RestError("validation_failed", refusal.message, refusal.issues);
 }
 
 function objectBody(body: unknown): Record<string, unknown> {

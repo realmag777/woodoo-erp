@@ -23,7 +23,8 @@ through the foreign key, and `app.audit_row` records that delete with actor type
 2.4). Any other write without actor context is still refused.
 
 The demo seed `supabase/seed.sql` (run by `npm run db:seed` through the Supabase CLI as the
-database owner, local only) writes the demo company into `app.core_settings` with actor type
+database owner, local only; on a cloud demo by `npm run deploy:seed-demo`, which refuses without
+`ALLOW_DEMO_SEED=1` and `DEMO_SEED_PASSWORD`, docs/deploy.md) writes the demo company into `app.core_settings` with actor type
 `system` (stage 2.6a). A transaction running as `authenticated` or `anon` can no longer claim actor
 type `system`: `app.actor_type()` answers `forged` for it, which every check refuses (2.6a).
 

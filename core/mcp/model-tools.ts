@@ -12,6 +12,7 @@ import type { Actor } from "../db";
 import type { Engine } from "../engine";
 import { fieldTypes } from "../fields/registry";
 import { filterOperators, type ResolvedField } from "../fields/types";
+import { unknownFieldsRefusal } from "../gateway/fields";
 import { modelJsonSchema } from "../models/json-schema";
 import type { ModelSchema } from "../models/resolver";
 import { toolName } from "../models/subject";
@@ -193,6 +194,16 @@ const listArgs = z.strictObject({
   page_size: z.int().min(1).max(LIST_MAX_ROWS).default(LIST_DEFAULT_ROWS),
 });
 
+/** Same refusal as REST (422) for keys that are no field: never a silent nothing_to_apply. */
+function refuseUnknownFields(
+  schema: ModelSchema,
+  values: Readonly<Record<string, unknown>>,
+  context: ViewContext,
+): void {
+  const refusal = unknownFieldsRefusal(schema, values, context);
+  if (refusal) throw refusal;
+}
+
 /** A record as tools return it (inside `data`). */
 function recordView(row: {
   id: string;
@@ -306,6 +317,7 @@ export function modelTools(
       readOnly: true,
       async run(input) {
         const args = z.strictObject({ values }).parse(input);
+        refuseUnknownFields(schema, args.values, context);
         const preview = await engine.changes.preview(actor, {
           subject,
           items: [{ op: "create", values: args.values }],
@@ -335,6 +347,7 @@ export function modelTools(
       readOnly: true,
       async run(input) {
         const args = z.strictObject({ id: uuid, values, expected_version: version }).parse(input);
+        refuseUnknownFields(schema, args.values, context);
         const preview = await engine.changes.preview(actor, {
           subject,
           items: [

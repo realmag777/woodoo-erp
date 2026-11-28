@@ -2,6 +2,8 @@
 // profiles. Idempotent: an existing user gets the demo password, display name, role and
 // language back. Part of `npm run db:seed` and `npm run db:reset`.
 // Usage: npm run db:seed-users      (refuses a non-local SUPABASE_URL unless ALLOW_DEMO_SEED=1)
+// DEMO_SEED_PASSWORD, when set, replaces the published demo password (a cloud demo must use it:
+// npm run deploy:seed-demo refuses without it).
 //
 // Privileged on purpose and listed in docs/service-role-usage.md: there is no acting user yet.
 // - Supabase Auth admin API with the secret key: creates the accounts (sign-up is disabled);
@@ -11,7 +13,12 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { closeDb, withSystem } from "@/core/db";
 import { logger } from "@/core/logger";
 
-import { assertDemoSeedTarget, readDemoUsers, type DemoUsers } from "./db/demo-users.mts";
+import {
+  assertDemoSeedTarget,
+  demoPasswordFor,
+  readDemoUsers,
+  type DemoUsers,
+} from "./db/demo-users.mts";
 
 type DemoUser = DemoUsers["users"][number];
 
@@ -54,6 +61,7 @@ async function main(): Promise<void> {
     throw new Error("SUPABASE_SECRET_KEY is not set: run `npm run env:local`");
 
   const config = readDemoUsers();
+  const demoPassword = demoPasswordFor(config, process.env.DEMO_SEED_PASSWORD);
   const admin = createClient(url, secretKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
@@ -61,7 +69,7 @@ async function main(): Promise<void> {
   const existing = await existingUserIds(admin);
   const profiles: Array<DemoUser & { userId: string }> = [];
   for (const user of config.users) {
-    const userId = await upsertAccount(admin, user, config.password, existing.get(user.email));
+    const userId = await upsertAccount(admin, user, demoPassword, existing.get(user.email));
     profiles.push({ ...user, userId });
   }
 

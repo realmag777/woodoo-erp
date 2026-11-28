@@ -702,5 +702,44 @@ describe.skipIf(skipDb)("MCP gateway", () => {
       expect(excluded[0]?.reason).toBe("invalid");
       expect(invalid.text).not.toMatch(/select |insert |postgres/i);
     });
+
+    it("refuses keys that are no field with the same field issues as REST (422)", async () => {
+      const connected = await client(
+        (
+          await key(admin, {
+            models: { [CONTACT]: "delete", "invoicing.invoice": "delete" },
+          })
+        ).plaintext,
+      );
+      const issue = { field: "no_such_field", message: expect.any(String) };
+
+      const id = await newContact();
+      const update = await callTool(connected, "crm_contact_update", {
+        id,
+        values: { city: "Valencia", no_such_field: "x" },
+      });
+      expect(update.isError).toBe(true);
+      expect(update.body.error).toMatchObject({ code: "validation_failed", issues: [issue] });
+
+      const create = await callTool(connected, "crm_contact_create", {
+        values: { kind: "person", name: "Campo desconocido", no_such_field: "x" },
+      });
+      expect(create.body.error).toMatchObject({ code: "validation_failed", issues: [issue] });
+
+      const invoice = (await engine.data.list(admin.actor, "invoicing.invoice", {})).rows[0];
+      expect(invoice).toBeDefined();
+      const invoiceUpdate = await callTool(connected, "invoicing_invoice_update", {
+        id: invoice?.id,
+        values: { no_such_field: "x" },
+      });
+      expect(invoiceUpdate.body.error).toMatchObject({
+        code: "validation_failed",
+        issues: [issue],
+      });
+      // Nothing was previewed or written: the contact keeps its city.
+      expect((await engine.data.get(admin.actor, CONTACT, id))?.record.values.city).not.toBe(
+        "Valencia",
+      );
+    });
   });
 });

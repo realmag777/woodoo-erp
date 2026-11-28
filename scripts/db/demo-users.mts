@@ -38,6 +38,22 @@ export function readDemoUsers(file: URL = demoUsersFile): DemoUsers {
   return demoUsersSchema.parse(JSON.parse(readFileSync(file, "utf8")));
 }
 
+/**
+ * The password the demo accounts get: DEMO_SEED_PASSWORD when set (same policy as the file's),
+ * else the published one. A demo on the internet must not open with the password in the repo.
+ */
+export function demoPasswordFor(config: DemoUsers, override: string | undefined): string {
+  const chosen = override?.trim();
+  if (!chosen) return config.password;
+  if (!demoUsersSchema.shape.password.safeParse(chosen).success) {
+    throw new Error("DEMO_SEED_PASSWORD must have 12+ characters with letters and digits");
+  }
+  if (chosen === config.password) {
+    throw new Error("DEMO_SEED_PASSWORD must differ from the published demo password");
+  }
+  return chosen;
+}
+
 export interface DemoSeedTarget {
   /** SUPABASE_URL: where the accounts are created (Auth admin API). */
   supabaseUrl: string | undefined;
