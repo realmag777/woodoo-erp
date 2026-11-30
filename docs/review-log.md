@@ -166,3 +166,7 @@ Commit: 77ce61f
 ## 2026-11-30 — Fix: phone photos crash the product and logo upload (found by Ross)
 - Round 1: Testing PASS — 7.5 MB and 5.5 MB 4000×3000 JPEGs saved as 2000×1500 WebP (~1 MB) at 360 and 1280; text-as-.jpg and SVG refused inline; client bypassed with a rewritten request body: SVG with script, fake 3.5 MB PNG and PNG with script all refused, nothing stored; limits consistent (3 MB app = bucket < 4 MiB body < Vercel 4.5 MB); checks green, image/inventory/settings e2e on prod, Linux node:22 (one unrelated slow audit-CSV test on a 27k-row audit log, green with a longer timeout).
 Commit: 1af5726
+
+## 2026-11-30 — One-command demo, demo reset, isolated preview, build version (Ross's request)
+- Round 1: Testing PASS — fresh clone: `npm install` → `npm run demo` reset the DB to the full demo and served it, all five demo users signed in; `demo:install` idempotent (same row counts), `demo:reset` back to the initial demo while serving; cloud SUPABASE_URL / DATABASE_URL / DATABASE_DIRECT_URL refused (even with ALLOW_DEMO_SEED=1) without printing them; `npm run build` and the Playwright prod build under a signed-in poller: 110 page loads, 0 failures; version line in the menu; checks green, shell/layout e2e, Linux node:22.
+Commit: 0dc027e
