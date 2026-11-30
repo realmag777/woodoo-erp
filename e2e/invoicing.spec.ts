@@ -5,7 +5,7 @@
 // locked, the order can no longer be cancelled and links to it, and the palette finds it by number.
 // Stage 6b: paid in two parts (issued after the first, paid after the second; more than what is due
 // is refused), the dashboard widgets match the database, and a rectifying invoice for the whole of
-// it — issued in series R — leaves the original cancelled.
+// it — issued in series R — leaves the original cancelled (with its money to give back).
 // The sales person sees drafts but cannot issue. Desktop only (full flows); the phone and tablet
 // pass is in layout-smoke.spec.ts. Every record carries this run's tag and is removed afterwards.
 import { readFile } from "node:fs/promises";
@@ -175,7 +175,7 @@ test.describe("as the manager", () => {
     await expect(cancel.getByText(invEs.locks.order)).toBeVisible();
     expect((await orderOf(orderId))?.status).toBe("confirmed");
 
-    // Payments (6b): a partial one leaves it issued, the second makes it paid.
+    // Payments (6b): a partial one makes it partly paid (round 1), the second makes it paid.
     await page.goto(`/invoicing/invoices/${invoiceId}`);
     const badge = (state: string) =>
       page.getByRole("article").getByText(state, { exact: true }).first();
@@ -189,7 +189,7 @@ test.describe("as the manager", () => {
     }
     await registerPayment("50,00");
     await expect.poll(async () => (await stateOf(invoiceId))?.due).toBe(6_821);
-    await expect(badge(invEs.invoice.states.issued)).toBeVisible();
+    await expect(badge(invEs.invoice.states.partly_paid)).toBeVisible();
     // More than what is due: refused in the dialog.
     await page.getByRole("main").getByRole("button", { name: invEs.payments.register }).click();
     const tooMuch = page.getByRole("dialog", { name: invEs.payments.registerTitle });
@@ -238,9 +238,11 @@ test.describe("as the manager", () => {
     await expect(page.getByRole("heading", { level: 1, name: /^R\d{4}-\d{4,}$/ })).toBeVisible();
     await page.getByTestId("invoice-rectifies").click();
     await expect(page.getByRole("heading", { level: 1, name: number })).toBeVisible();
-    await expect(badge(invEs.invoice.states.cancelled)).toBeVisible();
+    // Cancelled, and as it was paid, its money is to be given back (round 1, J03).
+    await expect(badge(invEs.invoice.states.refund_due)).toBeVisible();
     await expect(page.getByTestId("invoice-rectified-by")).toBeVisible();
-    expect((await stateOf(invoiceId))?.state).toBe("cancelled");
+    expect((await invoiceOf(invoiceId))?.status).toBe("cancelled");
+    expect(await stateOf(invoiceId)).toEqual({ state: "refund_due", due: -11_821 });
     await expect(page.getByRole("button", { name: invEs.rectify.action })).toHaveCount(0);
   });
 });

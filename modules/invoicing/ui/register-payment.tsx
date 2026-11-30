@@ -3,8 +3,10 @@
 // "Register payment" on an issued invoice (SPEC "Facturación"): a dialog with the date (today),
 // the amount (what is still due, typed in the person's language), the method and an optional
 // reference. The server checks everything again — never beyond what is due — and answers with a
-// toast offering "Undo"; the page is then read again (paid shows once nothing is due).
-import { AlertCircle, Banknote, Loader2 } from "lucide-react";
+// toast offering "Undo"; the page is then read again (paid shows once nothing is due). With
+// `kind="refund"` the same dialog records money given back to the customer (round 1, J03): never
+// beyond what is to be given back.
+import { AlertCircle, Banknote, Loader2, Undo2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -17,14 +19,16 @@ import { inputClassName } from "@/core/ui/input";
 import { SelectField } from "@/core/ui/select";
 import type { RecordSlotProps } from "@/core/views/module-page";
 
-import { paymentMethods, type PaymentMethod } from "../lib/status";
+import { paymentMethods, type PaymentKind, type PaymentMethod } from "../lib/status";
 
 type ModuleT = (key: string, values?: Record<string, string | number>) => string;
 type FieldErrors = Readonly<Record<string, readonly string[]>>;
 
 export interface RegisterPaymentProps {
   readonly invoiceId: string;
-  /** What is still due, formatted, and as the person types it (no grouping). */
+  /** A payment received (default) or a refund given back. */
+  readonly kind?: PaymentKind;
+  /** What is still due (or to give back), formatted, and as the person types it (no grouping). */
   readonly due: string;
   readonly dueInput: string;
   /** Today, YYYY-MM-DD (Europe/Madrid). */
@@ -48,6 +52,10 @@ export function RegisterPayment(props: RegisterPaymentProps) {
   const [fieldErrors, setFieldErrors] = React.useState<FieldErrors>({});
   const command = props.actions.command;
   if (!command) return null;
+  const kind = props.kind ?? "payment";
+  // The refund's own texts: "refund", "refundTitle"…
+  const label = (key: string) =>
+    kind === "refund" ? `refund${key.charAt(0).toUpperCase()}${key.slice(1)}` : key;
 
   function reset() {
     setDate(props.today);
@@ -67,7 +75,7 @@ export function RegisterPayment(props: RegisterPaymentProps) {
       const result = await command({
         module: "invoicing",
         command: "registerPayment",
-        input: { invoiceId: props.invoiceId, date, amount, method, reference },
+        input: { invoiceId: props.invoiceId, date, amount, method, reference, kind },
       });
       if (result.status === "error") {
         setFieldErrors(result.fieldErrors ?? {});
@@ -75,7 +83,9 @@ export function RegisterPayment(props: RegisterPaymentProps) {
         return;
       }
       setOpen(false);
-      if (result.operationId) offer(result.message ?? t("registered"), result.operationId);
+      if (result.operationId) {
+        offer(result.message ?? t(label("registered")), result.operationId);
+      }
       router.refresh();
     } catch {
       setMessage(t("failed"));
@@ -103,8 +113,8 @@ export function RegisterPayment(props: RegisterPaymentProps) {
           setOpen(true);
         }}
       >
-        <Banknote aria-hidden="true" />
-        {t("register")}
+        {kind === "refund" ? <Undo2 aria-hidden="true" /> : <Banknote aria-hidden="true" />}
+        {t(label("register"))}
       </Button>
       <Dialog
         open={open}
@@ -113,8 +123,8 @@ export function RegisterPayment(props: RegisterPaymentProps) {
         }}
       >
         <DialogContent closeLabel={tc("close")} className="md:max-w-[520px]">
-          <DialogTitle>{t("registerTitle")}</DialogTitle>
-          <DialogDescription>{t("registerText", { due: props.due })}</DialogDescription>
+          <DialogTitle>{t(label("registerTitle"))}</DialogTitle>
+          <DialogDescription>{t(label("registerText"), { due: props.due })}</DialogDescription>
           <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
             {message ? (
               <FormAlert variant="danger" focusKey={message}>
@@ -189,7 +199,7 @@ export function RegisterPayment(props: RegisterPaymentProps) {
                 aria-busy={busy || undefined}
               >
                 {busy ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
-                {t("apply")}
+                {t(label("apply"))}
               </Button>
             </div>
           </form>

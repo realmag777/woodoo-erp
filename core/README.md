@@ -458,6 +458,8 @@ Generic additions made with the sales module, none of them module-specific:
 - `views/record/record-view.tsx`: a record whose model's `lockedReason` answers (an issued
   invoice, a validated delivery note) is shown read-only — no form inputs, no delete, no image
   upload — with the reason as a notice; the record service and undo refuse it anyway.
+  `formLockedReason` (round 1) makes only the form read-only, with its reason: the record service
+  still takes the module's own actions (a confirmed order's status), the module's guard the rest.
 - Invoice numbering has one source of truth: invoicing's counters, per series code and year.
   The settings' invoice series no longer carry `next_number` (the counter guard,
   `checkCountersKept` and the "reload" of the Invoice series page are gone): removing or

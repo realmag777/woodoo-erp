@@ -34,6 +34,14 @@ export const invoiceLineModel = defineModel({
       target: "sales.order_line",
       column: "order_line_id",
     },
+    // On a rectifying invoice: the original line it corrects (round 1: partial rectifications
+    // never take back more of a line than is left of it).
+    source_line: {
+      type: "relation",
+      label: k("fields.sourceLine"),
+      target: INVOICE_LINE_SUBJECT,
+      column: "source_line_id",
+    },
     product: {
       type: "relation",
       label: k("fields.product"),
@@ -139,5 +147,10 @@ export const invoiceLineModel = defineModel({
       field: "discount",
     },
     invoicing_invoice_lines_price: { messageKey: "invoicing.errors.price", field: "unit_price" },
+    invoicing_invoice_lines_source: { messageKey: "invoicing.errors.sourceLine" },
+    invoicing_invoice_lines_over_invoiced: {
+      messageKey: "invoicing.errors.overInvoiced",
+      field: "quantity",
+    },
   },
 });

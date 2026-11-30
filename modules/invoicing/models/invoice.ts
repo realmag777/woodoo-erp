@@ -7,7 +7,8 @@
 // read-only sums of its lines (integer cents, EUR). Drafts are deleted (soft); issued ones never.
 // Stage 6b: the state people see (`state`: paid, overdue…) is computed from the payments and the
 // due date when read; a rectifying invoice (`kind`) corrects an issued one, which becomes
-// cancelled once rectified to zero.
+// cancelled once rectified to zero. Round 1: partly paid and refund due states, drafts not owed,
+// several (partial) rectifying invoices, tax per rate (`tax_rounding`, set by the database).
 import { defineModel } from "@/core/models/define";
 import type { DataColumnDef } from "@/core/models/types";
 import type { UndoStrategy } from "@/core/records";
@@ -33,8 +34,10 @@ const snapshot = (label: string): DataColumnDef => ({
 const tones = {
   draft: "draft",
   issued: "issued",
+  partly_paid: "partially-delivered",
   paid: "paid",
   overdue: "overdue",
+  refund_due: "overdue",
   cancelled: "cancelled",
 } as const;
 
@@ -101,12 +104,14 @@ export const invoiceModel = defineModel({
         label: k(`statuses.${status}`),
         tone: tones[status],
       })),
+      help: k("help.status"),
     },
     state: {
       type: "choice",
       label: k("fields.state"),
       readOnly: true,
       expression: "app.invoicing_state(t.id)",
+      help: k("help.state"),
       options: invoiceStates.map((state) => ({
         value: state,
         label: k(`states.${state}`),
@@ -167,12 +172,21 @@ export const invoiceModel = defineModel({
       readOnly: true,
       expression: "app.invoicing_invoice_total(t.id)",
     },
+    // What is still to be collected (0 for a draft: not owed until issued).
     amount_due: {
       type: "money",
       label: k("fields.due"),
       currency: "EUR",
       readOnly: true,
-      expression: "app.invoicing_amount_due(t.id)",
+      expression: "greatest(app.invoicing_amount_due(t.id), 0)",
+    },
+    // What is to be given back to the customer (a paid invoice rectified afterwards).
+    amount_refund: {
+      type: "money",
+      label: k("fields.refund"),
+      currency: "EUR",
+      readOnly: true,
+      expression: "app.invoicing_amount_refund(t.id)",
     },
   },
   list: {
@@ -193,10 +207,7 @@ export const invoiceModel = defineModel({
       {
         title: k("sections.totals"),
         description: k("sections.totalsHelp"),
-        rows: [
-          ["amount_untaxed", "amount_tax"],
-          ["amount_total", "amount_due"],
-        ],
+        rows: [["amount_untaxed", "amount_tax"], ["amount_total", "amount_due"], ["amount_refund"]],
       },
       { title: k("sections.notes"), rows: [["notes"]] },
     ],
@@ -236,6 +247,7 @@ export const invoiceModel = defineModel({
     invoicing_invoices_rectifies: { messageKey: "invoicing.errors.rectifies" },
     invoicing_invoices_already_rectified: { messageKey: "invoicing.errors.alreadyRectified" },
     invoicing_invoices_over_rectified: { messageKey: "invoicing.errors.overRectified" },
+    invoicing_invoices_one_rectifying_draft: { messageKey: "invoicing.errors.alreadyRectified" },
     invoicing_invoices_reason: { messageKey: "invoicing.errors.reason" },
     invoicing_invoices_order_invoiced: { messageKey: "invoicing.errors.orderInvoiced" },
     invoicing_invoices_order_fixed: { messageKey: "invoicing.errors.orderFixed", field: "order" },

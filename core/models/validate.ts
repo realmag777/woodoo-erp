@@ -172,6 +172,9 @@ const definitionSchema = z.strictObject({
   lockedReason: z
     .custom<ModelDefinition["lockedReason"]>((v) => typeof v === "function")
     .optional(),
+  formLockedReason: z
+    .custom<ModelDefinition["formLockedReason"]>((v) => typeof v === "function")
+    .optional(),
   undoStrategy: z
     .custom<ModelDefinition["undoStrategy"]>((v) => typeof v === "function")
     .optional(),

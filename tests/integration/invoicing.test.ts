@@ -487,19 +487,29 @@ describe.skipIf(skipDb)("invoicing", () => {
         orderLines.map((line) => ({ ...line, net: Number(line.net), tax: Number(line.tax) })),
       ),
     );
-    expect(await head(invoiceId)).toMatchObject({ orderId, total: 14_381, status: "draft" });
+    // VAT per rate (round 1): 101,75 € at 21 % = 21,3675 → 21,37 € (the lines' taxes add up to
+    // 21,36 €), plus 0,80 € at 4 %.
+    expect(await head(invoiceId)).toMatchObject({ orderId, total: 14_382, status: "draft" });
 
-    // Once per order: the service and the database.
+    // Nothing left to invoice: refused by the service; the database never invoices an order line
+    // beyond its ordered quantity (round 1: an order may have several invoices).
     expect(await runCreateFromOrder(engine, salesUser.actor, context, { orderId })).toEqual({
       status: "error",
       message: es.errors.orderInvoiced,
     });
     const twice = await withActor(admin.actor, async (tx) => {
       await beginOperation(tx, { kind: "save", subject: INVOICE, summary: { key: "a.b" } });
-      await tx`insert into app.invoicing_invoices (customer_id, order_id)
-        values (${customer}::uuid, ${orderId}::uuid)`;
+      const [second] = await tx<{ id: string }[]>`
+        insert into app.invoicing_invoices (customer_id, order_id)
+        values (${customer}::uuid, ${orderId}::uuid) returning id::text`;
+      const [first] = await tx<{ id: string }[]>`
+        select id::text from app.sales_order_lines where order_id = ${orderId}::uuid limit 1`;
+      await tx`insert into app.invoicing_invoice_lines (invoice_id, order_line_id, description,
+          quantity, unit_price, tax_rate_id, tax_rate_bp, amount_net, amount_tax)
+        values (${second?.id as string}::uuid, ${first?.id as string}::uuid, 'Otra vez', 1, 100,
+          'iva21', 2100, 100, 21)`;
     }).catch((error: { constraint_name?: string }) => error.constraint_name);
-    expect(twice).toBe("invoicing_invoices_order_invoiced");
+    expect(twice).toBe("invoicing_invoice_lines_over_invoiced");
 
     // The order is now locked: no cancel (the lock filter answered by invoicing).
     await expect(cancelOrder(engine, salesUser.actor, { orderId })).rejects.toMatchObject({
@@ -508,7 +518,7 @@ describe.skipIf(skipDb)("invoicing", () => {
 
     // Issued, its totals are still the order's.
     await issueInvoice(engine, admin.actor, { invoiceId });
-    expect((await head(invoiceId))?.total).toBe(14_381);
+    expect((await head(invoiceId))?.total).toBe(14_382);
   });
 
   it("edits a draft's lines through its commands: localized numbers, errors, a removal", async () => {
@@ -656,7 +666,17 @@ describe.skipIf(skipDb)("invoicing", () => {
 
     const first = await pay(id, "60,00");
     expect(first).toMatchObject({ status: "ok", message: es.payments.registered });
-    expect(await head(id)).toMatchObject({ state: "issued", amountDue: 5_011, amountPaid: 6_000 });
+    // Partly paid (round 1, J02): its own state, found by the list's state filter.
+    expect(await head(id)).toMatchObject({
+      state: "partly_paid",
+      amountDue: 5_011,
+      amountPaid: 6_000,
+    });
+    const partlyPaid = await engine.data.list(readonly.actor, INVOICE, {
+      q: tag,
+      filters: [{ field: "state", operator: "in", values: ["partly_paid"] }],
+    });
+    expect(partlyPaid.rows.map((row) => row.id)).toContain(id);
     // More than what is due: refused under the amount, by the service and by the database.
     expect(await pay(id, "50,12")).toMatchObject({
       status: "error",
@@ -712,7 +732,7 @@ describe.skipIf(skipDb)("invoicing", () => {
       (second as { operationId: string }).operationId,
     );
     await engine.changes.apply(manager.actor, preview.token as string, preview.count);
-    expect(await head(id)).toMatchObject({ state: "issued", amountDue: 5_011 });
+    expect(await head(id)).toMatchObject({ state: "partly_paid", amountDue: 5_011 });
     expect(paidEvents()).toHaveLength(1);
   });
 
@@ -763,21 +783,28 @@ describe.skipIf(skipDb)("invoicing", () => {
 
   it("rectifies an invoice in full: a negative draft, R numbering, the original cancelled", async () => {
     const original = await issued("Curso de soldadura");
-    // A reason is required; a draft is not rectified.
+    // Rectifying, like issuing, is for managers and admins (round 1): not the sales person.
     expect(
       await runCreateRectifying(engine, salesUser.actor, context, {
+        invoiceId: original,
+        reason: "x",
+      }),
+    ).toMatchObject({ status: "error", message: coreEs.errors.permissions.forbidden });
+    // A reason is required; a draft is not rectified.
+    expect(
+      await runCreateRectifying(engine, manager.actor, context, {
         invoiceId: original,
         reason: " ",
       }),
     ).toMatchObject({ status: "error", fieldErrors: { reason: [es.errors.reason] } });
     expect(
-      await runCreateRectifying(engine, salesUser.actor, context, {
+      await runCreateRectifying(engine, manager.actor, context, {
         invoiceId: await draft(),
         reason: "x",
       }),
     ).toMatchObject({ status: "error", message: es.errors.rectifies });
 
-    const created = await runCreateRectifying(engine, salesUser.actor, context, {
+    const created = await runCreateRectifying(engine, manager.actor, context, {
       invoiceId: original,
       reason: "Curso anulado <b>por el centro</b>",
     });
@@ -796,10 +823,12 @@ describe.skipIf(skipDb)("invoicing", () => {
     expect(lines).toEqual([
       expect.objectContaining({ quantity: -2_000, unitPrice: 4_550, net: -9_100, tax: -1_911 }),
     ]);
-    expect((await head(original))?.rectifiedById).toBe(rectifying);
-    // One per invoice; its customer and its original stay.
+    expect((await head(original))?.rectifiedBy).toEqual([
+      { id: rectifying, reference: draftHead?.reference, draft: true },
+    ]);
+    // One draft at a time; its customer and its original stay.
     expect(
-      await runCreateRectifying(engine, salesUser.actor, context, {
+      await runCreateRectifying(engine, manager.actor, context, {
         invoiceId: original,
         reason: "Otra vez",
       }),
@@ -855,7 +884,7 @@ describe.skipIf(skipDb)("invoicing", () => {
 
   it("rectifies in part: the rest stays due, and never more than the original", async () => {
     const original = await issued("Material");
-    const created = await createRectifying(engine, salesUser.actor, {
+    const created = await createRectifying(engine, manager.actor, {
       invoiceId: original,
       reason: "Devolución de una unidad",
     });
@@ -919,8 +948,8 @@ describe.skipIf(skipDb)("invoicing", () => {
   it("snapshots the company's tax data on issue and the PDF uses it", async () => {
     const id = await issued();
     const [settings] = await asSystem(
-      (tx) => tx<{ company_name: string; tax_id: string | null }[]>`
-        select company_name, tax_id from app.core_settings where singleton
+      (tx) => tx<{ company_name: string; tax_id: string | null; phone: string | null }[]>`
+        select company_name, tax_id, phone from app.core_settings where singleton
       `,
     );
     const invoice = await head(id);
@@ -932,6 +961,10 @@ describe.skipIf(skipDb)("invoicing", () => {
       (await renderInvoicePdf(engine, readonly.actor, context, id))?.bytes as Uint8Array,
     );
     expect(pdf).toContain(settings?.company_name as string);
+    // Round 1: the country by its name (the settings keep its code), the phone as in Settings.
+    expect(pdf).toContain("España");
+    expect(pdf).not.toMatch(/, ES\b/);
+    if (settings?.phone) expect(pdf).toContain(settings.phone);
   });
 
   it("sums what is still due and overdue, and this month's revenue, for readers only", async () => {
@@ -942,14 +975,19 @@ describe.skipIf(skipDb)("invoicing", () => {
           unpaid_amount: string;
           overdue: number;
           overdue_amount: string;
+          refunds: number;
+          refunds_amount: string;
           month: string;
         }[]
       >`
         select
-          count(*) filter (where app.invoicing_state(i.id) in ('issued', 'overdue')
+          count(*) filter (where app.invoicing_state(i.id) in ('issued', 'partly_paid', 'overdue')
             and i.kind = 'normal')::int as unpaid,
           coalesce(sum(app.invoicing_amount_due(i.id)) filter (where app.invoicing_state(i.id)
-            in ('issued', 'overdue') and i.kind = 'normal'), 0)::text as unpaid_amount,
+            in ('issued', 'partly_paid', 'overdue') and i.kind = 'normal'), 0)::text
+            as unpaid_amount,
+          count(*) filter (where app.invoicing_state(i.id) = 'refund_due')::int as refunds,
+          coalesce(sum(app.invoicing_amount_refund(i.id)), 0)::text as refunds_amount,
           count(*) filter (where app.invoicing_state(i.id) = 'overdue')::int as overdue,
           coalesce(sum(app.invoicing_amount_due(i.id)) filter (where app.invoicing_state(i.id)
             = 'overdue'), 0)::text as overdue_amount,
@@ -963,6 +1001,7 @@ describe.skipIf(skipDb)("invoicing", () => {
     expect(await receivables(readonly.actor)).toEqual({
       unpaid: { count: row?.unpaid, amount: Number(row?.unpaid_amount) },
       overdue: { count: row?.overdue, amount: Number(row?.overdue_amount) },
+      refunds: { count: row?.refunds, amount: Number(row?.refunds_amount) },
     });
     expect((await monthRevenue(readonly.actor))?.amount).toBe(Number(row?.month));
     const warehouse = await createTestUser("warehouse");

@@ -3,7 +3,8 @@
 // creation and never changes; the customer is a CRM contact; the salesperson a person who reads
 // orders. Totals are read-only sums of its lines (integer cents, EUR). The status moves only
 // through the module's actions (Mark as sent, Confirm, Cancel): it is not part of the form, and
-// the database keeps the transitions. Orders are cancelled, never deleted.
+// the database keeps the transitions. Orders are cancelled, never deleted. Once confirmed (or
+// cancelled) the header is read-only like the lines (round 1, C02).
 import { defineModel } from "@/core/models/define";
 import type { UndoStrategy } from "@/core/records";
 
@@ -151,7 +152,14 @@ export const orderModel = defineModel({
   recordPath: ORDER_PATH,
   paletteSearch: true,
   undoStrategy: orderUndoStrategy,
+  // Confirmed, delivered or cancelled: the header is final like the lines (the database keeps it);
+  // only the status actions still move the order.
+  formLockedReason: (record) =>
+    isOrderStatus(record.values.status) && !linesEditable(record.values.status)
+      ? "sales.locks.header"
+      : null,
   constraintMessages: {
+    sales_orders_header_locked: { messageKey: "sales.locks.header" },
     sales_orders_customer_inactive: {
       messageKey: "sales.errors.customerInactive",
       field: "customer",

@@ -11,6 +11,7 @@ import {
   lineAmounts,
   MAX_AMOUNT,
   MAX_QUANTITY,
+  rateTax,
   roundHalfUp,
   toUnits,
   type LineFigures,
@@ -99,6 +100,50 @@ describe("document totals", () => {
       tax: 1_785 + 396 + 80,
       total: 18_950 + 2_261,
     });
+  });
+
+  it("rounds the tax once per rate, where the sum of rounded line taxes is a cent off", () => {
+    // Round 1 (Lucía): 10 × 6,75 € + 2 × 79,90 €, IVA 21 %. Lines: 14,18 + 33,56 = 47,74 €;
+    // the base 227,30 € × 21 % = 47,733 → 47,73 €.
+    const lines = [
+      { rateId: "iva21", rateBp: 2_100, ...lineAmounts(line(10_000, 675, 2_100)) },
+      { rateId: "iva21", rateBp: 2_100, ...lineAmounts(line(2_000, 7_990, 2_100)) },
+    ];
+    expect(lines.map((each) => each.tax)).toEqual([1_418, 3_356]);
+    expect(documentTotals(lines)).toEqual({
+      byRate: [{ rateId: "iva21", rateBp: 2_100, base: 22_730, tax: 4_773 }],
+      untaxed: 22_730,
+      tax: 4_773,
+      total: 27_503,
+    });
+    // Invoices issued before the rule keep the sum of their lines' taxes.
+    expect(documentTotals(lines, { perLine: true }).tax).toBe(4_774);
+  });
+
+  it("gives a negative base exactly the opposite tax (a rectifying invoice)", () => {
+    expect(rateTax(22_730, 2_100)).toBe(4_773);
+    expect(rateTax(-22_730, 2_100)).toBe(-4_773);
+    // Half a cent: away from zero both ways (as Postgres round(numeric)).
+    expect(rateTax(50, 1_000)).toBe(5);
+    expect(rateTax(5, 1_000)).toBe(1);
+    expect(rateTax(-5, 1_000)).toBe(-1);
+    expect(Object.is(rateTax(-1, 2_100), 0)).toBe(true);
+    const lines = [{ rateId: "iva10", rateBp: 1_000, net: -15, tax: -2 }];
+    expect(documentTotals(lines).tax).toBe(-2);
+  });
+
+  it("rounds a rectifying invoice's VAT on top of the bases rectified before it", () => {
+    // The original: 12,50 € + 7,50 € at 21 % = VAT 4,20 €. First rectification −12,50 € → −2,63 €;
+    // the second −7,50 € on top of it: round(−20,00 × 21 %) − round(−12,50 × 21 %) = −1,57 €.
+    const second = [{ rateId: "iva21", rateBp: 2_100, net: -750, tax: -158 }];
+    expect(documentTotals(second).tax).toBe(-158);
+    expect(
+      documentTotals(second, { earlierBases: new Map([["iva21:2100", -1_250]]) }),
+    ).toMatchObject({ tax: -157, total: -907 });
+    // Another rate's earlier base does not count.
+    expect(documentTotals(second, { earlierBases: new Map([["iva10:1000", -1_250]]) }).tax).toBe(
+      -158,
+    );
   });
 
   it("keeps a rate written with another percentage apart, and is empty without lines", () => {

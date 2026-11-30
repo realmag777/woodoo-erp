@@ -197,7 +197,11 @@
       "description": "Escribe una descripción.",
       "quantity": "Indica una cantidad mayor que 0.",
       "price": "Indica un precio de 0 o más."
-    }
+    },
+    "delivered": "Entregado",
+    "invoiced": "Facturado",
+    "cardDelivered": "Entregado: {quantity}",
+    "cardInvoiced": "facturado: {quantity}"
   },
   "delivery": {
     "singular": "Albarán",
@@ -268,5 +272,8 @@
     "status": "Estado",
     "notes": "Notas",
     "page": "Página {page} de {pages}"
+  },
+  "locks": {
+    "header": "Este pedido ya está confirmado o anulado: sus datos ya no se pueden modificar, solo su estado."
   }
 }

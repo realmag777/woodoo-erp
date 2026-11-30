@@ -64,6 +64,7 @@ export const sales = defineModule({
     "record.sales.delivery.saved",
     "changes.preview.side_effects",
     "sales.order.locked_reason",
+    "sales.order.invoiced_quantities",
     ...salesEvents,
   ],
   slots: [

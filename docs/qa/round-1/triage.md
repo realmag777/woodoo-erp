@@ -39,6 +39,8 @@ P = Pablo, C = Carmen, J = Javier, R = Ross (numbers as in each report).
 | C13 | "4500,00 €" next to "12.400,00 €" | Always group thousands |
 | R01 | "español" in lower case in the language menu | Capitalised language names ("Español") |
 | L (MCP) | "+5 %" then "round to ,95" look identical in history; undo-last undid half | Each operation's summary says what it did ("Precio +5 %", "Precio redondeado a ,95") |
+| Testing (task A) | REST answers 500 when a database guard refuses a write (e.g. PATCH a locked order); MCP says only "the batch failed" | The guard's reason as a 409/422 JSON error (REST) and a clear refusal (MCP) |
+| Testing (task A) | Issued invoice page still shows "Valencia, ES" | "España" as on the PDFs |
 
 ### Task C — everyday forms, warehouse and the phone
 

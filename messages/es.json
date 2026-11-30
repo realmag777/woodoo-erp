@@ -287,7 +287,10 @@
         "country": "País",
         "currency": "Moneda",
         "default_language": "Idioma predeterminado",
-        "updated_at": "Actualizado"
+        "updated_at": "Actualizado",
+        "phone": "Teléfono",
+        "email": "Correo electrónico",
+        "website": "Web"
       },
       "help": {
         "tax_id": "Se guarda en mayúsculas y sin guiones ni puntos.",
@@ -298,7 +301,9 @@
         "company": "Datos de la empresa",
         "address": "Dirección fiscal",
         "money": "Moneda",
-        "languages": "Idioma predeterminado"
+        "languages": "Idioma predeterminado",
+        "contact": "Contacto",
+        "contactHelp": "Aparecen en presupuestos, pedidos, albaranes y facturas."
       },
       "locales": {
         "es": "español",

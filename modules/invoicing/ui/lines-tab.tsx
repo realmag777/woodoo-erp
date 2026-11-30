@@ -8,7 +8,7 @@ import { can } from "@/core/permissions/can";
 import type { RecordTabProps } from "@/core/views/record/record-view";
 import { documentTotals } from "@/modules/sales/api";
 
-import { readInvoice, readLines, readTaxRates } from "../invoices";
+import { earlierBases, readInvoice, readLines, readTaxRates } from "../invoices";
 import { isDraft } from "../lib/status";
 import { INVOICE_LINE_SUBJECT } from "../models";
 
@@ -23,10 +23,15 @@ export default async function InvoiceLinesTab({
   const data = await withActor(actor, async (tx) => {
     const invoice = await readInvoice(tx, recordId);
     if (!invoice) return null;
-    return { invoice, lines: await readLines(tx, recordId), rates: await readTaxRates(tx) };
+    return {
+      invoice,
+      lines: await readLines(tx, recordId),
+      rates: await readTaxRates(tx),
+      earlier: await earlierBases(tx, invoice),
+    };
   });
   if (!data || !actions) return null;
-  const { invoice, lines } = data;
+  const { invoice, lines, earlier } = data;
   const editable = isDraft(invoice.status);
   const [canWrite, canRemove] = await Promise.all([
     can(actor, INVOICE_LINE_SUBJECT, "write"),
@@ -65,7 +70,10 @@ export default async function InvoiceLinesTab({
     rate: rateLabel(line.rateId, line.rateBp),
     net: f.money(line.net),
   }));
-  const totals = documentTotals(lines);
+  const totals = documentTotals(lines, {
+    perLine: invoice.taxRounding === "line",
+    earlierBases: earlier,
+  });
 
   return (
     <LinesEditor

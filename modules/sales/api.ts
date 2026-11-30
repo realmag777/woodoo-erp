@@ -10,18 +10,20 @@ import type { Actor } from "@/core/db";
 
 export type { SalesOrderLockTarget, SalesQuotationSentEvent } from "./hooks";
 
-// The totals of sales documents (integer cents, rounding half up per line, totals per tax rate),
+// The totals of sales documents (integer cents, rounding half up, the tax rounded once per rate),
 // shared with invoicing so an invoice adds up exactly as its order (pure, no database code).
 export {
   documentTotals,
   FiguresError,
   lineAmounts,
+  rateTax,
   toUnits,
   type AmountLine,
   type DocumentTotals,
   type FiguresProblem,
   type LineFigures,
   type RateTotal,
+  type TotalsOptions,
 } from "./lib/totals";
 
 /** A line as an invoice needs it. Amounts in integer cents (EUR), quantities in decimal text. */
@@ -45,7 +47,14 @@ export interface OrderForInvoice {
   readonly status: string;
   readonly customerId: string;
   readonly currency: string;
-  readonly lines: readonly (InvoiceLine & { readonly net: number; readonly tax: number })[];
+  /** Whether any delivery note of the order is validated. */
+  readonly anyDelivered: boolean;
+  readonly lines: readonly (InvoiceLine & {
+    readonly net: number;
+    readonly tax: number;
+    /** Delivered by validated delivery notes, decimal text ("2.000"). */
+    readonly delivered: string;
+  })[];
 }
 
 export interface DeliveryForInvoice {

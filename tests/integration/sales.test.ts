@@ -263,15 +263,16 @@ describe.skipIf(skipDb)("sales module", () => {
       ]);
       const totals = documentTotals(lines);
       expect(totals.byRate).toEqual([
-        { rateId: "iva21", rateBp: 2_100, base: 11_740, tax: 2_466 },
+        // VAT per rate (round 1): 117,40 € × 21 % = 24,654 → 24,65 € (the lines: 6,28 + 18,38).
+        { rateId: "iva21", rateBp: 2_100, base: 11_740, tax: 2_465 },
         { rateId: "iva10", rateBp: 1_000, base: 998, tax: 100 },
       ]);
       // The order's read-only totals are the same sums, read through the model engine.
       const read = await engine.data.get(readonly.actor, "sales.order", record.id);
       expect(read?.record.values).toMatchObject({
         amount_untaxed: 12_738,
-        amount_tax: 2_566,
-        amount_total: 15_304,
+        amount_tax: 2_565,
+        amount_total: 15_303,
       });
     });
 

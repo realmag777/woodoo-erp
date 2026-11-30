@@ -106,6 +106,9 @@ Tables and writes (DIRECTRICES 2.3, 3.3, 3.4, 3.6):
 - Operation kinds of the module (history labels besides the core's `save`, `bulk`, `undo`,
   `custom_field`) are registered in its migration:
   `insert into app.core_operation_kinds (kind, module_id) values ('sales_confirm', 'sales');`
+- `formLockedReason` (round 1): the record page shows the form read-only with the reason while the
+  module's own actions still move the record (a confirmed order: only its status changes); the
+  module's database guard refuses every other write path.
 - A model's adapter may declare `lockedReason` (e.g. an issued invoice) and `undoStrategy`
   (`restore`, `{ compensate }` for stock moves, `{ refuse }`), asked for created records too
   (`context.action` "insert"). Events `record.<model>.saved` and the filter

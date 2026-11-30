@@ -197,9 +197,9 @@ async function addLines(tx: Tx, invoice: InvoiceSeed): Promise<void> {
     // Every line of the original negated, as the module's "Rectify" copies them.
     await tx`
       insert into app.invoicing_invoice_lines
-        (invoice_id, position, product_id, description, quantity, unit_price, discount,
-         tax_rate_id, tax_rate_bp, amount_net, amount_tax)
-      select ${invoice.id}::uuid, l.position, l.product_id, l.description, -l.quantity,
+        (invoice_id, position, source_line_id, product_id, description, quantity, unit_price,
+         discount, tax_rate_id, tax_rate_bp, amount_net, amount_tax)
+      select ${invoice.id}::uuid, l.position, l.id, l.product_id, l.description, -l.quantity,
         l.unit_price, l.discount, l.tax_rate_id, l.tax_rate_bp, -l.amount_net, -l.amount_tax
       from app.invoicing_invoice_lines l
       where l.invoice_id = ${invoice.rectifies.id}::uuid and l.deleted_at is null

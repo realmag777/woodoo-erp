@@ -19,6 +19,9 @@ set company_name = 'Ferretería Albaida S.L.',
     city = 'Valencia',
     province = 'Valencia',
     country = 'ES',
+    phone = '+34 963 00 00 00',
+    email = 'hola@ferreteriaalbaida.test',
+    website = 'www.ferreteriaalbaida.test',
     default_language = 'es',
     currency = 'EUR'
 where singleton

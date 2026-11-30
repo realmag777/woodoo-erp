@@ -1,17 +1,25 @@
 // The company's data on a business document (DIRECTRICES 9.3): its name, legal name, tax id,
-// address and logo, read as the signed-in person (every signed-in actor reads the settings; the
-// logo through its system job, core/settings/logo.ts).
+// address, contact details and logo, read as the signed-in person (every signed-in actor reads the
+// settings; the logo through its system job, core/settings/logo.ts). Round 1 (task A): the logo
+// reaches every PDF (a WebP logo — what the browser makes of a phone photo — is converted to PNG,
+// since a PDF cannot hold WebP), the phone, e-mail and website are printed, and addresses read one
+// part per line with the country by its name ("España", not "ES").
 import "server-only";
 
 import { withActor, type Actor } from "../db";
+import type { Locale } from "../i18n/config";
+import { ISO_COUNTRIES, displayName } from "../i18n/regions";
+import { logger } from "../logger";
 import { readLogo } from "../settings/logo";
 
 export interface DocumentCompany {
   readonly name: string;
   readonly legalName: string | null;
   readonly taxId: string | null;
-  /** Street, then postal code and city, then province and country (empty parts left out). */
+  /** Street, postal code and city, province, country (empty parts left out). */
   readonly address: readonly string[];
+  /** Phone, e-mail and website on one line ("+34 … · hola@… · www…"), or null. */
+  readonly contact: string | null;
   readonly logo: { readonly bytes: Uint8Array; readonly mime: string } | null;
 }
 
@@ -23,7 +31,71 @@ export function joined(parts: readonly (string | null | undefined)[], separator 
     .join(separator);
 }
 
-export async function readDocumentCompany(actor: Actor): Promise<DocumentCompany> {
+const countryCodes = new Set<string>(ISO_COUNTRIES);
+
+/** A country as people read it: an ISO code ("ES") by its name in `locale`, any other text as is. */
+export function countryName(value: string | null | undefined, locale: Locale): string {
+  const text = value?.trim() ?? "";
+  return countryCodes.has(text) ? displayName(locale, "region", text) : text;
+}
+
+export interface AddressParts {
+  readonly street?: string | null;
+  readonly postalCode?: string | null;
+  readonly city?: string | null;
+  readonly province?: string | null;
+  readonly country?: string | null;
+}
+
+/** An address one part per line: street; postal code and city; province; country. */
+export function addressLines(address: AddressParts, locale: Locale): string[] {
+  return [
+    joined([address.street]),
+    joined([address.postalCode, address.city]),
+    joined([address.province]),
+    countryName(address.country, locale),
+  ].filter((line) => line !== "");
+}
+
+/**
+ * An address snapshotted on an issued invoice ("street\npostal city\nprovince, country") one part
+ * per line, with the country by its name.
+ */
+export function snapshotAddressLines(text: string | null | undefined, locale: Locale): string[] {
+  const lines = (text ?? "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+  const last = lines.at(-1);
+  if (last === undefined || lines.length < 2) return lines;
+  const comma = last.lastIndexOf(", ");
+  const tail =
+    comma < 0
+      ? [countryName(last, locale)]
+      : [last.slice(0, comma).trim(), countryName(last.slice(comma + 2), locale)];
+  return [...lines.slice(0, -1), ...tail.filter((line) => line !== "")];
+}
+
+/**
+ * A logo a PDF can hold: PNG and JPEG as they are; anything else the image library reads (WebP)
+ * converted to PNG; null when it cannot be read.
+ */
+export async function pdfLogo(logo: {
+  readonly bytes: Uint8Array;
+  readonly mime: string;
+}): Promise<{ bytes: Uint8Array; mime: string } | null> {
+  if (logo.mime === "image/png" || logo.mime === "image/jpeg") return logo;
+  try {
+    const sharp = (await import("sharp")).default;
+    const png = await sharp(logo.bytes).png().toBuffer();
+    return { bytes: new Uint8Array(png), mime: "image/png" };
+  } catch (error) {
+    logger.warn("logo not converted for a document", { error });
+    return null;
+  }
+}
+
+export async function readDocumentCompany(actor: Actor, locale: Locale): Promise<DocumentCompany> {
   const [row] = await withActor(
     actor,
     (tx) => tx<
@@ -36,29 +108,40 @@ export async function readDocumentCompany(actor: Actor): Promise<DocumentCompany
         city: string | null;
         province: string | null;
         country: string | null;
+        phone: string | null;
+        email: string | null;
+        website: string | null;
       }[]
     >`
-      select company_name, legal_name, tax_id, street, postal_code, city, province, country
+      select company_name, legal_name, tax_id, street, postal_code, city, province, country,
+        phone, email, website
       from app.core_settings where singleton
     `,
   );
   let logo: DocumentCompany["logo"] = null;
   try {
     const found = await readLogo(actor);
-    logo = found ? { bytes: found.bytes, mime: found.mime } : null;
+    logo = found ? await pdfLogo(found) : null;
   } catch {
     // Storage unavailable: the document is still made, without the logo.
     logo = null;
   }
+  const contact = joined([row?.phone, row?.email, row?.website], " · ");
   return {
     name: row?.company_name ?? "",
     legalName: row?.legal_name && row.legal_name !== row.company_name ? row.legal_name : null,
     taxId: row?.tax_id ?? null,
-    address: [
-      joined([row?.street]),
-      joined([row?.postal_code, row?.city]),
-      joined([row?.province, row?.country], ", "),
-    ].filter((line) => line !== ""),
+    address: addressLines(
+      {
+        street: row?.street ?? null,
+        postalCode: row?.postal_code ?? null,
+        city: row?.city ?? null,
+        province: row?.province ?? null,
+        country: row?.country ?? null,
+      },
+      locale,
+    ),
+    contact: contact === "" ? null : contact,
     logo,
   };
 }

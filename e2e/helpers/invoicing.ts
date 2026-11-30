@@ -66,6 +66,74 @@ export async function seedConfirmedOrder(
   });
 }
 
+/**
+ * A confirmed order partly delivered: its lines, and one validated delivery note with the given
+ * quantities (decimal text, by line index; "0" leaves a line out). System writes, like the seeds.
+ */
+export async function seedPartlyDeliveredOrder(
+  customerId: string,
+  lines: readonly OrderLineSeed[],
+  delivered: readonly string[],
+): Promise<string> {
+  const id = await seedConfirmedOrder(customerId, lines);
+  await db().begin(async (tx) => {
+    await tx`select set_config('app.actor_type', 'system', true)`;
+    const orderLines = await tx<{ id: string; description: string }[]>`
+      select id::text, description from app.sales_order_lines where order_id = ${id}::uuid
+      order by position
+    `;
+    const [note] = await tx<{ id: string }[]>`
+      insert into app.sales_deliveries (order_id, status, validated_at)
+      values (${id}::uuid, 'validated', now()) returning id::text
+    `;
+    for (const [index, line] of orderLines.entries()) {
+      const quantity = delivered[index] ?? "0";
+      if (Number(quantity) <= 0) continue;
+      await tx`
+        insert into app.sales_delivery_lines (delivery_id, order_line_id, description, quantity)
+        values (${note?.id as string}::uuid, ${line.id}::uuid, ${line.description},
+          ${quantity}::numeric)
+      `;
+    }
+    await tx`update app.sales_orders set status = 'partially_delivered' where id = ${id}::uuid`;
+  });
+  return id;
+}
+
+/**
+ * An issued manual invoice of `customerId` with these lines (all at 21 %), numbered by the database
+ * as a system job would issue it; returns its id.
+ */
+export async function seedIssuedInvoice(
+  customerId: string,
+  lines: readonly {
+    description: string;
+    quantity: string;
+    price: number;
+    net: number;
+    tax: number;
+  }[],
+): Promise<string> {
+  return db().begin(async (tx) => {
+    await tx`select set_config('app.actor_type', 'system', true)`;
+    const [invoice] = await tx<{ id: string }[]>`
+      insert into app.invoicing_invoices (customer_id, payment_terms_days)
+      values (${customerId}::uuid, 30) returning id::text
+    `;
+    const id = (invoice as { id: string }).id;
+    for (const [index, line] of lines.entries()) {
+      await tx`
+        insert into app.invoicing_invoice_lines (invoice_id, position, description, quantity,
+          unit_price, tax_rate_id, tax_rate_bp, amount_net, amount_tax)
+        values (${id}::uuid, ${index + 1}, ${line.description}, ${line.quantity}::numeric,
+          ${line.price}, 'iva21', 2100, ${line.net}, ${line.tax})
+      `;
+    }
+    await tx`update app.invoicing_invoices set status = 'issued' where id = ${id}::uuid`;
+    return id;
+  });
+}
+
 /** An invoice's status, number and order. */
 export async function invoiceOf(
   id: string,
@@ -106,7 +174,10 @@ export async function removeInvoicingRows(tag: string): Promise<void> {
   });
 }
 
-/** An invoice's computed state (paid, overdue…) and what is still due, as the database says. */
+/**
+ * An invoice's computed state (paid, overdue…) and what is still due (negative: to give back to
+ * the customer), as the database says.
+ */
 export async function stateOf(id: string): Promise<{ state: string; due: number } | undefined> {
   const [row] = await db()<{ state: string; due: string }[]>`
     select app.invoicing_state(id) as state, app.invoicing_amount_due(id)::text as due
@@ -120,8 +191,7 @@ export async function widgetFigures(): Promise<{ unpaid: number; month: number }
   const [row] = await db()<{ unpaid: string; month: string }[]>`
     select
       coalesce(sum(app.invoicing_amount_due(i.id)) filter (where i.kind = 'normal'
-        and i.status = 'issued' and app.invoicing_state(i.id) in ('issued', 'overdue')), 0)::text
-        as unpaid,
+        and i.status = 'issued' and app.invoicing_amount_due(i.id) > 0), 0)::text as unpaid,
       coalesce(sum(app.invoicing_invoice_net(i.id)) filter (where i.status <> 'draft'
         and date_trunc('month', i.issue_date)
           = date_trunc('month', (now() at time zone 'Europe/Madrid'))), 0)::text as month

@@ -9,7 +9,7 @@ import "server-only";
 import { withActor, type Actor } from "@/core/db";
 import type { Engine } from "@/core/engine";
 import type { ModuleDocument, RenderedDocument } from "@/core/modules";
-import { joined, readDocumentCompany } from "@/core/pdf/company";
+import { addressLines, readDocumentCompany } from "@/core/pdf/company";
 import { renderDocumentPdf, type PdfDocumentInput, type PdfParty } from "@/core/pdf/document";
 import { requirePermission } from "@/core/permissions/can";
 import type { ViewContext } from "@/core/views/format";
@@ -86,9 +86,7 @@ async function customerParty(
     name: contact.name,
     lines: [
       contact.taxId ? context.t("sales.pdf.taxId", { taxId: contact.taxId }) : null,
-      joined([address.street]),
-      joined([address.postalCode, address.city]),
-      joined([address.province, address.country], ", "),
+      ...addressLines(address, context.locale),
     ],
   };
 }
@@ -97,13 +95,14 @@ async function companyParty(
   actor: Actor,
   context: ViewContext,
 ): Promise<PdfDocumentInput["company"]> {
-  const company = await readDocumentCompany(actor);
+  const company = await readDocumentCompany(actor, context.locale);
   return {
     name: company.name,
     lines: [
       company.legalName,
       company.taxId ? context.t("sales.pdf.taxId", { taxId: company.taxId }) : null,
       ...company.address,
+      company.contact,
     ],
     logo: company.logo,
   };

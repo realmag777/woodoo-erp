@@ -34,6 +34,15 @@ declare module "@/core/hooks/registry" {
       value: string | null;
       args: [target: SalesOrderLockTarget, context: EmitContext];
     };
+    /**
+     * How much of each line of an order is invoiced (order line id → thousandths), or null when no
+     * module says (the order's lines tab then shows no "Invoiced" column). Invoicing answers it
+     * for people who read invoices (round 1, J01). Asked as the actor (`context.tx`).
+     */
+    "sales.order.invoiced_quantities": {
+      value: Readonly<Record<string, number>> | null;
+      args: [target: SalesOrderLockTarget, context: EmitContext];
+    };
   }
 }
 

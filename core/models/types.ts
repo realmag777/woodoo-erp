@@ -167,6 +167,12 @@ export interface ModelDefinition {
   /** An i18n key when a record may no longer change (issued invoice, 9.2). */
   readonly lockedReason?: (record: AdapterRecord) => string | null;
   /**
+   * An i18n key when a record's form is read-only although the module's own actions still move it
+   * (a confirmed order: only its status changes, through its actions). The record page shows the
+   * form read-only with the reason; the database refuses other writes (the module's guard).
+   */
+  readonly formLockedReason?: (record: AdapterRecord) => string | null;
+  /**
    * The order in which records this model writes are created in one transaction (e.g. a stock
    * move's product): an undo writes its compensating records sorted by it, so two concurrent
    * writers take their per-key locks in the same order and never deadlock. Field-keyed values.

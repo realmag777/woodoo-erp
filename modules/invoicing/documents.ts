@@ -11,13 +11,13 @@ import "server-only";
 import { withActor, type Actor } from "@/core/db";
 import type { Engine } from "@/core/engine";
 import type { ModuleDocument, RenderedDocument } from "@/core/modules";
-import { joined, readDocumentCompany } from "@/core/pdf/company";
+import { addressLines, readDocumentCompany, snapshotAddressLines } from "@/core/pdf/company";
 import { renderDocumentPdf, type PdfParty } from "@/core/pdf/document";
 import { requirePermission } from "@/core/permissions/can";
 import type { ViewContext } from "@/core/views/format";
 import { documentTotals } from "@/modules/sales/api";
 
-import { readInvoice, readLines, readTaxRates, type InvoiceHead } from "./invoices";
+import { earlierBases, readInvoice, readLines, readTaxRates, type InvoiceHead } from "./invoices";
 import { INVOICE_SUBJECT } from "./models";
 
 /** The customer of the document: the snapshot once issued, else the contact as it is now. */
@@ -34,7 +34,10 @@ async function customerParty(
     return {
       heading,
       name: invoice.billName ?? invoice.customerName,
-      lines: [taxIdLine(invoice.billTaxId), ...(invoice.billAddress ?? "").split("\n")],
+      lines: [
+        taxIdLine(invoice.billTaxId),
+        ...snapshotAddressLines(invoice.billAddress, context.locale),
+      ],
     };
   }
   let contact = null;
@@ -48,12 +51,7 @@ async function customerParty(
   return {
     heading,
     name: contact.name,
-    lines: [
-      taxIdLine(contact.taxId),
-      joined([address.street]),
-      joined([address.postalCode, address.city]),
-      joined([address.province, address.country], ", "),
-    ],
+    lines: [taxIdLine(contact.taxId), ...addressLines(address, context.locale)],
   };
 }
 
@@ -71,18 +69,26 @@ export async function renderInvoicePdf(
   const found = await withActor(actor, async (tx) => {
     const invoice = await readInvoice(tx, id);
     if (!invoice) return null;
-    return { invoice, lines: await readLines(tx, invoice.id), rates: await readTaxRates(tx) };
+    return {
+      invoice,
+      lines: await readLines(tx, invoice.id),
+      rates: await readTaxRates(tx),
+      earlier: await earlierBases(tx, invoice),
+    };
   });
   if (!found) return null;
-  const { invoice, lines, rates } = found;
+  const { invoice, lines, rates, earlier } = found;
   const f = context.formatters;
   const rateLabel = (rateId: string, bp: number) => {
     const rate = rates.find((candidate) => candidate.id === rateId);
     const percent = f.percent(bp / 10_000);
     return rate ? `${context.label(rate.label)} ${percent}` : percent;
   };
-  const totals = documentTotals(lines);
-  const current = await readDocumentCompany(actor);
+  const totals = documentTotals(lines, {
+    perLine: invoice.taxRounding === "line",
+    earlierBases: earlier,
+  });
+  const current = await readDocumentCompany(actor, context.locale);
   // Issued: the company as it was then, so a later change in Settings never rewrites it.
   const company = invoice.company
     ? {
@@ -92,7 +98,7 @@ export async function renderInvoicePdf(
             ? invoice.company.legalName
             : null,
         taxId: invoice.company.taxId,
-        address: (invoice.company.address ?? "").split("\n"),
+        address: snapshotAddressLines(invoice.company.address, context.locale),
       }
     : current;
   const rectifying = invoice.kind === "rectifying";
@@ -132,6 +138,8 @@ export async function renderInvoicePdf(
         company.legalName,
         company.taxId ? context.t("invoicing.pdf.taxId", { taxId: company.taxId }) : null,
         ...company.address,
+        // Contact details as they are now (not tax data: never snapshotted).
+        current.contact,
       ],
       logo: current.logo,
     },

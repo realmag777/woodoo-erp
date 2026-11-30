@@ -74,6 +74,17 @@ export async function readLines(tx: Tx, orderId: string): Promise<LineRow[]> {
   }));
 }
 
+/** What validated delivery notes delivered of each line of an order (thousandths). */
+export async function deliveredQuantities(tx: Tx, orderId: string): Promise<Map<string, number>> {
+  if (!uuidPattern.test(orderId)) return new Map();
+  const rows = await tx<{ id: string; delivered: string }[]>`
+    select id::text, app.sales_order_line_delivered(id)::text as delivered
+    from app.sales_order_lines
+    where order_id = ${orderId}::uuid and deleted_at is null
+  `;
+  return new Map(rows.map((row) => [row.id, units(row.delivered, 1000)]));
+}
+
 /** The company's tax rates (every signed-in actor reads them). */
 export async function readTaxRates(tx: Tx): Promise<TaxRate[]> {
   const [row] = await tx<{ rates: TaxRate[] | null }[]>`

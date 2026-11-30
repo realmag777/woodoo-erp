@@ -197,7 +197,11 @@
       "description": "Enter a description.",
       "quantity": "Enter a quantity above 0.",
       "price": "Enter a price of 0 or more."
-    }
+    },
+    "delivered": "Delivered",
+    "invoiced": "Invoiced",
+    "cardDelivered": "Delivered: {quantity}",
+    "cardInvoiced": "invoiced: {quantity}"
   },
   "delivery": {
     "singular": "Delivery note",
@@ -268,5 +272,8 @@
     "status": "Status",
     "notes": "Notes",
     "page": "Page {page} of {pages}"
+  },
+  "locks": {
+    "header": "This order is already confirmed or cancelled: its details can no longer be changed, only its status."
   }
 }

@@ -1,11 +1,14 @@
 // The invoice's actions (slot `record.invoicing.invoice.actions`, docs/design.md 11.3): a server
 // component that reads the invoice as the signed-in person and renders, besides the state badge of
 // the header:
-// - its links: the invoice a rectifying invoice corrects, or the rectifying invoice of this one;
+// - its links: the invoice a rectifying invoice corrects, or the rectifying invoices of this one;
+// - what is to be given back to the customer, when a rectifying invoice gave back more than is
+//   left to pay (round 1, J03), with "Register refund" for people with write on payments;
 // - the due date of an issued invoice and "Download PDF" for every reader;
 // - on a draft, "Issue invoice" for people with the `invoicing_issue` capability and write;
 // - on an issued invoice with something due, "Register payment" for people with write on payments;
-// - on an issued ordinary invoice not yet rectified, "Rectify" for people who write invoices.
+// - on an issued ordinary invoice without a draft rectifying invoice, "Rectify" for people with
+//   the `invoicing_issue` capability (round 1: managers and admins) who write invoices.
 // The commands check every right again, and the database once more.
 import { FileDown } from "lucide-react";
 import Link from "next/link";
@@ -18,7 +21,7 @@ import { viewContext } from "@/core/views/format";
 import type { RecordSlotProps } from "@/core/views/module-page";
 
 import { ISSUE_CAPABILITY, readInvoice } from "../invoices";
-import { rectifiable, takesPayments } from "../lib/status";
+import { rectifiable, takesPayments, takesRefund } from "../lib/status";
 import { INVOICE_LINE_SUBJECT, INVOICE_PATH, INVOICE_SUBJECT, PAYMENT_SUBJECT } from "../models";
 
 import { CreateRectifying } from "./create-rectifying";
@@ -52,14 +55,20 @@ export default async function InvoiceActions({ recordId, actions }: RecordSlotPr
           {context.t("invoicing.rectify.rectifies", { invoice: invoice.rectifiesReference })}
         </Link>
       ) : null}
-      {invoice.rectifiedById && invoice.rectifiedByReference ? (
+      {invoice.rectifiedBy.map((rectifying) => (
         <Link
-          href={`${INVOICE_PATH}/${invoice.rectifiedById}`}
+          key={rectifying.id}
+          href={`${INVOICE_PATH}/${rectifying.id}`}
           className={linkClass}
           data-testid="invoice-rectified-by"
         >
-          {context.t("invoicing.rectify.rectifiedBy", { invoice: invoice.rectifiedByReference })}
+          {context.t("invoicing.rectify.rectifiedBy", { invoice: rectifying.reference })}
         </Link>
+      ))}
+      {invoice.amountRefund > 0 ? (
+        <p className="text-sm font-medium text-danger" data-testid="invoice-refund">
+          {context.t("invoicing.payments.refundDue", { amount: f.money(invoice.amountRefund) })}
+        </p>
       ) : null}
       {invoice.dueDate && invoice.kind === "normal" && invoice.status === "issued" ? (
         <p
@@ -102,7 +111,21 @@ export default async function InvoiceActions({ recordId, actions }: RecordSlotPr
           actions={actions}
         />
       ) : null}
-      {command && writeInvoices && writeLines && rectifiable(invoice) ? (
+      {command && writePayments && takesRefund(invoice) ? (
+        <RegisterPayment
+          kind="refund"
+          invoiceId={invoice.id}
+          due={f.money(invoice.amountRefund)}
+          dueInput={f.number(invoice.amountRefund / 100, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+            useGrouping: false,
+          })}
+          today={today}
+          actions={actions}
+        />
+      ) : null}
+      {command && mayIssue && writeInvoices && writeLines && rectifiable(invoice) ? (
         <CreateRectifying invoiceId={invoice.id} reference={invoice.reference} actions={actions} />
       ) : null}
     </div>

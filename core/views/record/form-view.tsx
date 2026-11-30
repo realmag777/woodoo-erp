@@ -72,10 +72,12 @@ export interface FormViewProps {
 }
 
 function ReadOnlyField({ field, display }: { field: ClientField; display: string }) {
+  // Long text keeps its lines (an address: street, postal code and city, province, country).
+  const text = field.type === "longtext" ? "break-words whitespace-pre-line" : "truncate";
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <span className="text-sm leading-5 font-medium text-foreground">{field.label}</span>
-      <p className="min-h-9 truncate py-2 text-sm text-muted-foreground md:py-1.5">
+      <p className={`min-h-9 py-2 text-sm text-muted-foreground md:py-1.5 ${text}`}>
         {display || "—"}
       </p>
     </div>

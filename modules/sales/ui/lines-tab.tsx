@@ -2,12 +2,14 @@
 // the order's lines, the company's tax rates and the totals per rate as the signed-in person —
 // all amounts computed on the server (lib/totals.ts) and formatted in their language — and renders
 // the lines editor. Lines can be changed only while the order is a draft or sent, by people with
-// write on lines; everyone else gets the same table, read-only.
+// write on lines; everyone else gets the same table, read-only. Once confirmed, each line also shows
+// what was delivered (validated delivery notes) and — when a module answers the filter
+// `sales.order.invoiced_quantities` (invoicing) — what was invoiced (round 1, J01).
 import { withActor } from "@/core/db";
 import { can } from "@/core/permissions/can";
 import type { RecordTabProps } from "@/core/views/record/record-view";
 
-import { readLines, readTaxRates } from "../lines";
+import { deliveredQuantities, readLines, readTaxRates } from "../lines";
 import { linesEditable } from "../lib/status";
 import { documentTotals } from "../lib/totals";
 import { LINE_SUBJECT } from "../models";
@@ -15,16 +17,30 @@ import { readOrder } from "../orders";
 
 import { LinesEditor, type EditorLine, type EditorRate } from "./lines-editor";
 
-export default async function OrderLinesTab({ actor, recordId, context, actions }: RecordTabProps) {
+export default async function OrderLinesTab({
+  engine,
+  actor,
+  recordId,
+  context,
+  actions,
+}: RecordTabProps) {
   const data = await withActor(actor, async (tx) => {
     const order = await readOrder(tx, recordId);
     if (!order) return null;
     const lines = await readLines(tx, recordId);
     const rates = await readTaxRates(tx);
-    return { order, lines, rates };
+    if (linesEditable(order.status)) return { order, lines, rates, progress: null };
+    const delivered = await deliveredQuantities(tx, order.id);
+    const invoiced = await engine.modules.hooks.applyFilters(
+      "sales.order.invoiced_quantities",
+      null,
+      { orderId: order.id },
+      { tx, actor },
+    );
+    return { order, lines, rates, progress: { delivered, invoiced } };
   });
   if (!data || !actions) return null;
-  const { order, lines } = data;
+  const { order, lines, progress } = data;
   const editable = linesEditable(order.status);
   const [canWrite, canRemove] = await Promise.all([
     can(actor, LINE_SUBJECT, "write"),
@@ -63,6 +79,20 @@ export default async function OrderLinesTab({ actor, recordId, context, actions 
     rateId: line.rateId,
     rate: rateLabel(line.rateId, line.rateBp),
     net: f.money(line.net),
+    ...(progress
+      ? {
+          delivered: f.number((progress.delivered.get(line.id) ?? 0) / 1000, {
+            maximumFractionDigits: 3,
+          }),
+          ...(progress.invoiced
+            ? {
+                invoiced: f.number((progress.invoiced[line.id] ?? 0) / 1000, {
+                  maximumFractionDigits: 3,
+                }),
+              }
+            : {}),
+        }
+      : {}),
   }));
   const totals = documentTotals(lines);
 
@@ -70,6 +100,7 @@ export default async function OrderLinesTab({ actor, recordId, context, actions 
     <LinesEditor
       orderId={order.id}
       lines={editorLines}
+      progress={progress ? { delivered: true, invoiced: progress.invoiced !== null } : null}
       rates={rates}
       totals={{
         byRate: totals.byRate.map((rate) => ({

@@ -5,7 +5,7 @@
 // payments cover what is due (computed, app.invoicing_state); an undone payment drops it back.
 import { defineModel } from "@/core/models/define";
 
-import { paymentMethods } from "../lib/status";
+import { paymentKinds, paymentMethods } from "../lib/status";
 
 import { INVOICE_SUBJECT } from "./invoice";
 
@@ -29,6 +29,13 @@ export const paymentModel = defineModel({
       target: INVOICE_SUBJECT,
       column: "invoice_id",
     },
+    // Money in (a payment) or out (a refund to the customer, round 1); payments are written only by
+    // the module's service (serviceWrites).
+    kind: {
+      type: "choice",
+      label: k("fields.kind"),
+      options: paymentKinds.map((kind) => ({ value: kind, label: k(`kinds.${kind}`) })),
+    },
     payment_date: { type: "date", label: k("fields.date"), required: true },
     amount: {
       type: "money",
@@ -47,19 +54,23 @@ export const paymentModel = defineModel({
     reference: { type: "text", label: k("fields.reference"), max: PAYMENT_REFERENCE_MAX },
   },
   list: {
-    columns: ["invoice", "payment_date", "method", "amount", "reference"],
+    columns: ["invoice", "kind", "payment_date", "method", "amount", "reference"],
     defaultSort: { field: "payment_date", direction: "desc" },
   },
   form: {
     sections: [
       {
         title: k("sections.payment"),
-        rows: [["invoice"], ["payment_date", "amount"], ["method", "reference"]],
+        rows: [
+          ["invoice", "kind"],
+          ["payment_date", "amount"],
+          ["method", "reference"],
+        ],
       },
     ],
   },
   search: ["reference"],
-  filters: ["invoice", "payment_date", "method", "amount"],
+  filters: ["invoice", "kind", "payment_date", "method", "amount"],
   titleField: "reference",
   softDelete: true,
   serviceWrites: true,
@@ -71,6 +82,7 @@ export const paymentModel = defineModel({
     invoicing_payments_draft: { messageKey: "invoicing.errors.paymentDraft" },
     invoicing_payments_closed: { messageKey: "invoicing.errors.paymentClosed" },
     invoicing_payments_over_due: { messageKey: "invoicing.errors.overDue", field: "amount" },
+    invoicing_payments_over_refund: { messageKey: "invoicing.errors.overRefund", field: "amount" },
     invoicing_payments_invoice_fixed: { messageKey: "invoicing.errors.paymentInvoiceFixed" },
   },
 });

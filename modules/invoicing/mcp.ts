@@ -1,7 +1,8 @@
 // The invoicing module's MCP tools (DIRECTRICES 6.2, 6.3, 9.2; stage 7b). Each only previews; the
 // common `apply` commits:
-// - `invoicing_invoice_from_order`: a draft invoice from a confirmed or delivered order, every line
-//   at the order's prices, with the totals per rate;
+// - `invoicing_invoice_from_order`: a draft invoice from a confirmed or delivered order — what was
+//   delivered and not yet invoiced (before any delivery: what was ordered) — at the order's prices,
+//   with the totals per rate;
 // - `invoicing_payment_register`: a payment of an issued invoice, at most what is still due.
 // Issuing an invoice gives it its legal number and makes it final: it needs the `invoicing_issue`
 // capability, which no access key may hold, so it stays with a person in the web UI.
@@ -26,9 +27,11 @@ const fromOrder: McpToolDefinition = {
   name: "invoicing_invoice_from_order",
   title: "Preview an invoice from an order",
   description:
-    "Preview a draft invoice from a confirmed or delivered sales order: every line at the " +
-    "order's prices, discounts and tax rates, with the totals per rate (cents). One invoice " +
-    "per order. Nothing is written until apply with the confirmation_token and count. Issuing " +
+    "Preview a draft invoice from a confirmed or delivered sales order: what was delivered and " +
+    "not yet invoiced (before any delivery note: what was ordered and not yet invoiced), at the " +
+    "order's prices, discounts and tax rates, with the totals per rate (cents). An order may " +
+    "have several invoices, one per partial delivery. Nothing is written until apply with the " +
+    "confirmation_token and count. Issuing " +
     "the invoice (its legal number) is done by a person in WooDoo: access keys cannot issue " +
     "invoices.",
   inputSchema: {

@@ -1,4 +1,4 @@
-// Company (docs/design.md 11.8, DIRECTRICES 9.3): company data, address and currency of the
+// Company (docs/design.md 11.8, DIRECTRICES 9.3): company data, address, contact and currency of the
 // settings row (`core.settings`) through the generic form as a partial form, plus the logo.
 // Needs the `settings` capability (the admin by default); everyone else gets the
 // permission-denied state and no data. Each save is one operation with "Undo".
@@ -25,6 +25,7 @@ export const instant = false;
 const sections = [
   "models.core_settings.sections.company",
   "models.core_settings.sections.address",
+  "models.core_settings.sections.contact",
   "models.core_settings.sections.money",
   CUSTOM_SECTION_TITLE,
 ];

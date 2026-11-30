@@ -63,6 +63,10 @@ export const settingsModel = defineModel({
       required: true,
       options: options(ISO_COUNTRIES, "region"),
     },
+    // How customers reach the company: printed on every business document (round 1).
+    phone: { type: "phone", label: k("fields.phone"), max: 40 },
+    email: { type: "email", label: k("fields.email"), max: 254 },
+    website: { type: "text", label: k("fields.website"), max: 200 },
     currency: {
       type: "choice",
       label: k("fields.currency"),
@@ -92,6 +96,11 @@ export const settingsModel = defineModel({
       {
         title: k("sections.address"),
         rows: [["street"], ["postal_code", "city"], ["province", "country"]],
+      },
+      {
+        title: k("sections.contact"),
+        description: k("sections.contactHelp"),
+        rows: [["phone", "email"], ["website"]],
       },
       { title: k("sections.money"), rows: [["currency"]] },
       { title: k("sections.languages"), rows: [["default_language"]] },

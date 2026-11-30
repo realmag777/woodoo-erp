@@ -8,6 +8,7 @@ import "server-only";
 
 import { z } from "zod";
 
+import { DataError } from "../data/errors";
 import type { Actor } from "../db";
 import type { Engine } from "../engine";
 import { fieldTypes } from "../fields/registry";
@@ -115,8 +116,48 @@ function valuesSchema(
   return nested;
 }
 
+/** The option values of a choice field (its stored values), or null for other fields. */
+function choiceValues(field: ResolvedField): string[] | null {
+  return field.type === "choice" || field.type === "multichoice"
+    ? field.options.map((option) => option.value)
+    : null;
+}
+
+/** "state: draft, issued, …; kind: normal, rectifying" for the filterable choice fields. */
+function choiceFilterValues(schema: ModelSchema): string {
+  return schema.filters
+    .map((field) => {
+      const values = choiceValues(field);
+      return values && values.length > 0 ? `${field.key}: ${values.join(", ")}` : null;
+    })
+    .filter((text): text is string => text !== null)
+    .join("; ");
+}
+
+/**
+ * Refuses a filter on a choice field with a value that is not one of its options, naming the
+ * field and the allowed values (round 1: the AI can correct itself instead of guessing).
+ */
+function checkChoiceFilters(
+  schema: ModelSchema,
+  filters: readonly { field: string; values: readonly string[] }[],
+): void {
+  for (const filter of filters) {
+    const field = schema.field(filter.field);
+    const allowed = field ? choiceValues(field) : null;
+    if (!allowed || allowed.length === 0) continue;
+    const wrong = filter.values.filter((value) => !allowed.includes(value));
+    if (wrong.length === 0) continue;
+    const message =
+      `Filter "${filter.field}" does not accept ${wrong.map((value) => `"${value}"`).join(", ")}. ` +
+      `Allowed values: ${allowed.join(", ")}.`;
+    throw new ToolRefusal("invalid_query", message, [{ field: filter.field, message }]);
+  }
+}
+
 function listSchema(schema: ModelSchema): JsonSchemaObject {
   const filterKeys = schema.filters.map((field) => field.key);
+  const choices = choiceFilterValues(schema);
   const sortKeys = schema.fields
     .filter((field) => fieldTypes[field.type].sortable)
     .map((field) => field.key);
@@ -140,7 +181,8 @@ function listSchema(schema: ModelSchema): JsonSchemaObject {
                 schema.filters
                   .map((field) => `${field.key} (${fieldTypes[field.type].operators.join(", ")})`)
                   .join("; ") +
-                ".",
+                "." +
+                (choices ? ` Choice values per field: ${choices}.` : ""),
               items: {
                 type: "object",
                 properties: {
@@ -247,18 +289,29 @@ export function modelTools(
       readOnly: true,
       async run(input) {
         const args = listArgs.parse(input);
-        const result = await engine.data.list(
-          actor,
-          subject,
-          {
-            ...(args.q ? { q: args.q } : {}),
-            ...(args.filters ? { filters: args.filters } : {}),
-            sort: args.sort ?? null,
-            page: args.page,
-            pageSize: args.page_size,
-          },
-          "strict",
-        );
+        checkChoiceFilters(schema, args.filters ?? []);
+        const result = await engine.data
+          .list(
+            actor,
+            subject,
+            {
+              ...(args.q ? { q: args.q } : {}),
+              ...(args.filters ? { filters: args.filters } : {}),
+              sort: args.sort ?? null,
+              page: args.page,
+              pageSize: args.page_size,
+            },
+            "strict",
+          )
+          .catch((error: unknown) => {
+            // Say which part is wrong (the field, the operator), not only that something is.
+            const problem = error instanceof DataError ? error.params.problem : undefined;
+            if (typeof problem !== "string") throw error;
+            throw new ToolRefusal(
+              "invalid_query",
+              `The search or the filters are not valid: ${problem}.`,
+            );
+          });
         return dataAnswer(
           {
             records: result.rows.map(recordView),

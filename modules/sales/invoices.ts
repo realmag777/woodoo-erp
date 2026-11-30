@@ -60,16 +60,24 @@ export async function getOrderForInvoice(
     `;
     if (!order) return null;
     const lines = await orderLines(tx, order.id);
+    const delivered = await tx<{ id: string; delivered: string }[]>`
+      select l.id::text, app.sales_order_line_delivered(l.id)::text as delivered
+      from app.sales_order_lines l
+      where l.order_id = ${order.id}::uuid and l.deleted_at is null
+    `;
+    const deliveredOf = new Map(delivered.map((row) => [row.id, row.delivered]));
     return {
       id: order.id,
       number: order.number,
       status: order.status,
       customerId: order.customer_id,
       currency: order.currency,
+      anyDelivered: delivered.some((row) => Number(row.delivered) > 0),
       lines: lines.map((row) => ({
         ...invoiceLine(row),
         net: Number(row.amount_net),
         tax: Number(row.amount_tax),
+        delivered: deliveredOf.get(row.id) ?? "0",
       })),
     };
   });

@@ -132,7 +132,11 @@ export async function RecordView(props: RecordViewProps) {
   // well, with the reason; the record service refuses its writes anyway.
   const lockedReason =
     definition?.lockedReason?.({ id: record.id, values: record.values, deleted: false }) ?? null;
-  const canEdit = schema.access.update && lockedReason === null;
+  // Read-only form, module actions still allowed (a confirmed order).
+  const formLockedReason =
+    definition?.formLockedReason?.({ id: record.id, values: record.values, deleted: false }) ??
+    null;
+  const canEdit = schema.access.update && lockedReason === null && formLockedReason === null;
   const relationOptions = canEdit ? await engine.data.relationOptions(actor, subject) : undefined;
   const { fields, displays, sections } = buildFormData(schema, record, context, {
     relationTitles,
@@ -292,6 +296,9 @@ export async function RecordView(props: RecordViewProps) {
       >
         {props.notice}
         {lockedReason ? <Alert variant="info">{t(lockedReason)}</Alert> : null}
+        {!lockedReason && formLockedReason ? (
+          <Alert variant="info">{t(formLockedReason)}</Alert>
+        ) : null}
         {props.uploadImage
           ? schema.images.map((column) => {
               const spec = definition?.dataColumns?.[column];

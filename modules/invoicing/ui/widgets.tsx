@@ -41,6 +41,17 @@ export async function ReceivablesWidget({ actor }: { actor: Actor }) {
           amount: formatters.money(summary.overdue.amount),
         })}
       </p>
+      {summary.refunds.count > 0 ? (
+        <Link
+          href={`${INVOICE_PATH}?f[state][in]=refund_due`}
+          className="rounded-sm text-sm font-medium text-danger tabular-nums underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          data-testid="receivables-refunds"
+        >
+          {t("invoicing.widgets.receivables.refunds", {
+            amount: formatters.money(summary.refunds.amount),
+          })}
+        </Link>
+      ) : null}
       <Link href={`${INVOICE_PATH}?f[state][in]=overdue`} className={more}>
         {t("invoicing.widgets.viewOverdue")}
       </Link>

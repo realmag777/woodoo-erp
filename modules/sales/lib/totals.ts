@@ -3,8 +3,11 @@
 // thousandths, prices and amounts in cents, discounts in hundredths of a percent, rates in basis
 // points — with BigInt for the intermediate products, so no binary float ever rounds a cent:
 // - a line's net is quantity × price less its discount, rounded half up to the cent;
-// - its tax is the net × the rate, rounded half up to the cent (per line);
-// - a document's totals per tax rate are the sums of its lines' nets (base) and taxes.
+// - its tax is the net × the rate, rounded half up to the cent (per line, shown on the line);
+// - a document's tax per rate is the sum of its lines' nets at that rate (the base) × the rate,
+//   rounded once (round 1: what a person checks by hand next to the base). The database computes
+//   the same (app.sales_order_tax, app.invoicing_invoice_tax). Invoices issued before that rule
+//   keep the sum of their lines' taxes (`perLine`).
 
 /** Largest amount of a line or a document (cents), as the database and money fields allow. */
 export const MAX_AMOUNT = 99_999_999_999;
@@ -89,8 +92,32 @@ export interface DocumentTotals {
   readonly total: number;
 }
 
+/**
+ * The tax of a base (cents, may be negative) at a rate: rounded half away from zero, so a negative
+ * (rectifying) base gives exactly the opposite of the positive one — as Postgres' round(numeric).
+ */
+export function rateTax(base: number, rateBp: number): number {
+  const magnitude = roundHalfUp(BigInt(Math.abs(base)) * BigInt(rateBp), BigInt(FULL_RATE));
+  const tax = Number(magnitude);
+  return base < 0 && tax !== 0 ? -tax : tax;
+}
+
+export interface TotalsOptions {
+  /** Tax per rate as the sum of the lines' taxes (invoices issued before the rate rule). */
+  readonly perLine?: boolean;
+  /**
+   * A rectifying invoice: the bases (signed cents, by `rateId:rateBp`) its original's earlier
+   * rectifying invoices already took back. Its tax per rate is then
+   * rateTax(earlier + base) - rateTax(earlier), so all of them add up to the original's tax.
+   */
+  readonly earlierBases?: ReadonlyMap<string, number>;
+}
+
 /** The totals of a document from its lines' amounts. */
-export function documentTotals(lines: readonly AmountLine[]): DocumentTotals {
+export function documentTotals(
+  lines: readonly AmountLine[],
+  options: TotalsOptions = {},
+): DocumentTotals {
   const rates = new Map<string, { rateId: string; rateBp: number; base: number; tax: number }>();
   for (const line of lines) {
     const key = `${line.rateId}:${line.rateBp}`;
@@ -99,9 +126,18 @@ export function documentTotals(lines: readonly AmountLine[]): DocumentTotals {
     total.tax += line.tax;
     rates.set(key, total);
   }
-  const byRate = [...rates.values()].sort(
-    (a, b) => b.rateBp - a.rateBp || (a.rateId < b.rateId ? -1 : a.rateId > b.rateId ? 1 : 0),
-  );
+  const byRate = [...rates.values()]
+    .map((rate) => {
+      if (options.perLine) return rate;
+      const earlier = options.earlierBases?.get(`${rate.rateId}:${rate.rateBp}`) ?? 0;
+      return {
+        ...rate,
+        tax: rateTax(earlier + rate.base, rate.rateBp) - rateTax(earlier, rate.rateBp),
+      };
+    })
+    .sort(
+      (a, b) => b.rateBp - a.rateBp || (a.rateId < b.rateId ? -1 : a.rateId > b.rateId ? 1 : 0),
+    );
   const untaxed = byRate.reduce((sum, rate) => sum + rate.base, 0);
   const tax = byRate.reduce((sum, rate) => sum + rate.tax, 0);
   return { byRate, untaxed, tax, total: untaxed + tax };

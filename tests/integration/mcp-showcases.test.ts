@@ -346,7 +346,12 @@ describe.skipIf(skipDb)("MCP showcases", () => {
 
   it("explains a database refusal at apply with its own message", async () => {
     const client = await connect({ models: { "sales.order": "write" } });
-    const order = (await engine.data.list(owner.actor, "sales.order", {})).rows[0];
+    // A quotation (a confirmed or cancelled order's header no longer changes at all, round 1).
+    const order = (
+      await engine.data.list(owner.actor, "sales.order", {
+        filters: [{ field: "status", operator: "in", values: ["draft", "sent"] }],
+      })
+    ).rows[0];
     const preview = await callTool(client, "sales_order_update", {
       id: order?.id,
       values: { valid_until: "2000-01-01" },

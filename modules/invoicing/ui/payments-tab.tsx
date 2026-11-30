@@ -1,6 +1,7 @@
 // The "Cobros" tab of an invoice (slot `record.invoicing.invoice.tabs`): its payments as the
 // signed-in person reads them — date, method, reference, amount — with what is paid and what is
-// still due. Payments are registered from the invoice's actions ("Register payment") and taken
+// still due — or, once a rectifying invoice gave back more than was left to pay, what is to be given
+// back to the customer (refunds are listed as negative amounts). Payments are registered from the invoice's actions ("Register payment") and taken
 // back with the "Undo" of their toast or the history.
 import { withActor } from "@/core/db";
 import type { RecordTabProps } from "@/core/views/record/record-view";
@@ -53,10 +54,16 @@ export default async function InvoicePaymentsTab({ actor, recordId, context }: R
               {payments.map((payment) => (
                 <tr key={payment.id} className="border-t border-border" data-payment={payment.id}>
                   <td className={`${cell} tabular-nums`}>{f.date(`${payment.date}T12:00:00Z`)}</td>
-                  <td className={cell}>{t(`invoicing.payment.methods.${payment.method}`)}</td>
+                  <td className={cell}>
+                    {payment.kind === "refund"
+                      ? t("invoicing.payments.refundMethod", {
+                          method: t(`invoicing.payment.methods.${payment.method}`),
+                        })
+                      : t(`invoicing.payment.methods.${payment.method}`)}
+                  </td>
                   <td className={`${cell} break-words`}>{payment.reference ?? ""}</td>
                   <td className={`${cell} text-end font-medium tabular-nums`}>
-                    {f.money(payment.amount)}
+                    {f.money(payment.kind === "refund" ? -payment.amount : payment.amount)}
                   </td>
                 </tr>
               ))}
@@ -69,10 +76,21 @@ export default async function InvoicePaymentsTab({ actor, recordId, context }: R
         <dd className="text-end tabular-nums" data-total="paid">
           {f.money(invoice.amountPaid)}
         </dd>
-        <dt className="font-semibold">{t("invoicing.payments.due")}</dt>
-        <dd className="text-end font-semibold tabular-nums" data-total="due">
-          {f.money(invoice.amountDue)}
-        </dd>
+        {invoice.amountRefund > 0 ? (
+          <>
+            <dt className="font-semibold text-danger">{t("invoicing.payments.refund")}</dt>
+            <dd className="text-end font-semibold text-danger tabular-nums" data-total="refund">
+              {f.money(invoice.amountRefund)}
+            </dd>
+          </>
+        ) : (
+          <>
+            <dt className="font-semibold">{t("invoicing.payments.due")}</dt>
+            <dd className="text-end font-semibold tabular-nums" data-total="due">
+              {f.money(invoice.amountDue)}
+            </dd>
+          </>
+        )}
       </dl>
     </section>
   );

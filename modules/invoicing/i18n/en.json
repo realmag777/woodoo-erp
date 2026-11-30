@@ -20,7 +20,8 @@
     "lineChanged": "Line changed in invoice {invoice}",
     "lineRemoved": "Line removed from invoice {invoice}",
     "rectifying": "Rectifying invoice of {invoice}",
-    "payment": "Payment registered on invoice {invoice}"
+    "payment": "Payment registered on invoice {invoice}",
+    "refund": "Refund registered on invoice {invoice}"
   },
   "invoice": {
     "singular": "Invoice",
@@ -50,11 +51,14 @@
       "companyName": "Issuing company",
       "companyLegalName": "Issuer legal name",
       "companyTaxId": "Issuer tax ID",
-      "companyAddress": "Issuer address"
+      "companyAddress": "Issuer address",
+      "refund": "To refund to the customer"
     },
     "help": {
       "reference": "The invoice number once issued; a provisional reference while it is a draft.",
-      "paymentTerms": "Days from the issue date to the due date. Left empty, 30."
+      "paymentTerms": "Days from the issue date to the due date. Left empty, 30.",
+      "status": "Issue: draft, issued or cancelled. The payment state is in \"State\".",
+      "state": "Payment state: draft, issued (unpaid), partly paid, paid, overdue, refund due (money to give back to the customer) or cancelled."
     },
     "statuses": {
       "draft": "Draft",
@@ -74,7 +78,9 @@
       "issued": "Issued",
       "paid": "Paid",
       "overdue": "Overdue",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "partly_paid": "Partly paid",
+      "refund_due": "Refund due"
     },
     "kinds": {
       "normal": "Ordinary",
@@ -95,7 +101,8 @@
       "taxRate": "VAT",
       "taxRateBp": "VAT rate (basis points)",
       "net": "Amount",
-      "tax": "Line VAT"
+      "tax": "Line VAT",
+      "sourceLine": "Rectified line"
     },
     "sections": {
       "line": "Line"
@@ -112,7 +119,7 @@
     "statusTransition": "This status change of the invoice is not allowed.",
     "customerInactive": "Choose an active customer.",
     "orderStatus": "Only confirmed or delivered orders are invoiced, to their own customer.",
-    "orderInvoiced": "This order already has an invoice.",
+    "orderInvoiced": "Nothing is left to invoice on this order: what was delivered (or, without deliveries, ordered) is already invoiced.",
     "orderFixed": "An invoice stays on its order.",
     "numberFixed": "The number, the dates and the tax data are set when the invoice is issued.",
     "noLines": "Add at least one line before issuing the invoice.",
@@ -131,8 +138,8 @@
     "customerFixed": "This invoice keeps the customer of its order or of the invoice it rectifies.",
     "rectifiesFixed": "A rectifying invoice stays on the invoice it corrects.",
     "rectifies": "Only an issued, ordinary, not cancelled invoice is rectified, to its own customer.",
-    "alreadyRectified": "This invoice already has a rectifying invoice.",
-    "overRectified": "A rectifying invoice must take something back, never more than what is left of the original.",
+    "alreadyRectified": "This invoice already has a draft rectifying invoice: issue or delete it before making another.",
+    "overRectified": "A rectifying invoice must take something back, never more than what is still not rectified of each line of the original.",
     "reason": "Enter the reason for the rectification (up to 500 characters).",
     "sign": "Lines of a rectifying invoice are negative; those of an ordinary invoice, positive.",
     "quantityNegative": "On a rectifying invoice the quantity is negative (what is taken back).",
@@ -141,7 +148,11 @@
     "paymentClosed": "A cancelled or rectifying invoice takes no payments.",
     "overDue": "The payment cannot exceed what is still due on the invoice.",
     "paymentInvoiceFixed": "A payment stays on its invoice.",
-    "paymentReference": "The reference takes up to 100 characters."
+    "paymentReference": "The reference takes up to 100 characters.",
+    "nothingToRectify": "Every line of this invoice is already rectified.",
+    "overRefund": "A refund cannot exceed what is to be given back to the customer.",
+    "sourceLine": "A line of a rectifying invoice corrects a line of the invoice it rectifies.",
+    "overInvoiced": "This order line cannot be invoiced beyond its ordered quantity."
   },
   "lines": {
     "title": "Lines",
@@ -234,7 +245,8 @@
       "date": "Date",
       "amount": "Amount",
       "method": "Method",
-      "reference": "Reference"
+      "reference": "Reference",
+      "kind": "Type"
     },
     "methods": {
       "transfer": "Bank transfer",
@@ -244,6 +256,10 @@
     },
     "sections": {
       "payment": "Payment"
+    },
+    "kinds": {
+      "payment": "Payment",
+      "refund": "Refund"
     }
   },
   "payments": {
@@ -261,12 +277,20 @@
     "cancel": "Cancel",
     "apply": "Register payment",
     "registered": "Payment registered",
-    "failed": "It could not be registered. Try again."
+    "failed": "It could not be registered. Try again.",
+    "refund": "To refund to the customer",
+    "refundDue": "To refund to the customer {amount}",
+    "refundMethod": "{method} (refund)",
+    "refundRegister": "Register refund",
+    "refundRegisterTitle": "Register refund to the customer",
+    "refundRegisterText": "To refund to the customer: {due}. The refund cannot exceed it.",
+    "refundApply": "Register refund",
+    "refundRegistered": "Refund registered"
   },
   "rectify": {
     "action": "Rectify",
     "title": "Rectify invoice {invoice}?",
-    "text": "A draft rectifying invoice is made with all its lines negated. You can adjust them before issuing it; issued as it is, it cancels the original invoice.",
+    "text": "A draft rectifying invoice is made with what is still not rectified of each line, negated. You can adjust it before issuing it; issued as it is, it cancels the original invoice.",
     "reason": "Reason",
     "reasonRequired": "Enter the reason for the rectification.",
     "back": "Back",
@@ -280,7 +304,8 @@
     "receivables": {
       "title": "Still to collect",
       "count": "{count, plural, one {# unpaid invoice} other {# unpaid invoices}}",
-      "overdue": "{count} overdue · {amount}"
+      "overdue": "{count} overdue · {amount}",
+      "refunds": "To refund to customers: {amount}"
     },
     "revenue": {
       "title": "Invoiced this month",

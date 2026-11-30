@@ -287,7 +287,10 @@
         "country": "Country",
         "currency": "Currency",
         "default_language": "Default language",
-        "updated_at": "Updated"
+        "updated_at": "Updated",
+        "phone": "Phone",
+        "email": "Email",
+        "website": "Website"
       },
       "help": {
         "tax_id": "Stored in capitals, without dashes or dots.",
@@ -298,7 +301,9 @@
         "company": "Company details",
         "address": "Registered address",
         "money": "Currency",
-        "languages": "Default language"
+        "languages": "Default language",
+        "contact": "Contact",
+        "contactHelp": "Printed on quotations, orders, delivery notes and invoices."
       },
       "locales": {
         "es": "español",

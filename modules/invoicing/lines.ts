@@ -4,7 +4,8 @@
 // the person gave and one of the company's tax rates, then writes through the record service: one
 // operation each, audited, undoable while the invoice stays a draft. Lines of a manual invoice are
 // free text; lines copied from an order keep their product. The database's guard refuses any line
-// change once the invoice is issued.
+// change once the invoice is issued. A rectifying line that takes the last of its original line
+// takes exactly the net and tax still left of it (round 1: never a cent more than the original).
 import "server-only";
 
 import { withActor, type Actor, type Tx } from "@/core/db";
@@ -13,8 +14,8 @@ import { requirePermission } from "@/core/permissions/can";
 import { RecordError, type FieldIssue } from "@/core/records";
 import { FiguresError } from "@/modules/sales/api";
 
-import { isUuid, readInvoice, readTaxRates, type InvoiceHead } from "./invoices";
-import { signedAmounts } from "./lib/amounts";
+import { isUuid, readInvoice, readTaxRates, unrectified, type InvoiceHead } from "./invoices";
+import { rectifyingAmounts, type LineRemainder } from "./lib/amounts";
 import { isDraft } from "./lib/status";
 import { INVOICE_LINE_SUBJECT, INVOICE_SUBJECT } from "./models";
 
@@ -57,6 +58,48 @@ async function draftInvoice(tx: Tx, invoiceId: string): Promise<InvoiceHead> {
   return invoice;
 }
 
+/** The original line a rectifying line corrects, with what is still not rectified of it. */
+async function sourceOf(
+  tx: Tx,
+  sourceLineId: string,
+): Promise<{
+  unitPrice: number;
+  discount: number;
+  rateBp: number;
+  remainder: LineRemainder;
+} | null> {
+  const [row] = await tx<
+    {
+      id: string;
+      quantity: string;
+      unit_price: string;
+      discount: string;
+      tax_rate_bp: number;
+      amount_net: string;
+      amount_tax: string;
+    }[]
+  >`
+    select id::text, quantity::text, unit_price::text, discount::text, tax_rate_bp,
+      amount_net::text, amount_tax::text
+    from app.invoicing_invoice_lines where id = ${sourceLineId}::uuid
+  `;
+  if (!row) return null;
+  const line = {
+    id: row.id,
+    quantity: Math.round(Number(row.quantity) * 1000),
+    net: Number(row.amount_net),
+    tax: Number(row.amount_tax),
+  };
+  const remainder = (await unrectified(tx, [line])).get(line.id);
+  if (!remainder) return null;
+  return {
+    unitPrice: Number(row.unit_price),
+    discount: Math.round(Number(row.discount) * 100),
+    rateBp: row.tax_rate_bp,
+    remainder,
+  };
+}
+
 /** Adds a line to a draft invoice, or changes one of its lines. One operation, undoable. */
 export async function saveLine(
   engine: Engine,
@@ -68,24 +111,26 @@ export async function saveLine(
   if (description === "" || description.length > 1000) {
     throw invalid([{ field: "description", messageKey: "invoicing.errors.description" }]);
   }
-  const { invoice, rate } = await withActor(actor, async (tx) => {
+  const { invoice, rate, source } = await withActor(actor, async (tx) => {
     const found = await draftInvoice(tx, input.invoiceId);
+    let source: Parameters<typeof rectifyingAmounts>[1] = null;
     if (input.lineId !== undefined) {
       const [line] = isUuid(input.lineId)
-        ? await tx<{ invoice_id: string }[]>`
-            select invoice_id::text from app.invoicing_invoice_lines
+        ? await tx<{ invoice_id: string; source_line_id: string | null }[]>`
+            select invoice_id::text, source_line_id::text from app.invoicing_invoice_lines
             where id = ${input.lineId}::uuid and deleted_at is null
           `
         : [];
       if (!line || line.invoice_id !== found.id) {
         throw new RecordError("not_found", { subject: INVOICE_LINE_SUBJECT });
       }
+      if (line.source_line_id) source = await sourceOf(tx, line.source_line_id);
     }
     const rates = await readTaxRates(tx);
     const chosen = input.taxRateId
       ? rates.find((candidate) => candidate.id === input.taxRateId)
       : rates.find((candidate) => candidate.default);
-    return { invoice: found, rate: chosen };
+    return { invoice: found, rate: chosen, source };
   });
   if (!rate) throw invalid([{ field: "tax_rate", messageKey: "invoicing.errors.taxRate" }]);
   // A rectifying invoice takes back: its lines are negative, every other invoice's positive.
@@ -103,12 +148,15 @@ export async function saveLine(
 
   let amounts;
   try {
-    amounts = signedAmounts({
-      quantity: input.quantity,
-      unitPrice: input.unitPrice,
-      discount: input.discount,
-      rateBp: rate.rate_bp,
-    });
+    amounts = rectifyingAmounts(
+      {
+        quantity: input.quantity,
+        unitPrice: input.unitPrice,
+        discount: input.discount,
+        rateBp: rate.rate_bp,
+      },
+      source,
+    );
   } catch (error) {
     if (!(error instanceof FiguresError)) throw error;
     throw invalid([

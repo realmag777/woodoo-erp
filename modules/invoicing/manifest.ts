@@ -52,6 +52,7 @@ export const invoicing = defineModule({
     "record.invoicing.invoice.saved",
     "record.invoicing.payment.saved",
     "sales.order.locked_reason",
+    "sales.order.invoiced_quantities",
     ...invoicingEvents,
   ],
   slots: [
@@ -82,6 +83,10 @@ export const invoicing = defineModule({
     // An invoiced order is no longer cancelled, nor an operation on it undone.
     ctx.addFilter("sales.order.locked_reason", async (current, target, context) =>
       (await locks()).lockedReasonOfOrder(current, target.orderId, context),
+    );
+    // How much of each order line is invoiced, for the order's lines tab (round 1, J01).
+    ctx.addFilter("sales.order.invoiced_quantities", async (current, target, context) =>
+      (await locks()).invoicedQuantitiesOfOrder(current, target.orderId, context),
     );
 
     ctx.registerSlot(

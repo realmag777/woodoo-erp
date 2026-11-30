@@ -1,5 +1,5 @@
 // The payment and rectification commands (manifest `commands`): register a payment of an issued
-// invoice (amount typed in the person's language) and make a rectifying invoice with its reason.
+// invoice, or a refund to the customer (amount typed in the person's language) and make a rectifying invoice with its reason.
 // Each validates its input (Zod), checks the rights again (the services and the database) and
 // answers localized text, with field errors under the dialog's inputs.
 import "server-only";
@@ -14,7 +14,7 @@ import type { ViewContext } from "@/core/views/format";
 import { toUnits } from "@/modules/sales/api";
 
 import { createRectifying } from "../invoices";
-import { paymentMethods } from "../lib/status";
+import { paymentKinds, paymentMethods } from "../lib/status";
 import { INVOICE_PATH } from "../models";
 import { registerPayment } from "../payments";
 
@@ -26,6 +26,7 @@ const paymentSchema = z.strictObject({
   amount: z.string().max(32),
   method: z.enum(paymentMethods),
   reference: z.string().max(200),
+  kind: z.enum(paymentKinds).default("payment"),
 });
 
 /** The dialog's input of each field of the payment model. */
@@ -64,11 +65,16 @@ export async function runRegisterPayment(
       amount,
       method: input.method,
       reference: input.reference,
+      kind: input.kind,
     });
     return {
       status: "ok",
       operationId: result.operationId,
-      message: t("invoicing.payments.registered"),
+      message: t(
+        input.kind === "refund"
+          ? "invoicing.payments.refundRegistered"
+          : "invoicing.payments.registered",
+      ),
     };
   } catch (error) {
     return refusal(error, context, paymentInputs);

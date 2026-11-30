@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ModuleContext } from "@/core/modules";
 
-import { signedAmounts } from "../lib/amounts";
+import { rectifyingAmounts, signedAmounts } from "../lib/amounts";
 import {
   invoiceLockedReason,
   isDraft,
@@ -16,6 +16,7 @@ import {
   isPaymentMethod,
   rectifiable,
   takesPayments,
+  takesRefund,
 } from "../lib/status";
 import { invoicing } from "../manifest";
 import { invoiceModel, invoiceUndoStrategy } from "../models";
@@ -99,6 +100,10 @@ describe("invoicing manifest", () => {
     const [lock] = registered.filters.get("sales.order.locked_reason") ?? [];
     expect(await lock?.("sales.other", { orderId: "x" }, {})).toBe("sales.other");
     expect(await lock?.(null, { orderId: "not-a-uuid" }, {})).toBeNull();
+    // What is invoiced of an order's lines: another answer stays; nothing to ask without one.
+    const [invoiced] = registered.filters.get("sales.order.invoiced_quantities") ?? [];
+    expect(await invoiced?.({ a: 1 }, { orderId: "x" }, {})).toEqual({ a: 1 });
+    expect(await invoiced?.(null, { orderId: "x" }, {})).toBeNull();
 
     for (const subject of ["invoice", "payment"]) {
       const saved = registered.handlers.get(`record.invoicing.${subject}.saved`);
@@ -126,12 +131,30 @@ describe("invoice status rules", () => {
     expect(isInvoiceState("lost")).toBe(false);
     expect(isPaymentMethod("direct_debit")).toBe(true);
     expect(isPaymentMethod("cheque")).toBe(false);
-    const issued = { status: "issued", kind: "normal", amountDue: 100, rectifiedById: null };
+    expect(isInvoiceState("partly_paid")).toBe(true);
+    expect(isInvoiceState("refund_due")).toBe(true);
+    const issued = {
+      status: "issued",
+      kind: "normal",
+      amountDue: 100,
+      amountRefund: 0,
+      rectifiedBy: [] as { draft: boolean }[],
+    };
     expect(takesPayments(issued)).toBe(true);
     expect(takesPayments({ ...issued, amountDue: 0 })).toBe(false);
     expect(takesPayments({ ...issued, kind: "rectifying" })).toBe(false);
+    // A refund: what a rectifying invoice gave back on a paid invoice, issued or cancelled.
+    expect(takesRefund(issued)).toBe(false);
+    expect(takesRefund({ ...issued, amountRefund: 1_809 })).toBe(true);
+    expect(takesRefund({ ...issued, status: "cancelled", amountRefund: 1_809 })).toBe(true);
+    expect(takesRefund({ ...issued, status: "draft", amountRefund: 1_809 })).toBe(false);
+    expect(takesRefund({ ...issued, kind: "rectifying", amountRefund: 1_809 })).toBe(false);
+    // Another rectifying invoice after an issued one; not while one is a draft.
     expect(rectifiable(issued)).toBe(true);
-    expect(rectifiable({ ...issued, rectifiedById: "r" })).toBe(false);
+    expect(rectifiable({ ...issued, rectifiedBy: [{ draft: false }] })).toBe(true);
+    expect(rectifiable({ ...issued, rectifiedBy: [{ draft: false }, { draft: true }] })).toBe(
+      false,
+    );
     expect(rectifiable({ ...issued, status: "cancelled" })).toBe(false);
   });
 
@@ -144,6 +167,34 @@ describe("invoice status rules", () => {
     expect(
       invoiceModel.lockedReason?.({ id: "x", values: { status: "issued" }, deleted: false }),
     ).toBe("invoicing.locks.issued");
+  });
+});
+
+describe("rectifying line amounts", () => {
+  const figures = { quantity: -1_000, unitPrice: 1_665, discount: 0, rateBp: 2100 };
+  const source = {
+    unitPrice: 1_665,
+    discount: 0,
+    rateBp: 2100,
+    remainder: { quantity: 1_000, net: 1_664, tax: 349 },
+  };
+
+  it("takes exactly what is left of the original line when it takes the last of it", () => {
+    expect(rectifyingAmounts(figures, source)).toEqual({ net: -1_664, tax: -349 });
+    const empty = { ...source, remainder: { quantity: 1_000, net: 0, tax: 0 } };
+    const zero = rectifyingAmounts(figures, empty);
+    expect(zero).toEqual({ net: 0, tax: 0 });
+    expect(Object.is(zero.net, 0)).toBe(true);
+  });
+
+  it("computes its own amounts otherwise", () => {
+    const own = signedAmounts(figures);
+    expect(rectifyingAmounts(figures, null)).toEqual(own);
+    const more = { ...source, remainder: { ...source.remainder, quantity: 2_000 } };
+    expect(rectifyingAmounts(figures, more)).toEqual(own);
+    expect(rectifyingAmounts({ ...figures, unitPrice: 1_000 }, source)).toEqual(
+      signedAmounts({ ...figures, unitPrice: 1_000 }),
+    );
   });
 });
 

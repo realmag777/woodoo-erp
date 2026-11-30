@@ -35,6 +35,9 @@ export interface EditorLine {
   readonly rateId: string;
   readonly rate: string;
   readonly net: string;
+  /** Once confirmed: delivered and invoiced quantities, formatted. */
+  readonly delivered?: string;
+  readonly invoiced?: string;
 }
 
 export interface EditorRate {
@@ -58,6 +61,8 @@ export interface EditorTotals {
 export interface LinesEditorProps {
   readonly orderId: string;
   readonly lines: readonly EditorLine[];
+  /** Which progress columns the lines carry (a confirmed order), or null. */
+  readonly progress?: { readonly delivered: boolean; readonly invoiced: boolean } | null;
   readonly rates: readonly EditorRate[];
   readonly totals: EditorTotals;
   /** The order no longer takes line changes (confirmed, cancelled). */
@@ -170,6 +175,16 @@ export function LinesEditor(props: LinesEditorProps) {
                   <th scope="col" className={`${cell} text-end`}>
                     {t("quantity")}
                   </th>
+                  {props.progress?.delivered ? (
+                    <th scope="col" className={`${cell} text-end`}>
+                      {t("delivered")}
+                    </th>
+                  ) : null}
+                  {props.progress?.invoiced ? (
+                    <th scope="col" className={`${cell} text-end`}>
+                      {t("invoiced")}
+                    </th>
+                  ) : null}
                   <th scope="col" className={`${cell} text-end`}>
                     {t("unitPrice")}
                   </th>
@@ -196,6 +211,16 @@ export function LinesEditor(props: LinesEditorProps) {
                       {line.description}
                     </td>
                     <td className={`${cell} text-end tabular-nums`}>{line.quantity}</td>
+                    {props.progress?.delivered ? (
+                      <td className={`${cell} text-end tabular-nums`} data-cell="delivered">
+                        {line.delivered ?? ""}
+                      </td>
+                    ) : null}
+                    {props.progress?.invoiced ? (
+                      <td className={`${cell} text-end tabular-nums`} data-cell="invoiced">
+                        {line.invoiced ?? ""}
+                      </td>
+                    ) : null}
                     <td className={`${cell} text-end tabular-nums`}>{line.unitPrice}</td>
                     <td className={`${cell} text-end tabular-nums`}>{line.discount}</td>
                     <td className={cell}>{line.rate}</td>
@@ -224,6 +249,14 @@ export function LinesEditor(props: LinesEditorProps) {
                   {t("cardFigures", { quantity: line.quantity, price: line.unitPrice })}
                   {line.discount ? ` · ${t("cardDiscount", { discount: line.discount })}` : ""}
                 </p>
+                {line.delivered !== undefined ? (
+                  <p className="text-sm text-muted-foreground tabular-nums">
+                    {t("cardDelivered", { quantity: line.delivered })}
+                    {line.invoiced !== undefined
+                      ? ` · ${t("cardInvoiced", { quantity: line.invoiced })}`
+                      : ""}
+                  </p>
+                ) : null}
                 <p className="flex justify-between gap-2 text-sm">
                   <span className="text-muted-foreground">{line.rate}</span>
                   <span className="font-medium tabular-nums">{line.net}</span>
