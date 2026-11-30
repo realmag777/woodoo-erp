@@ -28,6 +28,7 @@ Full scope: `docs/SPEC.md`. After the first release: `docs/ROADMAP.md` (not in t
 | Orchestrator (you) | `CLAUDE.md` | Plans stages, writes task briefs, runs the Develop ⇄ Testing loop, commits, keeps the logs |
 | Develop | `.claude/agents/develop.md` | Writes the code for one task brief |
 | Testing | `.claude/agents/testing.md` | Checks the work against `docs/DIRECTRICES.md`, runs all checks, returns failures or PASS |
+| User testers | `.claude/agents/user-tester.md` | Each plays one employee of the demo company in a headless browser for a working session, reports every problem in `docs/qa/round-N/`; findings go to Develop ⇄ Testing, then the testers re-check |
 
 ## Workflow for every task
 
