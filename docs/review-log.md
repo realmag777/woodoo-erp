@@ -175,3 +175,8 @@ Commit: 0dc027e
 - Round 1: Testing FAIL — partial rectifications could add up to 1 cent more than the original invoice (12,50 € + 7,50 € at 21 % rectified line by line → "A devolver al cliente 0,01 €" on an unpaid invoice; 24,21 € refundable on a 24,20 € paid one)
 - Round 2: Testing PASS — the last part takes exactly what is left; the repros give 0 and exactly 24,20 € (24,21 € refused); screen, PDF, MCP and REST agree to the cent on the 1-cent VAT invoice, an old per-line invoice and all 11 rectifying invoices; no regressions in invoicing; checks green, invoicing e2e, Linux node:22.
 Commit: ab06d1b
+
+## 2026-12-01 — User testing round 1, task B: search and history
+- Round 1: Testing FAIL — stock adjustment undo preview still showed "— → —" instead of the stock effect; audit CSV "Campos" listed raw column names for notes and custom fields
+- Round 2: Testing PASS — undo of a 9 → 50 count reads "50 → 9 ud" in the toast, the audit log and MCP, and applying it restores 9; CSV labels "Texto, Menciones" / "Clave, Etiqueta, Opciones…"; search without accents and by phone digits in lists, Ctrl+K, REST and MCP with no hidden-field leaks; REST 422 with the guard's reason in the prod build; checks green, touched e2e on 3310/3301, Linux node:22.
+Commit: 99b1005
