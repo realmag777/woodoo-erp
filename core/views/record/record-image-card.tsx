@@ -3,11 +3,12 @@
 // The image of a record on its page (an image data column, core/storage/record-images.ts;
 // DIRECTRICES 14.5, docs/design.md 13.4): the current image (served by /api/images to people who
 // may read the record), and — with write — an upload form (a new image replaces the current one;
-// there is no "remove", like the company logo). The server checks
-// the file by its content; its refusal stays in the card (an alert), a success shows a toast
-// with "Undo" that opens the undo preview (the previous image comes back). The browser's own file
-// input shows its text in the browser's language, so it stays hidden: a translated button opens
-// it, and the chosen file's name (or "no file chosen") is shown and announced next to it.
+// there is no "remove", like the company logo). A photo too heavy or too large is made smaller in
+// the browser first (use-image-submit). The server checks the file by its content; its refusal
+// stays in the card (an alert), a success shows a toast with "Undo" that opens the undo preview
+// (the previous image comes back). The browser's own file input shows its text in the browser's
+// language, so it stays hidden: a translated button opens it, and the chosen file's name (or "no
+// file chosen") is shown and announced next to it.
 import { ImageIcon, Loader2, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -19,9 +20,12 @@ import { Button } from "@/core/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/core/ui/card";
 import { Label } from "@/core/ui/label";
 
+import { DEFAULT_MAX_SIDE } from "@/core/storage/prepare-image";
+
 import type { ImageSaveState } from "../record-images";
 
 import type { ApplyUndoAction, PreviewUndoAction } from "./undo-dialog";
+import { useImageSubmit } from "./use-image-submit";
 
 export type ImageAction = (previous: ImageSaveState, formData: FormData) => Promise<ImageSaveState>;
 
@@ -37,8 +41,10 @@ export interface RecordImageCardProps {
   readonly title: string;
   /** The current image's address, or null. */
   readonly src: string | null;
-  /** The size limit in KB, for the help text. */
-  readonly maxKb: number;
+  /** The stored image's size limit (the server's). */
+  readonly maxBytes: number;
+  /** The same limit in MB, formatted for the messages. */
+  readonly maxLabel: string;
   readonly canEdit: boolean;
   /** The record's version as shown (stale-write check). */
   readonly version: string;
@@ -58,6 +64,14 @@ export function RecordImageCard(props: RecordImageCardProps) {
   const inputRef = React.useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = React.useState<string | null>(null);
   const id = `image-${column}`;
+  const limits = { maxBytes: props.maxBytes, maxSide: DEFAULT_MAX_SIDE };
+  const submit = useImageSubmit("image", limits, upload);
+  const busy = uploading || submit.preparing;
+  const message = submit.refusal
+    ? t(`refused.${submit.refusal.reason}`, { max: props.maxLabel })
+    : state.status === "error"
+      ? state.message
+      : undefined;
 
   React.useEffect(() => {
     if (!state.savedAt || announced.current === state.savedAt) return;
@@ -73,7 +87,7 @@ export function RecordImageCard(props: RecordImageCardProps) {
       <CardHeader>
         <CardTitle>{props.label}</CardTitle>
         {props.canEdit ? (
-          <CardDescription>{t("help", { max: props.maxKb })}</CardDescription>
+          <CardDescription>{t("help", { max: props.maxLabel })}</CardDescription>
         ) : null}
       </CardHeader>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
@@ -97,14 +111,14 @@ export function RecordImageCard(props: RecordImageCardProps) {
         </div>
         {props.canEdit ? (
           <div className="flex min-w-0 flex-1 flex-col gap-3">
-            {state.status === "error" && state.message ? (
-              <FormAlert variant="danger" focusKey={state}>
-                {state.message}
+            {message ? (
+              <FormAlert variant="danger" focusKey={submit.refusal ?? state}>
+                {message}
               </FormAlert>
             ) : null}
             <form
               ref={formRef}
-              action={upload}
+              onSubmit={submit.onSubmit}
               onReset={() => setFileName(null)}
               className="flex min-w-0 flex-col gap-3"
             >
@@ -147,12 +161,12 @@ export function RecordImageCard(props: RecordImageCardProps) {
               </div>
               <Button
                 type="submit"
-                disabled={uploading}
+                disabled={busy}
                 focusableWhenDisabled
-                aria-busy={uploading}
+                aria-busy={busy}
                 className="self-start"
               >
-                {uploading ? (
+                {busy ? (
                   <Loader2 aria-hidden="true" className="animate-spin" />
                 ) : (
                   <Upload aria-hidden="true" />

@@ -32,6 +32,9 @@ const crmModulesSpec = "crm-modules.spec.ts";
 const inventoryModulesSpec = "inventory-modules.spec.ts";
 // The phone and tablet layout pass: it opens the drawer, which exists below 1024 px only.
 const layoutSmokeSpec = "layout-smoke.spec.ts";
+// Phone-sized photos as product image and logo: against the build only (the "prod" project, a
+// desktop browser), where the Server Action body limit ended in the error page.
+const imageUploadsSpec = "image-uploads.spec.ts";
 
 const devServer = {
   command: "npm run dev",
@@ -80,6 +83,7 @@ export default defineConfig({
         crmModulesSpec,
         inventoryModulesSpec,
         layoutSmokeSpec,
+        imageUploadsSpec,
       ],
       use: desktop,
     },
@@ -132,6 +136,7 @@ export default defineConfig({
         // Forms against a build too: saving, the refresh after it and where the focus ends up
         // depend on timing that differs from next dev.
         "forms.spec.ts",
+        imageUploadsSpec,
       ],
       use: { ...desktop, baseURL: prodURL },
     },

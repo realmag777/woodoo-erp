@@ -8,6 +8,7 @@ import { getTranslations } from "next-intl/server";
 import { requireUser } from "@/core/auth/session";
 import { CUSTOM_SECTION_TITLE } from "@/core/models/resolver";
 import { LogoCard } from "@/core/settings/components/logo-card";
+import { LOGO_MAX_BYTES } from "@/core/settings/logo";
 import { SectionDenied, SectionHeader } from "@/core/settings/components/section-header";
 import { SETTINGS_SUBJECT } from "@/core/settings/model";
 import { canChangeSettings, readSettings } from "@/core/settings/service";
@@ -66,6 +67,8 @@ export default async function CompanyPage() {
       <LogoCard
         // The object name is random per upload: a new image URL for every new logo.
         version={settings.logoPath ? settings.logoPath.slice(6, 14) : null}
+        maxBytes={LOGO_MAX_BYTES}
+        maxLabel={context.formatters.number(LOGO_MAX_BYTES / 1024)}
         upload={uploadLogoAction}
         previewUndo={previewUndoAction}
         applyUndo={applyUndoAction}

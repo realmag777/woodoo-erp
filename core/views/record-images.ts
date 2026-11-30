@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import type { Actor } from "../db";
 import type { Engine } from "../engine";
+import { toMegabytes } from "../storage/prepare-image";
 import { uploadRecordImage } from "../storage/record-images";
 
 import type { ViewContext } from "./format";
@@ -58,7 +59,7 @@ export async function uploadRecordImageForView(
       return {
         status: "error",
         message: context.t(`views.images.refused.${result.reason}`, {
-          max: context.formatters.number(Math.floor(result.maxBytes / 1024)),
+          max: context.formatters.number(toMegabytes(result.maxBytes)),
         }),
       };
     }

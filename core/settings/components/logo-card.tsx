@@ -1,7 +1,8 @@
 "use client";
 
 // The company logo in Settings (DIRECTRICES 14.5, docs/design.md 11.8, 13.4): the current logo
-// (served by /api/settings/logo to signed-in people only), and an upload form. The server checks
+// (served by /api/settings/logo to signed-in people only), and an upload form. A picture too
+// heavy or too large is made smaller in the browser first (use-image-submit). The server checks
 // the file by its content; its refusal stays in the card (an alert), a success shows a toast
 // with "Undo" that opens the undo preview (the previous logo comes back). The browser's own file
 // input shows its text in the browser's language, so it stays hidden: a translated button opens
@@ -16,12 +17,16 @@ import { Button } from "@/core/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/core/ui/card";
 import { Label } from "@/core/ui/label";
 import type { ApplyUndoAction, PreviewUndoAction } from "@/core/views/record/undo-dialog";
+import { useImageSubmit } from "@/core/views/record/use-image-submit";
 
 import type { SettingsSaveState } from "../view-types";
 
 import { useUndoToast } from "./use-undo-toast";
 
 const initialState: SettingsSaveState = { status: "idle" };
+
+// A logo is shown small (documents, the card): 1000 px is plenty.
+const LOGO_MAX_SIDE = 1000;
 
 export type LogoUploadAction = (
   previous: SettingsSaveState,
@@ -30,12 +35,18 @@ export type LogoUploadAction = (
 
 export function LogoCard({
   version,
+  maxBytes,
+  maxLabel,
   upload,
   previewUndo,
   applyUndo,
 }: {
   /** Changes with every new logo; null without a logo. */
   version: string | null;
+  /** The stored logo's size limit (the server's). */
+  maxBytes: number;
+  /** The same limit in KB, formatted for the messages. */
+  maxLabel: string;
   upload: LogoUploadAction;
   previewUndo: PreviewUndoAction;
   applyUndo: ApplyUndoAction;
@@ -49,6 +60,13 @@ export function LogoCard({
   const inputRef = React.useRef<HTMLInputElement>(null);
   // The chosen file's name; a successful upload resets the form, and with it the name.
   const [fileName, setFileName] = React.useState<string | null>(null);
+  const submit = useImageSubmit("logo", { maxBytes, maxSide: LOGO_MAX_SIDE }, action);
+  const busy = pending || submit.preparing;
+  const message = submit.refusal
+    ? t(`refused.${submit.refusal.reason}`, { max: maxLabel })
+    : state.status === "error"
+      ? state.message
+      : undefined;
 
   React.useEffect(() => {
     if (!state.savedAt || announced.current === state.savedAt) return;
@@ -83,13 +101,13 @@ export function LogoCard({
         </div>
         <form
           ref={formRef}
-          action={action}
+          onSubmit={submit.onSubmit}
           onReset={() => setFileName(null)}
           className="flex min-w-0 flex-1 flex-col gap-3"
         >
-          {state.status === "error" && state.message ? (
-            <FormAlert variant="danger" focusKey={state}>
-              {state.message}
+          {message ? (
+            <FormAlert variant="danger" focusKey={submit.refusal ?? state}>
+              {message}
             </FormAlert>
           ) : null}
           <div className="flex flex-col gap-1.5">
@@ -125,17 +143,17 @@ export function LogoCard({
               </span>
             </div>
             <p id="company-logo-help" className="text-xs text-muted-foreground">
-              {t("help")}
+              {t("help", { max: maxLabel })}
             </p>
           </div>
           <Button
             type="submit"
-            disabled={pending}
+            disabled={busy}
             focusableWhenDisabled
-            aria-busy={pending}
+            aria-busy={busy}
             className="self-start"
           >
-            {pending ? (
+            {busy ? (
               <Loader2 aria-hidden="true" className="animate-spin" />
             ) : (
               <Upload aria-hidden="true" />

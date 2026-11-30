@@ -886,7 +886,7 @@ describe.skipIf(skipDb)("inventory module", () => {
       const big = new File([new Uint8Array(oversizedPng(PRODUCT_IMAGE_MAX_BYTES))], "big.png");
       expect(await uploadRecordImageForView(engine, warehouse.actor, form(big), context)).toEqual({
         status: "error",
-        message: "El archivo supera los 1024 KB. Usa una imagen más pequeña.",
+        message: "La imagen supera los 3 MB incluso reducida. Usa una imagen más pequeña.",
       });
       const before = await engine.data.get(readonly.actor, "inventory.product", id);
       await engine.records.save(manager.actor, "inventory.product", {

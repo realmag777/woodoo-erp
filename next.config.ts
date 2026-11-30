@@ -17,6 +17,14 @@ const nextConfig: NextConfig = {
     serverFunctions: false,
     incomingRequests: { ignore: [/^\/reset-password/] },
   },
+  experimental: {
+    serverActions: {
+      // Image uploads go through Server Actions: the largest stored image (3 MB, product images;
+      // phone photos are made smaller in the browser first) plus the multipart overhead, and
+      // under Vercel's 4.5 MB request body limit. The default (1 MB) ended in the error page.
+      bodySizeLimit: "4mb",
+    },
+  },
   turbopack: {
     rules: {
       "*.css": {

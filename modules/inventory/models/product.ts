@@ -3,7 +3,7 @@
 // takes its options from them); the cost is shown only to people who may write products. Stock is
 // never a column (3.5): "On hand" and "Available" are read-only expressions over the stock moves
 // (app.inventory_on_hand / app.inventory_available), empty for services, which have no stock.
-// The image is an image data column (core/storage/image-column.ts): PNG, JPEG or WebP up to 1 MB
+// The image is an image data column (core/storage/image-column.ts): PNG, JPEG or WebP up to 3 MB
 // in the private bucket `inventory`, shown as a thumbnail in the list.
 import { defineModel } from "@/core/models/define";
 import { imageColumn } from "@/core/storage/image-column";
@@ -19,8 +19,8 @@ export type ProductKind = (typeof productKinds)[number];
 
 export const units = ["ud", "kg", "l", "m", "h"] as const;
 
-/** Largest product image (DIRECTRICES 14.5). */
-export const PRODUCT_IMAGE_MAX_BYTES = 1024 * 1024;
+/** Largest product image (DIRECTRICES 14.5); a Server Action body must also hold it (next.config.ts). */
+export const PRODUCT_IMAGE_MAX_BYTES = 3 * 1024 * 1024;
 
 export const productModel = defineModel({
   subject: PRODUCT_SUBJECT,

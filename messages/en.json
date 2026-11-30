@@ -441,7 +441,7 @@
     "images": {
       "alt": "Image of {title}",
       "none": "No image",
-      "help": "PNG, JPEG or WebP, up to {max} KB. SVG is not accepted. A new image replaces the current one.",
+      "help": "PNG, JPEG or WebP, up to {max} MB. Larger photos are made smaller before upload. SVG is not accepted. A new image replaces the current one.",
       "file": "Image file",
       "choose": "Choose file",
       "noFile": "No file chosen",
@@ -452,7 +452,7 @@
       "thumbnail": "Image",
       "refused": {
         "empty": "Choose an image file.",
-        "too_large": "The file is larger than {max} KB. Use a smaller image.",
+        "too_large": "The image is larger than {max} MB even when made smaller. Use a smaller image.",
         "not_an_image": "The file is not a PNG, JPEG or WebP image. SVG is not accepted.",
         "unsafe": "The file holds code besides the image and is not accepted."
       }
@@ -852,7 +852,7 @@
         "alt": "Company logo",
         "none": "No logo",
         "file": "Image file",
-        "help": "PNG, JPEG or WebP, up to 512 KB. SVG is not accepted.",
+        "help": "PNG, JPEG or WebP, up to {max} KB. Larger images are made smaller before upload. SVG is not accepted.",
         "upload": "Upload logo",
         "saved": "Logo saved",
         "refused": {

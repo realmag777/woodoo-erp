@@ -23,6 +23,7 @@ import { StatusBadge } from "@/core/ui/status-badge";
 
 import type { ViewContext } from "../format";
 import { recordImageUrl } from "@/core/storage/image-url";
+import { toMegabytes } from "@/core/storage/prepare-image";
 
 import type { CommandAction, RecordSlotProps } from "../module-page";
 import { componentOf, SlotOutlet } from "../slot-outlet";
@@ -304,7 +305,8 @@ export async function RecordView(props: RecordViewProps) {
                   label={context.label(spec.label)}
                   title={record.title}
                   src={name ? recordImageUrl(subject, id, column, name) : null}
-                  maxKb={Math.floor(spec.image.maxBytes / 1024)}
+                  maxBytes={spec.image.maxBytes}
+                  maxLabel={context.formatters.number(toMegabytes(spec.image.maxBytes))}
                   canEdit={canEdit}
                   version={record.version}
                   upload={props.uploadImage as ImageAction}
