@@ -1,5 +1,6 @@
 # Generated / local state
 .next
+.next-preview
 out
 build
 coverage

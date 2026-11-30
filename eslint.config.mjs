@@ -121,13 +121,14 @@ const eslintConfig = defineConfig([
   },
   {
     // Tests and CLI helper scripts may print to the console.
-    files: ["**/*.test.ts", "**/*.test.tsx", "tests/**", "e2e/**", "scripts/**"],
+    files: ["**/*.test.ts", "**/*.test.tsx", "tests/**", "e2e/**", "scripts/**", "demo/**"],
     rules: { "no-console": "off" },
   },
   // Last: turns off every stylistic rule that Prettier owns, so the two never conflict.
   prettier,
   globalIgnores([
     ".next/**",
+    ".next-preview/**",
     "out/**",
     "build/**",
     "coverage/**",

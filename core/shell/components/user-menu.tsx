@@ -2,7 +2,8 @@
 
 // The user menu (docs/design.md 11.1): avatar with initials, name and role; My profile, My access
 // keys (the MCP keys page, stage 7a), and Sign out. Below 1024 px it also holds the
-// language and theme choices that the top bar shows as their own menus from 1024 px.
+// language and theme choices that the top bar shows as their own menus from 1024 px. Last, the build
+// it runs (the commit next.config.ts baked in), so everyone can tell which version they are on.
 import { KeyRound, LogOut, User } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -26,6 +27,10 @@ import { initialsOf } from "../initials";
 
 import { LanguageItems, ThemeItems } from "./preference-menus";
 import { SHELL_DESKTOP, useMediaQuery } from "./use-media-query";
+
+// Replaced by next.config.ts `env` at build time; empty where git and Vercel name no commit.
+const buildCommit = process.env.WOODOO_BUILD_COMMIT ?? "";
+const buildDirty = process.env.WOODOO_BUILD_DIRTY === "1";
 
 export function UserMenu({ name, role, locale }: { name: string; role: string; locale: Locale }) {
   const t = useTranslations();
@@ -82,6 +87,16 @@ export function UserMenu({ name, role, locale }: { name: string; role: string; l
           <LogOut aria-hidden="true" />
           {t("shell.user.signOut")}
         </MenuItem>
+        {buildCommit ? (
+          <>
+            <MenuSeparator />
+            <p className="px-2 py-1.5 text-xs text-muted-foreground" data-testid="build-version">
+              {t(buildDirty ? "shell.user.versionDirty" : "shell.user.version", {
+                commit: buildCommit,
+              })}
+            </p>
+          </>
+        ) : null}
       </MenuContent>
     </Menu>
   );

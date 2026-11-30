@@ -8,6 +8,8 @@ CLAUDE.local.md
 
 # next.js
 /.next/
+# the preview and the demo build (npm run preview, npm run demo)
+/.next-preview/
 /out/
 /build
 next-env.d.ts

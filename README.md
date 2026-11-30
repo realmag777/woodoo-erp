@@ -11,10 +11,29 @@ Built in six days (23–28 November 2026) by a team of three Claude Code agents 
 Developer and an independent Tester — with every review round recorded in
 [docs/review-log.md](docs/review-log.md). See [The agent team](#the-agent-team).
 
-**Start here:** [Features](#features) · [Screenshots](#screenshots) ·
-[Architecture](#architecture) · [Run locally](#run-locally-from-zero) ·
+**Start here:** [Try it in one minute](#try-it-in-one-minute) · [Features](#features) ·
+[Screenshots](#screenshots) · [Architecture](#architecture) · [Run locally](#run-locally-from-zero) ·
 [Connect your AI](#connect-your-ai) · [REST API](#rest-api) · [Webhooks](#webhooks) ·
 [Deploy](docs/deploy.md) · [Specification](docs/SPEC.md) · [Roadmap](docs/ROADMAP.md)
+
+## Try it in one minute
+
+You need Node.js 22.18+ and Docker, running. Then, from the repository root:
+
+```sh
+npm install
+npm run demo
+```
+
+Open <http://127.0.0.1:3300> and sign in as any of the five demo users, one per role —
+`admin@woodoo.test`, `manager@woodoo.test`, `ventas@woodoo.test`, `almacen@woodoo.test`,
+`lectura@woodoo.test` — with the local demo password that `npm run demo` prints (also in
+[docs/demo-credentials.md](docs/demo-credentials.md)). The first run downloads the database's
+Docker images and builds the app, so it takes a few minutes.
+
+`npm run demo:reset` puts the demo company back to its initial state, even while the app runs.
+What is in the demo, what each role can do and five things to try first:
+[demo/README.md](demo/README.md).
 
 ![Dashboard of the demo company](docs/screenshots/dashboard-light.png)
 
@@ -105,6 +124,9 @@ shadcn/ui on Base UI, next-intl, Vitest and Playwright.
 
 ## Run locally from zero
 
+`npm run demo` ([Try it in one minute](#try-it-in-one-minute)) does all of this in one go and
+serves a production build. Step by step, for development:
+
 Prerequisites:
 
 - Node.js 22.18 or newer (see `.nvmrc`; the security scripts are TypeScript run directly by Node)
@@ -148,7 +170,7 @@ shop (REST), including an undo.
   revoked; no key is ever committed to the repository.
 - **After running the tests:** test runs clean up their records but leave their operations in the
   history, so the dashboard's "Operaciones recientes" and the audit log show them.
-  `npm run db:reset` restores the demo as it was.
+  `npm run db:reset` (or `npm run demo:reset`) restores the demo as it was.
 
 The app listens on `127.0.0.1:3300` only. Local Supabase uses the CLI default ports:
 
@@ -381,6 +403,9 @@ Delivery rules:
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `npm run dev`                                | Next.js dev server on `127.0.0.1:3300`                                                                        |
 | `npm run build` / `npm start`                | Production build / serve it on `127.0.0.1:3300`                                                               |
+| `npm run demo`                               | Docker check, local Supabase, `.env.local`, reset to the demo, build into `.next-preview`, serve on 3300      |
+| `npm run demo:reset` / `demo:install`        | Local database back to the demo / demo data added without deleting anything (local only)                      |
+| `npm run preview`                            | Build into `.next-preview` and serve it on 3300; `npm run build` (into `.next`) never touches it              |
 | `npm run typecheck`                          | Route types + `tsc --noEmit` (strict)                                                                         |
 | `npm run lint`                               | ESLint (Next.js + TypeScript rules, Prettier-compatible)                                                      |
 | `npm run format` / `npm run format:check`    | Prettier write / check                                                                                        |

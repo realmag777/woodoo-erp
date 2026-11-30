@@ -61,6 +61,8 @@ test("the shell raises no CSP violation and no console error", async ({ page }) 
   await page.keyboard.press("Escape");
   await userMenuButton(page).click();
   await expect(page.getByRole("menuitem", { name: sh.user.profile })).toBeVisible();
+  // The build's commit, baked in by next.config.ts ("WooDoo · 8c81f02", maybe with a note).
+  await expect(page.getByTestId("build-version")).toHaveText(/^WooDoo · [0-9a-f]{7}/);
   await page.keyboard.press("Escape");
 
   // The palette with a record search.

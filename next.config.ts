@@ -1,13 +1,28 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
+import { buildVersion } from "./core/build/version";
 import { runtimeMode, staticSecurityHeaders } from "./core/security/headers";
 
 // next-intl without locale routing: the language comes from the profile or a cookie
 // (core/i18n/request.ts, with the module catalogs: app/_server/i18n-request.ts), not from the URL.
 const withNextIntl = createNextIntlPlugin("./app/_server/i18n-request.ts");
 
+// Build output: `.next` by default (npm run build, the e2e prod project, Vercel). The preview and
+// the demo (demo/demo.mts) build into `.next-preview`, so a build into `.next` never rewrites the
+// files under a running preview. Next.js adds its type folders to the tsconfig it uses: the
+// preview build uses tsconfig.preview.json (extends tsconfig.json), so tsconfig.json stays as it is.
+const distDir = process.env.NEXT_DIST_DIR?.trim() || ".next";
+// The commit shown in the user menu (core/build/version.ts), fixed at build time.
+const version = buildVersion(process.env);
+
 const nextConfig: NextConfig = {
+  distDir,
+  ...(distDir === ".next-preview" ? { typescript: { tsconfigPath: "tsconfig.preview.json" } } : {}),
+  env: {
+    WOODOO_BUILD_COMMIT: version.commit,
+    WOODOO_BUILD_DIRTY: version.dirty ? "1" : "",
+  },
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,

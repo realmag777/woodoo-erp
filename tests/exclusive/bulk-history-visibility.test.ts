@@ -184,7 +184,11 @@ describe.skipIf(skipDb)("field labels per viewer", () => {
       context,
     );
     expect(result.status).toBe("applied");
-    const params = new URLSearchParams(`f[subject][in]=${SUBJECT}`);
+    // Only this operation's entries: the export stays as small on a long-lived database with
+    // thousands of audit rows as on a fresh one.
+    const params = new URLSearchParams(
+      `f[subject][in]=${SUBJECT}&f[operation][eq]=${String(result.operationId)}`,
+    );
 
     const csvOf = async (user: TestUser) => {
       const response = await auditCsvResponse(engine, user.actor, params, context);

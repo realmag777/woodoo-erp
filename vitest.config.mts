@@ -39,7 +39,7 @@ function withHost(env: Record<string, string>, host: string | undefined): Record
 // default language every new profile and every guest reads): a second project that runs after all
 // the others (sequence.groupOrder), never next to them, one file at a time.
 const exclusive = "tests/exclusive/**/*.test.ts";
-const baseExclude = ["node_modules/**", ".next/**", "e2e/**", ".tmp/**"];
+const baseExclude = ["node_modules/**", ".next/**", ".next-preview/**", "e2e/**", ".tmp/**"];
 
 export default defineConfig({
   resolve: {

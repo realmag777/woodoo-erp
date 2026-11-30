@@ -8,8 +8,8 @@ secret scanner, by path. Never put any other key, token or password here.
 
 There is no self-registration: users come from the seed and from an admin.
 
-Sign in at <http://127.0.0.1:3300/login> (after `npm run db:start`, `npm run db:reset` and
-`npm run dev`). All demo users share one password:
+Sign in at <http://127.0.0.1:3300/login> (after `npm run demo`, or `npm run db:start`, `npm run db:reset`
+and `npm run dev`). All demo users share one password:
 
 **Password:** `WooDoo-Demo-2026` (from `supabase/seed-users.json`, key `password`)
 

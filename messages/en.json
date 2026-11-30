@@ -1037,7 +1037,9 @@
       "open": "Menu of {name}",
       "profile": "My profile",
       "accessKeys": "My access keys",
-      "signOut": "Sign out"
+      "signOut": "Sign out",
+      "version": "WooDoo · {commit}",
+      "versionDirty": "WooDoo · {commit} (uncommitted changes)"
     },
     "palette": {
       "title": "Command palette",
