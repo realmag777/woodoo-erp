@@ -57,7 +57,7 @@ Write `docs/qa/round-<N>/<persona>.md` in English:
 ```
 # <Name> (<role>) — round <N>
 
-Errands done: x of y. Session: <minutes>. Video: .tmp/qa/<persona>/video/
+Build: <commit shown in the user menu> · Errands done: x of y. Session: <minutes>. Video: .tmp/qa/<persona>/video/
 
 ## Findings
 ### <nn>. <short title>
