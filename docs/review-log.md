@@ -170,3 +170,8 @@ Commit: 1af5726
 ## 2026-11-30 — One-command demo, demo reset, isolated preview, build version (Ross's request)
 - Round 1: Testing PASS — fresh clone: `npm install` → `npm run demo` reset the DB to the full demo and served it, all five demo users signed in; `demo:install` idempotent (same row counts), `demo:reset` back to the initial demo while serving; cloud SUPABASE_URL / DATABASE_URL / DATABASE_DIRECT_URL refused (even with ALLOW_DEMO_SEED=1) without printing them; `npm run build` and the Playwright prod build under a signed-in poller: 110 page loads, 0 failures; version line in the menu; checks green, shell/layout e2e, Linux node:22.
 Commit: 0dc027e
+
+## 2026-11-30 — User testing round 1, task A: money and documents
+- Round 1: Testing FAIL — partial rectifications could add up to 1 cent more than the original invoice (12,50 € + 7,50 € at 21 % rectified line by line → "A devolver al cliente 0,01 €" on an unpaid invoice; 24,21 € refundable on a 24,20 € paid one)
+- Round 2: Testing PASS — the last part takes exactly what is left; the repros give 0 and exactly 24,20 € (24,21 € refused); screen, PDF, MCP and REST agree to the cent on the 1-cent VAT invoice, an old per-line invoice and all 11 rectifying invoices; no regressions in invoicing; checks green, invoicing e2e, Linux node:22.
+Commit: ab06d1b
