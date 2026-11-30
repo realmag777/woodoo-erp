@@ -33,6 +33,8 @@ export interface UndoPreviewView {
   readonly expiresAt?: string;
   readonly items?: readonly {
     readonly title: string;
+    /** A record the undo adds (an opposite stock move): its values, not a restore. */
+    readonly added?: boolean;
     readonly changes: readonly UndoChangeView[];
   }[];
   /** Records changed after the operation that the undo overwrites (DIRECTRICES 3.6). */

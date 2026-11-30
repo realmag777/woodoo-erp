@@ -6,6 +6,7 @@ import {
   applyOperation,
   compatible,
   operationsFor,
+  operationSummary,
   roundUpToEnding,
   writtenField,
   zeroPriceReason,
@@ -223,5 +224,44 @@ describe("applying an operation", () => {
     ).toEqual({
       change: false,
     });
+  });
+});
+
+describe("operation summaries (user testing L)", () => {
+  const money = { key: "sale_price", type: "money", writable: true };
+  it("say what each operation did, so two operations on one field read differently", () => {
+    expect(
+      operationSummary({ op: "adjust", field: "sale_price", by: "percent", amount: 5 }, money),
+    ).toEqual({
+      key: "views.bulk.summaries.percent",
+      params: { sign: "+", amount: 5 },
+      fields: ["sale_price"],
+    });
+    expect(operationSummary({ op: "round", field: "sale_price", ending: "95" }, money)).toEqual({
+      key: "views.bulk.summaries.round",
+      params: { ending: "95" },
+      fields: ["sale_price"],
+    });
+    expect(
+      operationSummary({ op: "adjust", field: "sale_price", by: "amount", amount: -150 }, money),
+    ).toMatchObject({ key: "views.bulk.summaries.money", params: { sign: "−", amount: 1.5 } });
+    expect(operationSummary({ op: "adjust", field: "qty", by: "amount", amount: 2 })).toMatchObject(
+      { key: "views.bulk.summaries.amount", params: { sign: "+", amount: 2 } },
+    );
+    expect(operationSummary({ op: "set", field: "active", value: true }).key).toBe(
+      "views.bulk.summaries.set",
+    );
+    expect(operationSummary({ op: "copy", from: "cost", to: "sale_price" }).fields).toEqual([
+      "sale_price",
+    ]);
+    const long = "x".repeat(60);
+    const replaced = operationSummary({
+      op: "replace",
+      field: "name",
+      find: long,
+      replace: "y",
+      caseSensitive: false,
+    });
+    expect(String(replaced.params?.find)).toHaveLength(40);
   });
 });

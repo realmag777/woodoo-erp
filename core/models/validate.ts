@@ -66,6 +66,7 @@ const fieldSchema = z.discriminatedUnion("type", [
     min: z.number().int().min(0).optional(),
     max: z.number().int().min(1).max(100_000).optional(),
     format: z.enum(textFormats).optional(),
+    reference: fieldKey.optional(),
   }),
   z.strictObject({
     ...base,
@@ -179,6 +180,15 @@ const definitionSchema = z.strictObject({
     .custom<ModelDefinition["undoStrategy"]>((v) => typeof v === "function")
     .optional(),
   writeOrder: z.custom<ModelDefinition["writeOrder"]>((v) => typeof v === "function").optional(),
+  historyColumns: z
+    .record(
+      z.string().regex(identifierPattern),
+      z.union([
+        z.literal("hidden"),
+        z.strictObject({ label: i18nKey, format: z.enum(["text", "datetime"]) }),
+      ]),
+    )
+    .optional(),
   dataColumns: z
     .record(
       z.string().regex(identifierPattern),
@@ -258,6 +268,11 @@ function references(definition: ModelDefinition): string[] {
     check(`filters.${i}`, key, (f) => fieldTypes[f.type].operators.length > 0),
   );
   check("titleField", definition.titleField, (f) => f.type === "text" || f.type === "email");
+  for (const [key, field] of Object.entries(fields)) {
+    if (field.type === "text" && field.reference !== undefined) {
+      check(`fields.${key}.reference`, field.reference, (f) => f.type === "text" && !f.reference);
+    }
+  }
   if (definition.statusField)
     check("statusField", definition.statusField, (f) => f.type === "choice");
   if (definition.operations?.delete && !definition.softDelete) {

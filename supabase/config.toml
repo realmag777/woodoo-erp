@@ -168,12 +168,13 @@ site_url = "http://127.0.0.1:3300"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-# The password reset e-mail links to <origin>/reset-password (core/auth/flows.ts): dev server on
-# 3300, the production build used by the e2e "prod" project on 3301.
+# The password reset e-mail links to <origin>/reset-password (core/auth/flows.ts): the app on
+# 3300, the e2e dev server on 3310 and the production build of the e2e "prod" project on 3301.
 additional_redirect_urls = [
   "http://127.0.0.1:3300",
   "http://127.0.0.1:3300/reset-password",
   "http://127.0.0.1:3301/reset-password",
+  "http://127.0.0.1:3310/reset-password",
 ]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 # WooDoo: 10 minutes (DIRECTRICES 14.3). proxy.ts refreshes the session cookie when needed, and a

@@ -144,6 +144,8 @@ export const orderModel = defineModel({
     ],
   },
   search: ["number", "customer_name"],
+  // The number's parts are bookkeeping: history shows the number itself.
+  historyColumns: { number_seq: "hidden", number_year: "hidden", currency: "hidden" },
   filters: ["status", "customer", "quotation_date", "salesperson", "amount_total"],
   titleField: "number",
   statusField: "status",

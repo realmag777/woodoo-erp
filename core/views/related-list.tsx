@@ -12,10 +12,12 @@ import { searchParamsOf } from "@/core/data/query";
 import type { Engine } from "@/core/engine";
 import { FieldCell } from "@/core/fields/components/cells";
 import { fieldTypes, formatValue } from "@/core/fields/registry";
+import type { ResolvedField } from "@/core/fields/types";
 import { cn } from "@/core/lib/utils";
 import { buttonVariants } from "@/core/ui/button";
 
 import type { ViewContext } from "./format";
+import { ReferenceLink, referenceView } from "./reference";
 import { EmptyState, PermissionDenied } from "./states";
 
 const SHOWN = 25;
@@ -75,6 +77,11 @@ export async function RelatedList(props: RelatedListProps) {
       ? `${basePath}/new?${new URLSearchParams({ [field]: recordId })}`
       : null;
   const titleField = schema.field(schema.titleField);
+  const referenceCell = (column: ResolvedField, values: Readonly<Record<string, unknown>>) => {
+    const display = formatValue(column, values[column.key], formatContext);
+    const reference = referenceView(engine.models, column, values, display, context);
+    return reference ? <ReferenceLink reference={reference} /> : null;
+  };
 
   return (
     <section aria-labelledby={`related-${subject}`} className="flex min-w-0 flex-col gap-3">
@@ -131,12 +138,14 @@ export async function RelatedList(props: RelatedListProps) {
                     )}
                   >
                     <span className="sr-only">{context.label(column.label)}: </span>
-                    <FieldCell
-                      field={column}
-                      value={row.values[column.key]}
-                      display={formatValue(column, row.values[column.key], formatContext) || "—"}
-                      status={column.key === schema.statusField}
-                    />
+                    {referenceCell(column, row.values) ?? (
+                      <FieldCell
+                        field={column}
+                        value={row.values[column.key]}
+                        display={formatValue(column, row.values[column.key], formatContext) || "—"}
+                        status={column.key === schema.statusField}
+                      />
+                    )}
                   </span>
                 ))}
               </span>

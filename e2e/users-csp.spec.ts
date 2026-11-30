@@ -127,7 +127,7 @@ test("custom fields page: dialog, selects, switches and preview raise no CSP vio
   await page.goto("/settings/custom-fields");
   await page.getByRole("button", { name: c.add }).click();
   const dialog = page.getByRole("dialog", { name: c.form.createTitle });
-  await dialog.getByRole("textbox", { name: /^Etiqueta \(español\)/ }).fill("CSP");
+  await dialog.getByRole("textbox", { name: /^Etiqueta \(Español\)/ }).fill("CSP");
   await dialog.getByRole("combobox", { name: c.form.type }).click();
   await page.getByRole("option", { name: c.types.multichoice, exact: true }).click();
   await dialog.getByRole("switch", { name: c.form.searchable }).click();

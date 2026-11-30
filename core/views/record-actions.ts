@@ -6,6 +6,8 @@ import "server-only";
 
 import { z } from "zod";
 
+import { describeEntry } from "../audit/describe";
+import { describeModelOf } from "../audit/view";
 import { ChangeError } from "../changes";
 import type { FieldChange, UndoPreviewResult } from "../changes/types";
 import { describeDefinitionChanges } from "../custom-fields/describe";
@@ -14,7 +16,6 @@ import type { Actor } from "../db";
 import { DataError } from "../data/errors";
 import type { Engine } from "../engine";
 import { CoreError } from "../errors";
-import { formatValue } from "../fields/registry";
 import { unreadableRuleOf } from "../fields/check-input";
 import { parseInput, UNREADABLE } from "../fields/input";
 import type { ResolvedField } from "../fields/types";
@@ -267,54 +268,34 @@ export async function saveOwnRecordFromForm(
 
 // --- Undo ------------------------------------------------------------------------------------
 
-/** Field changes of a stored-column diff, labelled and formatted for people. */
+/**
+ * Field changes of a stored-column diff for people, as history shows them (core/audit/describe):
+ * labels, values in the active language, related records by their names (`relationTitles`),
+ * history columns labelled or hidden; fields the actor cannot see are counted, not shown.
+ */
 function describeChanges(
+  engine: Engine,
+  subject: string,
   schema: ModelSchema,
   changes: readonly FieldChange[],
-  context: ViewContext,
-  dataColumns: ModelDefinition["dataColumns"] = {},
+  context: ViewContext & { readonly relationTitles: ReadonlyMap<string, string> },
 ): UndoChangeView[] {
-  const byColumn = new Map(
-    schema.fields
-      .filter((field) => field.storage.kind === "column")
-      .map((field) => [(field.storage as { column: string }).column, field]),
-  );
-  const show = (field: ResolvedField | undefined, value: unknown) =>
-    field ? formatValue(field, value, context) || "—" : "—";
-  const views: UndoChangeView[] = [];
+  const before: Record<string, unknown> = {};
+  const after: Record<string, unknown> = {};
   for (const change of changes) {
-    if (change.field === "custom") {
-      const before = (change.before ?? {}) as Record<string, unknown>;
-      const after = (change.after ?? {}) as Record<string, unknown>;
-      for (const field of schema.custom) {
-        const key = (field.storage as { key: string }).key;
-        if (JSON.stringify(before[key] ?? null) === JSON.stringify(after[key] ?? null)) continue;
-        views.push({
-          field: context.label(field.label),
-          current: show(field, before[key]),
-          restored: show(field, after[key]),
-        });
-      }
-      continue;
-    }
-    const data = dataColumns[change.field];
-    if (data) {
-      views.push({
-        field: context.label(data.label),
-        current: data.describe(change.before, context) || "—",
-        restored: data.describe(change.after, context) || "—",
-      });
-      continue;
-    }
-    const field = byColumn.get(change.field);
-    // Columns the actor cannot see are counted but not shown by value.
-    views.push({
-      field: field ? context.label(field.label) : change.field,
-      current: show(field, change.before),
-      restored: show(field, change.after),
-    });
+    before[change.field] = change.before;
+    after[change.field] = change.after;
   }
-  return views;
+  const rows = describeEntry(
+    { action: "update", before, after, changedFields: changes.map((change) => change.field) },
+    describeModelOf(engine, subject, schema),
+    { ...context, deletedLabel: context.t("audit.deletedAt") },
+  );
+  return rows.map((row) => ({
+    field: row.label,
+    current: row.before || "—",
+    restored: row.after || "—",
+  }));
 }
 
 /** Label of a stored column or of a custom field (`custom.<key>`, core/changes/undo). */
@@ -322,10 +303,12 @@ function fieldLabel(
   schema: ModelSchema,
   name: string,
   context: ViewContext,
-  dataColumns: ModelDefinition["dataColumns"] = {},
+  definition: Pick<ModelDefinition, "dataColumns" | "historyColumns"> = {},
 ): string {
-  const data = dataColumns[name];
+  const data = definition.dataColumns?.[name];
   if (data) return context.label(data.label);
+  const history = definition.historyColumns?.[name];
+  if (history && history !== "hidden") return context.label(history.label);
   const field = name.startsWith("custom.")
     ? schema.custom.find(
         (candidate) =>
@@ -390,15 +373,26 @@ export async function previewUndoForView(
       continue;
     }
     const schema = await schemaOf(item.subject);
-    items.push({
-      title: item.title ?? context.label(schema.label.singular),
-      changes: describeChanges(
-        schema,
-        item.changes,
-        context,
-        engine.models.get(item.subject)?.dataColumns,
-      ),
+    // Related records by their names (a product, a customer), as the actor may read them.
+    const relationTitles = await engine.data.storedRelationTitles(actor, item.subject, [
+      Object.fromEntries(item.changes.map((change) => [change.field, change.before])),
+      Object.fromEntries(item.changes.map((change) => [change.field, change.after])),
+    ]);
+    const changes = describeChanges(engine, item.subject, schema, item.changes, {
+      ...context,
+      relationTitles,
     });
+    // A record the undo adds (the opposite of an append-only stock move): not a restore of
+    // earlier values, so it is shown as what it adds, field by field (user testing L).
+    items.push(
+      item.op === "create"
+        ? {
+            title: context.t("views.undo.added", { model: context.label(schema.label.singular) }),
+            added: true,
+            changes: changes.map((change) => ({ ...change, current: "" })),
+          }
+        : { title: item.title ?? context.label(schema.label.singular), changes },
+    );
   }
   const overwrites = [];
   for (const warning of preview.overwrites.slice(0, 10)) {
@@ -422,9 +416,9 @@ export async function previewUndoForView(
     const schema = await schemaOf(warning.subject);
     overwrites.push({
       title: warning.title ?? context.label(schema.label.singular),
-      fields: warning.fields.map((name) =>
-        fieldLabel(schema, name, context, engine.models.get(warning.subject)?.dataColumns),
-      ),
+      fields: warning.fields
+        .filter((name) => engine.models.get(warning.subject)?.historyColumns?.[name] !== "hidden")
+        .map((name) => fieldLabel(schema, name, context, engine.models.get(warning.subject))),
     });
   }
   const notes = [

@@ -127,8 +127,9 @@ test.describe("the bulk editor", () => {
     await page.getByRole("link", { name: b.toolbar.history }).click();
     await expect(page.getByRole("heading", { level: 1, name: b.history.title })).toBeVisible();
     const latest = page.locator(`tbody tr[data-operation="${rounding}"]`);
+    // What the operation did, not only which field (user testing L).
     await expect(latest).toContainText(
-      fill(b.summary, { fields: invEs.product.fields.sale_price }),
+      fill(b.summaries.round, { fields: invEs.product.fields.sale_price, ending: "99" }),
     );
     await expect(latest).toContainText(String(COUNT));
     await latest.getByRole("button", { name: b.history.undo }).click();

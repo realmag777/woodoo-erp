@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { auditCsvCells, auditCsvResponse } from "@/core/audit/csv";
+import { auditCsvCells, auditCsvResponse, ownFieldLabels } from "@/core/audit/csv";
 import { auditEntryView, auditHref, auditListView } from "@/core/audit/view";
 import { closeDb, type Actor } from "@/core/db";
 import { DataError } from "@/core/data/errors";
@@ -273,14 +273,15 @@ describe.skipIf(skipDb)("audit page service and view", () => {
     const [header, ...rows] = parseCsv(text);
     expect(header).toEqual(Object.values(es.audit.csv));
     expect(rows).toHaveLength(3);
-    // The fields column names only what the drawer would show (no bookkeeping columns).
+    // Spanish: separated by ";" (J05). The fields column names only what the drawer would show
+    // (no bookkeeping columns), by their labels.
+    expect(text.split("\r\n")[0]).toContain(";");
     const column = (name: string) => header?.indexOf(name) ?? -1;
     const saved = rows.find((row) => row[column(es.audit.csv.actor)] === "Prueba manager");
-    expect(saved?.[column(es.audit.csv.fields)]?.split("; ").sort()).toEqual([
-      "name",
-      "price",
-      "stage",
-    ]);
+    const label = (key: string) => context.label(model.definition.fields[key]?.label ?? key);
+    expect(saved?.[column(es.audit.csv.fields)]?.split(", ").sort()).toEqual(
+      ["name", "price", "stage"].map(label).sort(),
+    );
     expect(text).toContain(`"'=HYPERLINK(""http://x"",""a"")"`);
     expect(text).not.toMatch(/(^|,)"?=HYPERLINK/m);
 
@@ -289,6 +290,16 @@ describe.skipIf(skipDb)("audit page service and view", () => {
     const bad = await auditCsvResponse(engine, manager.actor, params("f[role][in]=admin"), context);
     expect(bad.status).toBe(400);
     expect(await bad.text()).not.toContain("select");
+  });
+
+  it("names a note's and a custom field's columns as the drawer does, without bookkeeping", () => {
+    expect(
+      ownFieldLabels("core.note", ["subject", "record_id", "body", "mentions"], context),
+    ).toEqual([es.timeline.note.text, es.timeline.note.mentions]);
+    expect(
+      ownFieldLabels("core.custom_field", ["subject", "key", "labels", "position"], context),
+    ).toEqual([es.customFields.columns.key, es.customFields.columns.labels]);
+    expect(ownFieldLabels("x.y", ["a"], context)).toEqual([]);
   });
 
   it("writes one CSV line per entry with labels in the active language", () => {
@@ -316,7 +327,8 @@ describe.skipIf(skipDb)("audit page service and view", () => {
       context,
     );
     expect(cells).toEqual([
-      "2026-11-25T10:00:00.000Z",
+      // Local wall time of the CSV format (UTC without a language: auditCsvCells' default).
+      "2026-11-25 10:00:00",
       es.audit.actorTypes.agent,
       "mi clave (de Ana)",
       "mi clave",
@@ -325,7 +337,7 @@ describe.skipIf(skipDb)("audit page service and view", () => {
       "",
       "r",
       es.audit.actions.delete,
-      "a; b",
+      "a, b",
     ]);
   });
 });

@@ -6,10 +6,12 @@
 import "server-only";
 
 import { withActor, type Actor, type Tx } from "../db";
+import { CUSTOM_FIELD_SUBJECT } from "../custom-fields/types";
 import type { ListQueryInput } from "../data/query";
 import { runQuery } from "../models/query";
 import type { ModelRegistry } from "../models/registry";
 import { can, requirePermission } from "../permissions/can";
+import { NOTE_SUBJECT } from "../timeline/types";
 
 import {
   auditCountSql,
@@ -88,6 +90,9 @@ export function titleColumnsOf(models: ModelRegistry): Record<string, string> {
     if (!definition || definition.expression || definition.visibleTo) continue;
     columns[model.subject] = definition.column ?? model.titleField;
   }
+  // Not models, but people name them too: a note by its text, a custom field by its key.
+  columns[NOTE_SUBJECT] = "body";
+  columns[CUSTOM_FIELD_SUBJECT] = "key";
   return columns;
 }
 

@@ -175,7 +175,8 @@ describe.skipIf(skipDb)("bulk editor (server)", () => {
     // The history shows it, undone, with its summary and count.
     const history = await bulkHistoryForView(engine, warehouse.actor, SUBJECT, 1, context);
     expect(history.rows.find((row) => row.id === applied.operationId)).toMatchObject({
-      summary: `Cambio masivo: ${invEs.product.fields.sale_price}`,
+      // What the operation did, not only which field (user testing L).
+      summary: `${invEs.product.fields.sale_price} +10 %`,
       records: 60,
       statusKey: "undone",
       undoable: false,

@@ -63,14 +63,16 @@ export async function searchContacts(
   const text = query.trim().slice(0, SEARCH_MAX);
   if (text === "") return [];
   const size = Math.max(1, Math.min(Math.trunc(limit) || 1, RESULTS_MAX));
-  const pattern = `%${escapeLike(text)}%`;
+  // Case- and accent-insensitive (app.search_text, core_search migration).
+  const pattern = escapeLike(text);
   const rows = await withActor(
     actor,
     (tx) => tx<{ id: string; kind: "company" | "person"; name: string; tax_id: string | null }[]>`
       select id::text, kind, name, tax_id
       from app.crm_contacts
       where deleted_at is null
-        and (name ilike ${pattern} or coalesce(tax_id, '') ilike ${pattern})
+        and (app.search_text(name) like '%' || app.search_text(${pattern}) || '%'
+          or app.search_text(coalesce(tax_id, '')) like '%' || app.search_text(${pattern}) || '%')
       order by name, id
       limit ${size}
     `,

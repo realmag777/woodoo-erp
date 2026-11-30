@@ -6,7 +6,9 @@ import { resolveBuiltinField } from "../models/registry";
 import { resolveCustomField } from "../models/resolver";
 
 import {
+  changedFieldLabels,
   describeEntry,
+  historyValue,
   isHiddenColumn,
   isSecretColumn,
   rawText,
@@ -235,5 +237,57 @@ describe("audit before → after", () => {
     expect(rawText(null)).toBe("");
     expect(rawText(5)).toBe("5");
     expect(rawText("x".repeat(300))).toHaveLength(200);
+  });
+});
+
+describe("history columns and names (user testing round 1, C03/J08/J11)", () => {
+  const withHistory: DescribeModel = {
+    ...model,
+    historyColumns: {
+      number_seq: "hidden",
+      issued_at: { label: "h.issuedAt", format: "datetime" },
+    },
+  };
+
+  it("hides bookkeeping columns, labels and formats the others, names related records", () => {
+    const rows = describeEntry(
+      {
+        action: "update",
+        before: { number_seq: null, issued_at: null, owner: "u-1" },
+        after: { number_seq: 7, issued_at: "2026-11-30T18:39:41.40483+00:00", owner: "u-2" },
+        changedFields: ["number_seq", "issued_at", "owner"],
+      },
+      withHistory,
+      {
+        ...context,
+        relationTitles: new Map([
+          ["u-1", "Ana"],
+          ["u-2", "Bruno"],
+        ]),
+      },
+    );
+    expect(rows.map((row) => row.name)).not.toContain("number_seq");
+    expect(rows.find((row) => row.name === "issued_at")).toMatchObject({
+      label: "«h.issuedAt»",
+      before: "",
+      after: "30 nov 2026, 19:39",
+      unknown: false,
+    });
+    expect(rows.find((row) => row.name === "owner")).toMatchObject({
+      before: "Ana",
+      after: "Bruno",
+    });
+  });
+
+  it("names changed columns by their labels in the CSV, leaving hidden ones out", () => {
+    expect(
+      changedFieldLabels(
+        ["name", "number_seq", "issued_at", "custom", "deleted_at", "mystery"],
+        withHistory,
+        { ...context, customLabel: "Campos personalizados" },
+      ),
+    ).toEqual(["«f.name»", "«h.issuedAt»", "Campos personalizados", "Eliminado el", "mystery"]);
+    expect(historyValue({ label: "x", format: "text" }, 5, context)).toBe("5");
+    expect(historyValue({ label: "x", format: "datetime" }, null, context)).toBe("");
   });
 });

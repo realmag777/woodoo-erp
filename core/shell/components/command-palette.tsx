@@ -196,7 +196,8 @@ export function CommandPalette({
           {status}
         </CommandStatus>
         <CommandEmpty>
-          {count === 0 && search.status !== "searching" ? t("empty") : null}
+          {/* Said once (C01): when the status line already says "no results", not again. */}
+          {count === 0 && search.status !== "searching" && status === "" ? t("empty") : null}
         </CommandEmpty>
         <CommandList>
           {(group: PaletteListGroup) => (

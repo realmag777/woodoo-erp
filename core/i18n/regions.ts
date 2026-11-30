@@ -64,3 +64,31 @@ export const ISO_CURRENCIES = [
 export function displayName(locale: Locale, type: "region" | "currency", code: string): string {
   return new Intl.DisplayNames([intlLocales[locale]], { type }).of(code) ?? code;
 }
+
+const countryCodes = new Set<string>(ISO_COUNTRIES);
+
+/** A country as people read it: an ISO code ("ES") by its name in `locale`, any other text as is. */
+export function countryName(value: string | null | undefined, locale: Locale): string {
+  const text = value?.trim() ?? "";
+  return countryCodes.has(text) ? displayName(locale, "region", text) : text;
+}
+
+/**
+ * An address snapshotted on a document ("street\npostal city\nprovince, ES") on one line, its
+ * parts joined with ", " and the country by its name: "…, Valencia, España" (the history of an
+ * issued invoice, as its PDF reads).
+ */
+export function snapshotAddressText(text: string, locale: Locale): string {
+  const lines = text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+  const last = lines.at(-1);
+  if (last === undefined) return "";
+  const comma = last.lastIndexOf(", ");
+  const tail =
+    comma < 0
+      ? countryName(last, locale)
+      : `${last.slice(0, comma).trim()}, ${countryName(last.slice(comma + 2), locale)}`;
+  return [...lines.slice(0, -1), tail].join(", ");
+}

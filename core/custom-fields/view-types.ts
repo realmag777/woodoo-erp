@@ -28,7 +28,7 @@ export interface CustomFieldRowView {
 
 export interface LanguageView {
   readonly code: string;
-  /** The language in its own language ("español", "English"). */
+  /** The language in its own language ("Español", "English"). */
   readonly name: string;
 }
 

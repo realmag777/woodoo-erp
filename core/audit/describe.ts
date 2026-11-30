@@ -7,7 +7,7 @@
 // marked, with its raw value.
 import { fieldTypes, formatValue, fromDb, type FormatContext } from "../fields/registry";
 import type { ResolvedField } from "../fields/types";
-import type { DataColumnDef } from "../models/types";
+import type { DataColumnDef, HistoryColumnDef } from "../models/types";
 import { CUSTOM_COLUMN } from "../records/values";
 
 import type { AuditAction } from "./query";
@@ -28,7 +28,22 @@ export interface DescribeModel {
   /** The model's active custom fields for this actor. */
   readonly custom: readonly ResolvedField[];
   readonly dataColumns?: Readonly<Record<string, DataColumnDef>>;
+  /** Other columns: labelled or hidden (the model's `historyColumns`). */
+  readonly historyColumns?: Readonly<Record<string, HistoryColumnDef>>;
   readonly idColumn: string;
+}
+
+/** A history column's value as people read it (an instant in their zone, else the text). */
+export function historyValue(
+  def: Exclude<HistoryColumnDef, "hidden">,
+  value: unknown,
+  context: Pick<FormatContext, "formatters">,
+): string {
+  if (value === null || value === undefined || value === "") return "";
+  if (def.format === "datetime" && typeof value === "string") {
+    return context.formatters.dateTime(value);
+  }
+  return rawText(value);
 }
 
 export interface DescribeContext extends FormatContext {
@@ -81,6 +96,38 @@ export function visibleChangedFields(
   return changed.filter(
     (column) => !hidden.has(column) && !isSecretColumn(column) && !hiddenFields.has(column),
   );
+}
+
+/**
+ * The changed columns of an entry as people name them (the CSV export), from
+ * visibleChangedFields: field labels, data and history column labels (hidden ones left out),
+ * `customLabel` for custom fields, `deletedLabel` for the soft-delete mark, else the column.
+ */
+export function changedFieldLabels(
+  columns: readonly string[],
+  model: DescribeModel | null,
+  context: Pick<FormatContext, "label"> & {
+    readonly deletedLabel: string;
+    readonly customLabel: string;
+  },
+): string[] {
+  const byColumn = new Map(
+    (model?.builtin ?? [])
+      .filter((field) => field.storage.kind === "column")
+      .map((field) => [(field.storage as { column: string }).column, field]),
+  );
+  return columns.flatMap((column) => {
+    const field = byColumn.get(column);
+    if (field) return [context.label(field.label)];
+    const data = model?.dataColumns?.[column];
+    if (data) return [context.label(data.label)];
+    const history = model?.historyColumns?.[column];
+    if (history === "hidden") return [];
+    if (history) return [context.label(history.label)];
+    if (column === CUSTOM_COLUMN) return [context.customLabel];
+    if (column === "deleted_at") return [context.deletedLabel];
+    return [column];
+  });
 }
 
 /** A value the model cannot format: as text, cut to a sensible length. */
@@ -204,6 +251,21 @@ export function describeEntry(
           label: context.label(data.label),
           before: before[column] === undefined ? "" : data.describe(before[column], context),
           after: after[column] === undefined ? "" : data.describe(after[column], context),
+          unknown: false,
+        },
+      });
+      continue;
+    }
+    const history = model?.historyColumns?.[column];
+    if (history === "hidden") continue;
+    if (history) {
+      known.push({
+        rank: 2500,
+        row: {
+          name: column,
+          label: context.label(history.label),
+          before: historyValue(history, before[column], context),
+          after: historyValue(history, after[column], context),
           unknown: false,
         },
       });

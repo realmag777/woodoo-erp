@@ -8,7 +8,7 @@ import "server-only";
 
 import { withActor, type Actor } from "../db";
 import type { Locale } from "../i18n/config";
-import { ISO_COUNTRIES, displayName } from "../i18n/regions";
+import { countryName } from "../i18n/regions";
 import { logger } from "../logger";
 import { readLogo } from "../settings/logo";
 
@@ -31,13 +31,7 @@ export function joined(parts: readonly (string | null | undefined)[], separator 
     .join(separator);
 }
 
-const countryCodes = new Set<string>(ISO_COUNTRIES);
-
-/** A country as people read it: an ISO code ("ES") by its name in `locale`, any other text as is. */
-export function countryName(value: string | null | undefined, locale: Locale): string {
-  const text = value?.trim() ?? "";
-  return countryCodes.has(text) ? displayName(locale, "region", text) : text;
-}
+export { countryName };
 
 export interface AddressParts {
   readonly street?: string | null;

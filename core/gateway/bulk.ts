@@ -9,7 +9,13 @@ import "server-only";
 
 import { z } from "zod";
 
-import { applyOperation, compatible, operationsFor, roundingEndings } from "../changes/bulk-ops";
+import {
+  applyOperation,
+  compatible,
+  operationsFor,
+  operationSummary,
+  roundingEndings,
+} from "../changes/bulk-ops";
 import type { BulkOperation } from "../changes/bulk-ops";
 import type { PreviewResult } from "../changes/types";
 import type { Actor } from "../db";
@@ -204,7 +210,8 @@ export async function previewBulk(
   const preview = await engine.changes.preview(actor, {
     subject: args.model,
     kind: "bulk",
-    summary: { key: "views.bulk.summary", fields: [target] },
+    // What the operation did ("Sale price +5 %"), field keys read in each viewer's language.
+    summary: operationSummary(operation, field),
     // Values computed from what the preview showed are never applied over a later write.
     unchangedOnly: true,
     items,

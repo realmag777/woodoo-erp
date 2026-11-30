@@ -112,6 +112,7 @@ export const lineModel = defineModel({
     ],
   },
   search: ["description"],
+  historyColumns: { position: "hidden" },
   filters: ["order", "product", "tax_rate"],
   titleField: "description",
   softDelete: true,

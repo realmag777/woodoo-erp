@@ -10,7 +10,9 @@ describe("formatters", () => {
   const en = createFormatters("en");
 
   it("formats money from integer cents per locale", () => {
-    expect(plain(es.money(123456))).toBe("1234,56 €");
+    // Thousands always grouped, also with four digits (user testing C13: "4.500,00 €").
+    expect(plain(es.money(123456))).toBe("1.234,56 €");
+    expect(plain(es.money(450000))).toBe("4.500,00 €");
     expect(plain(es.money(1234567))).toBe("12.345,67 €");
     expect(en.money(123456)).toBe("€1,234.56");
     expect(plain(es.money(-99))).toBe("-0,99 €");
@@ -40,7 +42,8 @@ describe("formatters", () => {
   });
 
   it("formats plain numbers", () => {
-    expect(es.number(1234.5)).toBe("1234,5");
+    expect(es.number(1234.5)).toBe("1.234,5");
+    expect(es.number(999.5)).toBe("999,5");
     expect(en.number(1234.5)).toBe("1,234.5");
   });
 });

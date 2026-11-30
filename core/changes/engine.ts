@@ -708,20 +708,23 @@ export function createChangeEngine({
             )),
           );
         } catch (error) {
+          // A database refusal as the typed error it means (a named guard, a missing link).
+          const refusal =
+            error instanceof BatchRefused ? error : translateWriteError(error, planned.subject);
           const reasons =
-            error instanceof BatchRefused
-              ? error.failed
+            refusal instanceof BatchRefused
+              ? refusal.failed
               : batch.map((item, index) => ({
                   index: offset + index,
                   id: item.op === "create" ? null : item.id,
                   // The refusal's own message when it has one (a guard named by its constraint,
                   // a field issue, a permission), so the caller can say why.
                   reason:
-                    error instanceof RecordError
-                      ? (error.issues[0]?.messageKey ?? error.messageKey)
-                      : error instanceof PermissionError
-                        ? error.messageKey
-                        : (constraintMessageKey(error) ?? batchFailedKey),
+                    refusal instanceof RecordError
+                      ? (refusal.issues[0]?.messageKey ?? refusal.messageKey)
+                      : refusal instanceof PermissionError
+                        ? refusal.messageKey
+                        : (constraintMessageKey(refusal) ?? batchFailedKey),
                 }));
           // The whole batch rolled back: every item in it failed.
           const listed = new Set(reasons.map((reason) => reason.index));

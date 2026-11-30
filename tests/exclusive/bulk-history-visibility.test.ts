@@ -154,14 +154,15 @@ describe.skipIf(skipDb)("field labels per viewer", () => {
     const price = await applied({ op: "adjust", field: "sale_price", by: "amount", amount: 100 });
     const cost = await applied({ op: "adjust", field: "cost", by: "amount", amount: 50 });
 
-    // The person who made them sees both labels.
-    expect(await summaryFor(warehouse, price)).toBe(`Cambio masivo: ${sale}`);
-    expect(await summaryFor(warehouse, cost)).toBe(`Cambio masivo: ${costLabel}`);
+    // The person who made them sees both labels, with what each operation did (amounts in euros;
+    // this test translator does not format numbers).
+    expect(await summaryFor(warehouse, price)).toBe(`${sale} +1`);
+    expect(await summaryFor(warehouse, cost)).toBe(`${costLabel} +0.5`);
 
     // A reader with `bulk` who does not write products sees no cost: not its label either.
-    expect(await summaryFor(reader, price)).toBe(`Cambio masivo: ${sale}`);
+    expect(await summaryFor(reader, price)).toBe(`${sale} +1`);
     const hidden = await summaryFor(reader, cost);
-    expect(hidden).toBe(`Cambio masivo: ${es.operations.summary.hiddenFields}`);
+    expect(hidden).toBe(`${es.operations.summary.hiddenFields} +0.5`);
     expect(hidden).not.toContain(costLabel);
   });
 
@@ -203,21 +204,22 @@ describe.skipIf(skipDb)("field labels per viewer", () => {
       }));
     };
 
-    // A manager (audit, and write on products) sees both columns of the two-field operation.
+    // A manager (audit, and write on products) sees both fields of the two-field operation, by
+    // their labels.
     const pair = (rows: { summary: string; fields: string }[]) =>
-      rows.find((row) => row.fields.split("; ").includes("sale_price") && row.summary !== "");
+      rows.find((row) => row.fields.split(", ").includes(sale) && row.summary !== "");
     const full = pair(await csvOf(manager));
-    expect(full?.fields.split("; ").sort()).toEqual(["cost", "sale_price"]);
+    expect(full?.fields.split(", ").sort()).toEqual([costLabel, sale].sort());
     expect(full?.summary).toBe(`Cambio masivo: ${sale}, ${costLabel}`);
 
     // The reader sees the price alone: no cost column, no cost label.
     const rows = await csvOf(reader);
     expect(rows.length).toBeGreaterThan(0);
-    expect(pair(rows)?.fields.split("; ")).toEqual(["sale_price"]);
+    expect(pair(rows)?.fields.split(", ")).toEqual([sale]);
     expect(pair(rows)?.summary).toBe(`Cambio masivo: ${sale}`);
     for (const row of rows) {
       expect(row.summary).not.toContain(costLabel);
-      expect(row.fields.split("; ")).not.toContain("cost");
+      expect(row.fields).not.toContain(costLabel);
     }
   });
 });

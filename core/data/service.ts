@@ -4,7 +4,7 @@
 import "server-only";
 
 import { withActor, type Actor, type Tx } from "../db";
-import { CSV_BOM, csvLine } from "../fields/csv";
+import { CSV_BOM, csvLine, defaultCsvFormat, type CsvFormat } from "../fields/csv";
 import {
   csvValue,
   filterCondition,
@@ -90,6 +90,8 @@ export interface TitleMatch {
 export interface CsvExport {
   /** Format context in the active locale (labels, yes/no, formatters). */
   readonly context: FormatContext;
+  /** Separator, decimal mark and time zone (the person's language); comma and dot by default. */
+  readonly format?: CsvFormat;
   /** Receives the file in chunks (header first). */
   readonly write: (chunk: string) => void | Promise<void>;
 }
@@ -128,6 +130,17 @@ export interface DataService {
    * admin reads profiles.
    */
   relationOptions(actor: Actor, subject: string): Promise<Map<string, RelationOption[]>>;
+  /**
+   * Titles of the records that stored rows point at through the model's relation fields, read
+   * as the actor under RLS (history: audit entries, timeline, undo previews show names, not
+   * ids). `rows` are as the database stores them: by column, custom fields under `custom`.
+   * Nothing (an empty map) when the actor may not read the model.
+   */
+  storedRelationTitles(
+    actor: Actor,
+    subject: string,
+    rows: readonly (Readonly<Record<string, unknown>> | null | undefined)[],
+  ): Promise<Map<string, string>>;
   /**
    * The records a bulk change selects (DIRECTRICES 13.1), read as the actor in one query: those
    * matching `query` (search and filters, "all matching the filter"), and/or those with `ids` (a
@@ -252,24 +265,33 @@ export function createDataService({ models, resolver }: DataServiceDeps): DataSe
     return schema;
   }
 
-  /** Titles of related records, read as the actor: a record they cannot see has no title. */
+  /**
+   * Titles of related records, read as the actor: a record they cannot see has no title. Relation
+   * fields point at their target; a reference field (`reference`) at the model its row names.
+   */
   async function relationTitles(
     tx: Tx,
     schema: ModelSchema,
-    rows: readonly RecordRow[],
+    rows: readonly Pick<RecordRow, "values">[],
   ): Promise<Map<string, string>> {
     const titles = new Map<string, string>();
+    const wanted = new Map<string, Set<string>>();
+    const want = (subject: unknown, id: unknown) => {
+      if (typeof subject !== "string" || typeof id !== "string" || !uuidPattern.test(id)) return;
+      wanted.set(subject, (wanted.get(subject) ?? new Set()).add(id));
+    };
     for (const field of schema.fields) {
-      if (field.type !== "relation") continue;
-      const ids = [
-        ...new Set(
-          rows
-            .map((row) => row.values[field.key])
-            .filter((v): v is string => typeof v === "string" && uuidPattern.test(v)),
-        ),
-      ];
-      const target = models.get(field.target);
-      if (ids.length === 0 || !target) continue;
+      for (const row of rows) {
+        if (field.type === "relation") want(field.target, row.values[field.key]);
+        else if (field.type === "text" && field.reference) {
+          want(row.values[field.reference], row.values[field.key]);
+        }
+      }
+    }
+    for (const [subject, set] of wanted) {
+      const ids = [...set];
+      const target = models.get(subject);
+      if (!target) continue;
       const titleField = models
         .builtinFields(target.subject)
         .find((f) => f.key === target.titleField);
@@ -416,6 +438,28 @@ export function createDataService({ models, resolver }: DataServiceDeps): DataSe
       });
     },
 
+    async storedRelationTitles(actor, subject, stored) {
+      let schema: ModelSchema;
+      try {
+        schema = await readableSchema(actor, subject);
+      } catch {
+        return new Map();
+      }
+      const relations = schema.fields.filter((field) => field.type === "relation");
+      const rows = stored.flatMap((row) => {
+        if (!row) return [];
+        const custom = (row.custom ?? {}) as Record<string, unknown>;
+        const values: Record<string, unknown> = {};
+        for (const field of relations) {
+          if (field.storage.kind === "column") values[field.key] = row[field.storage.column];
+          else if (field.storage.kind === "custom") values[field.key] = custom[field.storage.key];
+        }
+        return [{ values }];
+      });
+      if (rows.length === 0 || relations.length === 0) return new Map();
+      return withActor(actor, (tx) => relationTitles(tx, schema, rows));
+    },
+
     async relationOptions(actor, subject) {
       const schema = await readableSchema(actor, subject);
       const fields = schema.fields.filter(
@@ -482,7 +526,7 @@ export function createDataService({ models, resolver }: DataServiceDeps): DataSe
       };
     },
 
-    async exportCsv(actor, subject, input, { context, write }) {
+    async exportCsv(actor, subject, input, { context, write, format = defaultCsvFormat }) {
       const schema = await readableSchema(actor, subject);
       const query = resolveListQuery(schema, { ...input, page: 1 }, "strict");
       const fields = schema.fields;
@@ -492,6 +536,7 @@ export function createDataService({ models, resolver }: DataServiceDeps): DataSe
           csvLine(
             fields.map((field) => context.label(field.label)),
             fields.map(() => true),
+            format,
           ),
       );
       return withActor(actor, async (tx) => {
@@ -514,8 +559,9 @@ export function createDataService({ models, resolver }: DataServiceDeps): DataSe
           let chunk = "";
           for (const row of rows) {
             chunk += csvLine(
-              fields.map((field) => csvValue(field, row.values[field.key], batchContext)),
+              fields.map((field) => csvValue(field, row.values[field.key], batchContext, format)),
               textual,
+              format,
             );
           }
           written += rows.length;

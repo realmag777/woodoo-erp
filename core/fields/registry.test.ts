@@ -8,7 +8,7 @@ import { resolveBuiltinField } from "../models/registry";
 import type { ModelFieldDef } from "../models/types";
 import { allTypesDefinition } from "@/tests/fixtures/models/all-types";
 
-import { csvCell, csvLine, escapeFormula } from "./csv";
+import { csvCell, csvDateTime, csvFormatOf, csvLine, escapeFormula, oneLine } from "./csv";
 import {
   csvValue,
   fieldTypes,
@@ -18,6 +18,7 @@ import {
   jsonSchema,
   parseFilterValue,
   sameFieldValue,
+  phoneDigits,
   searchCondition,
   selectExpression,
   sortExpression,
@@ -84,13 +85,13 @@ describe("filters (parameterised SQL)", () => {
       filterCondition(f("name"), "contains", parsed.ok ? parsed.value : null),
     );
     expect(text).not.toContain("drop");
-    expect(text).toBe(`"t"."name" ilike '%' || $1::text || '%'`);
+    expect(text).toBe(`app.search_text("t"."name") like '%' || app.search_text($1::text) || '%'`);
     expect(values).toEqual([evil.replace(/%|_|\\/g, (c) => `\\${c}`)]);
   });
 
   it.each([
     ["name", "eq", ["Ana"], `lower("t"."name") = lower($1::text)`],
-    ["name", "starts", ["An"], `"t"."name" ilike $1::text || '%'`],
+    ["name", "starts", ["An"], `app.search_text("t"."name") like app.search_text($1::text) || '%'`],
     ["name", "empty", ["1"], `coalesce("t"."name", '') = ''`],
     ["qty", "gte", ["1.5"], `"t"."qty" >= $1::text::numeric`],
     ["price", "lt", ["12.5"], `"t"."price" < $1::text::bigint`],
@@ -170,14 +171,14 @@ describe("filters (parameterised SQL)", () => {
     );
     expect(values).toEqual(["size", '"s"', "size", '"m"']);
     expect(compile(filterCondition(customText, "contains", "M")).text).toBe(
-      `(("t"."custom" ->> $1::text)) ilike '%' || $2::text || '%'`,
+      `app.search_text((("t"."custom" ->> $1::text))) like '%' || app.search_text($2::text) || '%'`,
     );
   });
 
   it("builds a search over searchable fields and sort expressions where sortable", () => {
     const search = compile(searchCondition([f("name"), f("email")], "an%"));
     expect(search.text).toBe(
-      `("t"."name" ilike '%' || $1::text || '%' or "t"."email" ilike '%' || $2::text || '%')`,
+      `(app.search_text("t"."name") like '%' || app.search_text($1::text) || '%' or app.search_text("t"."email") like '%' || app.search_text($2::text) || '%')`,
     );
     expect(search.values).toEqual(["an\\%", "an\\%"]);
     expect(compile(searchCondition([], "x")).text).toBe("(false)");
@@ -227,8 +228,8 @@ describe("read values", () => {
 
 describe("formatting (DIRECTRICES 4.4)", () => {
   it.each([
-    ["price", 123456, "1234,56 €", "€1,234.56"],
-    ["qty", 1234.5, "1234,5", "1,234.5"],
+    ["price", 123456, "1.234,56 €", "€1,234.56"],
+    ["qty", 1234.5, "1.234,5", "1,234.5"],
     ["discount", 21, "21 %", "21%"],
     ["due", "2026-11-24", "24 nov 2026", "24 Nov 2026"],
     ["active", true, "Sí", "Yes"],
@@ -274,6 +275,18 @@ describe("CSV (DIRECTRICES 14.2)", () => {
     expect(csvCell('a,"b"\nc')).toBe('"a,""b""\nc"');
     expect(csvLine(["=1", "-5", "x"], [true, false, true])).toBe("'=1,-5,x\r\n");
     expect(csvLine(["=1"])).toBe("'=1\r\n");
+    // Spanish: ";" separates cells (a comma inside one needs no quotes, a ";" does); a line break
+    // inside a value is joined with ", " so every record is one line (J05).
+    const semicolon = { separator: ";" } as const;
+    expect(csvLine(["a,b", "c;d", "Calle 1\nValencia"], undefined, semicolon)).toBe(
+      'a,b;"c;d";Calle 1, Valencia\r\n',
+    );
+    expect(oneLine("\nPaseo 45 \r\n 46730 Gandía\n")).toBe("Paseo 45, 46730 Gandía");
+    expect(csvLine(["\n=1"], [true])).toBe("'=1\r\n");
+    expect(csvDateTime("2026-07-01T10:00:00Z", { timeZone: "Europe/Madrid" })).toBe(
+      "2026-07-01 12:00:00",
+    );
+    expect(csvDateTime("not a date", { timeZone: "UTC" })).toBe("not a date");
   });
 
   it("serialises values per type: numbers plain, labels for choices", () => {
@@ -282,9 +295,18 @@ describe("CSV (DIRECTRICES 14.2)", () => {
     expect(csvValue(f("qty"), 1.5, ctx)).toBe("1.5");
     expect(csvValue(f("due"), "2026-11-24", ctx)).toBe("2026-11-24");
     expect(csvValue(f("colors"), ["red", "green"], ctx)).toBe(
-      "[test.fixture.red]; [test.fixture.green]",
+      "[test.fixture.red], [test.fixture.green]",
     );
-    expect(csvValue(f("labels"), ["a", "b"], ctx)).toBe("a; b");
+    expect(csvValue(f("labels"), ["a", "b"], ctx)).toBe("a, b");
+    // The Spanish format: decimal comma, no grouping; instants as local wall time (J05).
+    const spanish = csvFormatOf("es", "Europe/Madrid");
+    expect(spanish).toEqual({ separator: ";", decimal: ",", timeZone: "Europe/Madrid" });
+    expect(csvFormatOf("en", "Europe/Madrid").separator).toBe(",");
+    expect(csvValue(f("price"), -123450, ctx, spanish)).toBe("-1234,50");
+    expect(csvValue(f("qty"), 1.5, ctx, spanish)).toBe("1,5");
+    expect(csvValue(f("seen_at"), "2026-11-30T18:55:34Z", ctx, spanish)).toBe(
+      "2026-11-30 19:55:34",
+    );
     expect(csvValue(f("active"), false, ctx)).toBe("No");
     expect(csvValue(f("name"), null, ctx)).toBe("");
     expect(fieldTypes.money.textual).toBe(false);
@@ -327,5 +349,27 @@ describe("JSON Schema", () => {
     });
     expect(jsonSchema(f("labels"))).toMatchObject({ type: "array", maxItems: 20 });
     expect(jsonSchema(customChoice)).toEqual({ type: ["string", "null"], enum: ["s", "m"] });
+  });
+});
+
+describe("search: accents, case and phone digits (user testing C01)", () => {
+  it("reads phone-like text as its digits, without the Spanish prefix", () => {
+    expect(phoneDigits("600 000 101")).toBe("600000101");
+    expect(phoneDigits("+34 600-000-101")).toBe("600000101");
+    expect(phoneDigits("0034 600 000 101")).toBe("600000101");
+    expect(phoneDigits("(96) 123 45 67")).toBe("961234567");
+    expect(phoneDigits("12345")).toBeNull();
+    expect(phoneDigits("Martinez")).toBeNull();
+    expect(phoneDigits("B46972311")).toBeNull();
+  });
+
+  it("adds a digits match for phone and tags fields only", () => {
+    const phones = { ...f("labels"), key: "phones" } as ResolvedField;
+    const search = compile(searchCondition([f("name"), phones], "600 000 101"));
+    expect(search.text).toContain(`app.search_digits((to_jsonb("t"."labels"))::text)`);
+    expect(search.text).not.toContain(`app.search_digits("t"."name")`);
+    expect(search.values).toContain("600000101");
+    // Plain text: no digits condition at all.
+    expect(compile(searchCondition([phones], "Martinez")).text).not.toContain("search_digits");
   });
 });

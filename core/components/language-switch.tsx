@@ -1,5 +1,5 @@
 // Language choice for guests (sign-in pages): one button per enabled language, each named in its
-// own language ("español", "English", docs/design.md 10). A plain form posting to a server
+// own language ("Español", "English", docs/design.md 10). A plain form posting to a server
 // action, so it works before JavaScript loads. Signed-in people use the shell's menu instead
 // (core/shell/components/preference-menus.tsx), which saves their profile.
 import { Languages } from "lucide-react";

@@ -6,6 +6,7 @@ import { getTranslations } from "next-intl/server";
 
 import { requireUser } from "@/core/auth/session";
 import { locales } from "@/core/i18n/config";
+import { ownLanguageName } from "@/core/i18n/names";
 import { SectionDenied, SectionHeader } from "@/core/settings/components/section-header";
 import { TaxRatesEditor } from "@/core/settings/components/tax-rates-editor";
 import { canChangeSettings, readSettings } from "@/core/settings/service";
@@ -37,7 +38,7 @@ export default async function TaxesPage() {
   const settings = await readSettings(actor);
   const languages = locales.map((code) => ({
     code,
-    name: new Intl.DisplayNames([code], { type: "language" }).of(code) ?? code,
+    name: ownLanguageName(code),
   }));
 
   return (

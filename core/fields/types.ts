@@ -81,6 +81,12 @@ export interface TextFieldDef extends BaseFieldDef {
    * stored normalised (upper case, no separators). Text fields only.
    */
   readonly format?: TextFormat;
+  /**
+   * The value is the id of a record of the model whose subject the sibling field `reference`
+   * holds (a stock move's source document): shown by that record's title, read as the actor,
+   * and in lists as "<model> <title>" linked to its page (core/views/reference.ts).
+   */
+  readonly reference?: string;
 }
 
 export interface NumberFieldDef extends BaseFieldDef {

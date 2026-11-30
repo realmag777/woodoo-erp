@@ -35,6 +35,7 @@
       "status": "Emisión",
       "paymentTerms": "Plazo de pago (días)",
       "issueDate": "Fecha de emisión",
+      "issuedAt": "Emitida el",
       "dueDate": "Vencimiento",
       "billTaxId": "NIF/CIF",
       "billAddress": "Dirección fiscal",

@@ -63,6 +63,17 @@ export function translateWriteError(error: unknown, subject: string): unknown {
   // RLS, a missing grant or a guard trigger (e.g. a write outside an operation).
   if (code === "42501") return new PermissionError("forbidden", { subject }, { cause: error });
   if (code === "23505") return new RecordError("conflict", { subject }, { cause: error });
+  // A link to a record that does not exist (or was never visible): said so, not a server error.
+  if (code === "23503") {
+    return new RecordError(
+      "invalid",
+      { subject },
+      {
+        cause: error,
+        issues: [{ field: "values", messageKey: "errors.records.missingReference" }],
+      },
+    );
+  }
   const named = constraintMessage(error);
   if (named) {
     return new RecordError(

@@ -68,6 +68,8 @@ P = Pablo, C = Carmen, J = Javier, R = Ross (numbers as in each report).
 | J17 | Phone invoice list: two dates without labels | Labels |
 | L | Choice field: option value not filled from the text | Value generated from the text, editable |
 | P | Phone search palette shows keyboard hints | Hidden on touch |
+| Testing (task B) | Stock moves list lost its filter by document type (source) | Filter back, with readable values ("Pedido", "Albarán", "Ajuste") |
+| Testing (task B) | Order timeline shows line entries raw if a role cannot read order lines | Leave out child entries the user cannot read |
 
 ## Later (ROADMAP / backlog)
 
@@ -87,3 +89,8 @@ reference (J15); demo history timestamps spread over the past days (J12).
 - J05: phones exported as `'+34…` — the formula-injection guard (a leading `+` is a formula in spreadsheets); kept.
 - L: rounding "to ,95" goes up to the next ,95 (2,90 +5 % → 3,05 → 3,95) — standard retail rounding; the preview
   shows both steps once the summaries are distinct (Task B).
+
+Added to task C from task B review: after confirming an order the sales role is offered "Deshacer" but the undo
+preview says "No tienes permiso" (offer undo only when the user may undo it); the order-confirmation undo preview
+shows "Tipo de documento de origen: sales.order", "Documento de origen: —" and "Se restaurarán 2 registros" for a
+compensating move (use the readable source and the "se añadirá" wording).

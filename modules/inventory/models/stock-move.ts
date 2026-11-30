@@ -61,7 +61,13 @@ export const stockMoveModel = defineModel({
     },
     reason: { type: "text", label: k("fields.reason"), required: true, max: 500 },
     source_subject: { type: "text", label: k("fields.sourceSubject"), max: 64 },
-    source_id: { type: "text", label: k("fields.sourceId"), max: 36 },
+    // The document by its name and link ("Pedido P2026-0016"), never its id (core reference).
+    source_id: {
+      type: "text",
+      label: k("fields.sourceId"),
+      max: 36,
+      reference: "source_subject",
+    },
     reverses_move: {
       type: "relation",
       label: k("fields.reverses"),
@@ -76,7 +82,7 @@ export const stockMoveModel = defineModel({
     },
   },
   list: {
-    columns: ["created_at", "product", "kind", "quantity", "reason", "source_subject"],
+    columns: ["created_at", "product", "kind", "quantity", "reason", "source_id"],
     defaultSort: { field: "created_at", direction: "desc" },
   },
   form: {
@@ -90,11 +96,11 @@ export const stockMoveModel = defineModel({
           ["created_at", "reverses_move"],
         ],
       },
-      { title: k("sections.source"), rows: [["source_subject", "source_id"]] },
+      { title: k("sections.source"), rows: [["source_id"]] },
     ],
   },
   search: ["reason"],
-  filters: ["product", "kind", "created_at", "source_subject"],
+  filters: ["product", "kind", "created_at"],
   titleField: "reason",
   statusField: "kind",
   softDelete: false,

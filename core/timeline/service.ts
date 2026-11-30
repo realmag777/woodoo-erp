@@ -29,9 +29,11 @@ import {
   type TimelineFilter,
 } from "./types";
 
-/** One audit entry of the record, as the timeline reads it. */
+/** One audit entry of the record (or of one of its child records), as the timeline reads it. */
 export interface TimelineChangeRow {
   readonly key: string;
+  /** Whose entry: the record's own subject, or a child's (an order line on its order). */
+  readonly subject: string;
   readonly at: string;
   readonly id: string;
   readonly operationId: string | null;
@@ -69,7 +71,7 @@ export interface TimelineData {
   readonly next: string | null;
   /** Names of the people the page shows (actors, authors, mentioned), by user id. */
   readonly people: ReadonlyMap<string, string>;
-  /** Columns the audit of this model never records (shown nowhere). */
+  /** Columns the audit of this model (and of its child models) never records (shown nowhere). */
   readonly excluded: readonly string[];
   /** The actor is an administrator in person (may delete any note). */
   readonly admin: boolean;
@@ -139,6 +141,7 @@ interface ChangeDbRow {
   actor_type: TimelineChangeRow["actorType"];
   user_id: string | null;
   key_name: string | null;
+  subject: string;
 }
 
 interface NoteDbRow {
@@ -222,7 +225,7 @@ export function createTimelineService(deps: TimelineServiceDeps): TimelineServic
             : await tx<ChangeDbRow[]>`
                 select id::text, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at, operation_id::text,
                   operation_kind, operation_status, operation_undone, action, before, after,
-                  changed_fields, actor_type, user_id::text, key_name
+                  changed_fields, actor_type, user_id::text, key_name, subject
                 from app.record_timeline_changes(
                   ${subject}, ${recordId}::uuid, ${cursor?.at ?? null}::timestamptz,
                   ${cursor?.key ?? null}, ${limit + 1}
@@ -252,7 +255,7 @@ export function createTimelineService(deps: TimelineServiceDeps): TimelineServic
         const excluded = await tx<{ columns: string[] }[]>`
           select coalesce(array_agg(distinct c), '{}') as columns
           from app.core_audited_tables t, unnest(t.excluded_columns) as c
-          where t.subject = ${subject}
+          where t.subject = ${subject} or t.parent_subject = ${subject}
         `;
         const [admin] = await tx<{ ok: boolean }[]>`select app.is_admin_person() as ok`;
         return { changes, notes, people, excluded: excluded[0]?.columns ?? [], admin: admin?.ok };
@@ -263,6 +266,7 @@ export function createTimelineService(deps: TimelineServiceDeps): TimelineServic
       const changeItems: TimelineItem[] = read.changes.map((row) => ({
         source: "change",
         key: auditKey(row.id),
+        subject: row.subject,
         at: row.at,
         id: row.id,
         operationId: row.operation_id,

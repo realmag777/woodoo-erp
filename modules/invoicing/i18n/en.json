@@ -35,6 +35,7 @@
       "status": "Issue",
       "paymentTerms": "Payment terms (days)",
       "issueDate": "Issue date",
+      "issuedAt": "Issued at",
       "dueDate": "Due date",
       "billTaxId": "Tax ID",
       "billAddress": "Billing address",

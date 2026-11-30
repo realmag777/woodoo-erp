@@ -195,6 +195,32 @@ describe("model registry", () => {
       issuesOf(named({ t_mod_rule: { messageKey: "t_mod.errors.rule", field: "nope" } })),
     ).toEqual(['constraintMessages.t_mod_rule: unknown field "nope"']);
   });
+
+  it("checks references (a record named by a sibling subject field) and history columns", () => {
+    const withFields = (fields: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({
+      ...fixture,
+      fields: { ...fixture.fields, ...fields },
+      ...extra,
+    });
+    const source = { type: "text", label: "t.fixture.name" };
+    expect(() =>
+      validateModelDefinition(
+        withFields(
+          { source_subject: source, source_id: { ...source, reference: "source_subject" } },
+          {
+            historyColumns: {
+              number_seq: "hidden",
+              issued_at: { label: "t.x", format: "datetime" },
+            },
+          },
+        ),
+      ),
+    ).not.toThrow();
+    expect(issuesOf(withFields({ source_id: { ...source, reference: "nope" } }))).toEqual([
+      'fields.source_id.reference: unknown field "nope"',
+    ]);
+    expect(issuesOf(withFields({}, { historyColumns: { number_seq: "shown" } }))).not.toEqual([]);
+  });
 });
 
 describe("schema resolver", () => {

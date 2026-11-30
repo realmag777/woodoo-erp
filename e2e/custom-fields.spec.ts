@@ -95,7 +95,7 @@ async function addField(
   await page.getByRole("button", { name: c.add }).click();
   const dialog = page.getByRole("dialog", { name: c.form.createTitle });
   await expect(dialog).toBeVisible();
-  await field(page, fill(c.form.label, { language: "español" })).fill(options.label);
+  await field(page, fill(c.form.label, { language: "Español" })).fill(options.label);
   const key = field(page, es.customFields.key);
   if (options.key) await key.fill(options.key);
   const chosenKey = await key.inputValue();
@@ -106,7 +106,7 @@ async function addField(
   for (const [index, [value, text]] of (options.choices ?? []).entries()) {
     if (index > 0) await dialog.getByRole("button", { name: c.form.addOption }).click();
     await field(page, fill(c.form.optionValue, { number: index + 1 })).fill(value);
-    await field(page, fill(c.form.optionLabel, { number: index + 1, language: "español" })).fill(
+    await field(page, fill(c.form.optionLabel, { number: index + 1, language: "Español" })).fill(
       text,
     );
   }
@@ -279,19 +279,19 @@ test.describe("as the admin", () => {
     const key = await addField(page, { label: `Código ${tag}` });
     await page.getByRole("button", { name: c.add }).click();
     const dialog = page.getByRole("dialog", { name: c.form.createTitle });
-    await field(page, fill(c.form.label, { language: "español" })).fill(`Otro ${tag}`);
+    await field(page, fill(c.form.label, { language: "Español" })).fill(`Otro ${tag}`);
     await field(page, c.key).fill(key);
     await dialog.getByRole("button", { name: c.form.review }).click();
     await expect(dialog.getByText(c.errors.keyTaken)).toBeVisible();
     await expect(field(page, c.key)).toHaveAttribute("aria-invalid", "true");
     await expect(field(page, c.key)).toBeFocused();
 
-    await field(page, fill(c.form.label, { language: "español" })).fill("");
+    await field(page, fill(c.form.label, { language: "Español" })).fill("");
     await field(page, fill(c.form.label, { language: "English" })).fill("Only English");
     await field(page, c.key).fill(`sin_es_${tag}`);
     await dialog.getByRole("button", { name: c.form.review }).click();
     await expect(dialog.getByText(c.errors.labelRequired)).toBeVisible();
-    await expect(field(page, fill(c.form.label, { language: "español" }))).toHaveAttribute(
+    await expect(field(page, fill(c.form.label, { language: "Español" }))).toHaveAttribute(
       "aria-invalid",
       "true",
     );

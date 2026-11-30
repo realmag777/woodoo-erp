@@ -51,7 +51,8 @@
       "conflict": "Another record already uses one of these values.",
       "stale": "Someone changed this record while you were editing it. Reload the page to see the changes, then make yours again.",
       "outboxWithoutTransaction": "The event \"{event}\" was emitted outside a write.",
-      "unsupported": "This kind of record does not support this action."
+      "unsupported": "This kind of record does not support this action.",
+      "missingReference": "A linked record does not exist or you cannot see it."
     },
     "changes": {
       "invalidChangeSet": "The requested changes are not valid: {issues}.",
@@ -466,6 +467,9 @@
       "title": "Undo changes",
       "loading": "Preparing the preview…",
       "description": "{count, plural, one {# record will get its previous values back.} other {# records will get their previous values back.}}",
+      "descriptionAdded": "{count, plural, one {Nothing is deleted: # opposite record will be added to offset the operation.} other {Nothing is deleted: # opposite records will be added to offset the operation.}}",
+      "added": "To be added: {model}",
+      "addedValue": "Value",
       "overwriteWarning": "Undo overwrites changes made after this operation.",
       "changedSince": "{count, plural, one {# record changed since:} other {# records changed since:}}",
       "field": "Field",
@@ -527,6 +531,15 @@
     },
     "bulk": {
       "summary": "Bulk change: {fields}",
+      "summaries": {
+        "set": "{fields}: value set",
+        "percent": "{fields} {sign}{amount, number}%",
+        "money": "{fields} {sign}{amount, number, ::currency/EUR}",
+        "amount": "{fields} {sign}{amount, number}",
+        "round": "{fields} rounded to .{ending}",
+        "copy": "{fields}: copied from another field",
+        "replace": "{fields}: “{find}” → “{replace}”"
+      },
       "nothing": "The operation would change no record of the selection.",
       "errors": {
         "field": "That field cannot be changed with this operation.",
@@ -1098,6 +1111,7 @@
     "unknownPerson": "Unknown person",
     "keyOf": "{key} (of {person})",
     "deletedAt": "Deleted on",
+    "customFields": "Custom fields",
     "columns": {
       "time": "Date",
       "actor": "Author",
@@ -1157,7 +1171,7 @@
       "notFoundText": "It does not exist or you do not have access to it."
     },
     "csv": {
-      "time": "Date (UTC)",
+      "time": "Date and time",
       "actorType": "Author type",
       "actor": "Author",
       "key": "Key",
@@ -1203,11 +1217,15 @@
       "restored": "Restored the record",
       "removed": "Removed the record",
       "undone": "Undid a change",
-      "note": "Added a note"
+      "note": "Added a note",
+      "childAdded": "Added {model}: {title}",
+      "childChanged": "Changed {model}: {title}",
+      "childRemoved": "Removed {model}: {title}"
     },
     "note": {
       "singular": "Note",
       "text": "Text",
+      "mentions": "Mentions",
       "edited": "edited",
       "menu": "Note actions",
       "edit": "Edit",

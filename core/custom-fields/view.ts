@@ -11,6 +11,7 @@ import type { FieldChange } from "../changes/types";
 import type { Actor } from "../db";
 import type { Engine } from "../engine";
 import { defaultLocale, locales } from "../i18n/config";
+import { ownLanguageName } from "../i18n/names";
 import { logger } from "../logger";
 import { can } from "../permissions/can";
 import { PermissionError } from "../permissions/errors";
@@ -37,9 +38,7 @@ import type {
 
 const log = logger.child({ area: "custom-fields" });
 
-function languageName(code: string): string {
-  return new Intl.DisplayNames([code], { type: "language" }).of(code) ?? code;
-}
+const languageName = ownLanguageName;
 
 function rowView(field: CustomFieldDefinition, context: ViewContext): CustomFieldRowView {
   return {

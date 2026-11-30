@@ -703,7 +703,7 @@ describe.skipIf(skipDb)("record timeline, notes, mentions and notifications", ()
       );
       expect(long).toEqual({
         status: "error",
-        message: "Escribe una nota de entre 1 y 5000 caracteres.",
+        message: "Escribe una nota de entre 1 y 5.000 caracteres.",
       });
       const saved = await createNote(
         engine,

@@ -183,7 +183,7 @@ test.describe("as the admin", () => {
     );
     // Escaped: a leading apostrophe, then quoted for its comma and quotes (DIRECTRICES 14.2).
     expect(csv).toContain(`"'=HYPERLINK(""http://x"",""${tag}"")"`);
-    expect(csv).not.toMatch(/(^|,)"?=HYPERLINK/m);
+    expect(csv).not.toMatch(/(^|[,;])"?=HYPERLINK/m);
     expect(csv).toContain(xss);
   });
 

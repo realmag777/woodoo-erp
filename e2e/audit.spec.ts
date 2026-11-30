@@ -200,7 +200,7 @@ test.describe("as the admin", () => {
     expect(rows.every((row) => row[a.csv.actorType] === a.actorTypes.system)).toBe(true);
     expect(rows.map((row) => row[a.csv.record])).toContain(`'=HYPERLINK("http://x","${tag}")`);
     expect(csv).toContain(`"'=HYPERLINK(""http://x"",""${tag}"")"`);
-    expect(csv).not.toMatch(/(^|,)"?=HYPERLINK/m);
+    expect(csv).not.toMatch(/(^|[,;])"?=HYPERLINK/m);
   });
 
   test("filters by date with the picker, keyboard only", async ({ page }) => {

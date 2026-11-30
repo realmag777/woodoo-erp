@@ -440,12 +440,12 @@ Layout:
 
 `npm run test:e2e` runs these Playwright projects in one go:
 
-| Project   | Server                                                        | Specs                                                                                                                 |
-| --------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `desktop` | `npm run dev` on `127.0.0.1:3300` (reused if already running) | every full flow in `e2e/`, 1280 px                                                                                    |
-| `mobile`  | same dev server, 360 px wide, touch                           | layout and smoke pass (`e2e/layout-smoke.spec.ts`) plus the tests tagged `@mobile`                                    |
-| `tablet`  | same dev server, 800 px wide, touch                           | layout and smoke pass plus the tests tagged `@tablet`                                                                 |
-| `prod`    | fresh `npm run build`, then `next start` on `127.0.0.1:3301`  | the `*-csp.spec.ts` specs, `e2e/security-headers.spec.ts`, `e2e/client-bundle.spec.ts`, the CRM board and forms flows |
+| Project   | Server                                                       | Specs                                                                                                                 |
+| --------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `desktop` | `next dev` on `127.0.0.1:3310` (reused if already running)   | every full flow in `e2e/`, 1280 px                                                                                    |
+| `mobile`  | same dev server, 360 px wide, touch                          | layout and smoke pass (`e2e/layout-smoke.spec.ts`) plus the tests tagged `@mobile`                                    |
+| `tablet`  | same dev server, 800 px wide, touch                          | layout and smoke pass plus the tests tagged `@tablet`                                                                 |
+| `prod`    | fresh `npm run build`, then `next start` on `127.0.0.1:3301` | the `*-csp.spec.ts` specs, `e2e/security-headers.spec.ts`, `e2e/client-bundle.spec.ts`, the CRM board and forms flows |
 
 Each project covers one thing. `desktop` runs every user flow end to end. `mobile` and `tablet`
 check that each main screen (dashboard, lists, a record, a form, Settings, the CRM board, My
@@ -458,7 +458,8 @@ headers against a production build.
 The `prod` project exists because `next dev` allows inline styles in the CSP and a production
 build does not, so only a build catches a library that injects `<style>` or inline scripts
 (`docs/design.md` section 4). Playwright starts both servers on every run, even with
-`--project`, and stops them at the end; port 3301 must be free. For a quick local run of the dev
+`--project`, and stops them at the end; port 3301 must be free. The dev server of the tests uses
+port 3310, never 3300: the app people use (and the demo preview) stays untouched by a test run. For a quick local run of the dev
 projects only, `E2E_SKIP_PROD=1` leaves out the production build. The auth tests sign in as the
 demo users (`npm run db:reset` first), read the password reset e-mail from Mailpit, and clear the
 sign-in rate-limit counters of the local machine before each sign-in.

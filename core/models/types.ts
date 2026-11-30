@@ -70,6 +70,10 @@ export interface DataColumnDef {
   describe(value: unknown, context: FormatContext): string;
 }
 
+/** A stored column that is not a field, in history: labelled and formatted, or hidden. */
+export type HistoryColumnDef =
+  "hidden" | { readonly label: string; readonly format: "text" | "datetime" };
+
 /** Where an image column's uploads live and how large they may be (DIRECTRICES 14.5). */
 export interface ImageColumnSpec {
   /** A private Storage bucket (no policy for anon or authenticated). */
@@ -149,6 +153,13 @@ export interface ModelDefinition {
   readonly recordPath?: string;
   /** Columns that are not fields (see DataColumnDef), by column name. */
   readonly dataColumns?: Readonly<Record<string, DataColumnDef>>;
+  /**
+   * Other stored columns as history shows them (record timeline, audit page and CSV, undo
+   * previews): a label (i18n key) and how the value reads, or `hidden` for bookkeeping people
+   * never need (a number's sequence parts, a line's position). A column named nowhere is shown
+   * by its key and marked unknown.
+   */
+  readonly historyColumns?: Readonly<Record<string, HistoryColumnDef>>;
   /**
    * Fields a person may change on their own record — the record whose id is their user id —
    * without write on the model: the record service's `saveOwn`, operation kind `profile_self`

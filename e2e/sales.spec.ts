@@ -37,7 +37,11 @@ const d = salesEs.deliveries;
 const tag = runTag();
 
 const money = (cents: number) =>
-  new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(cents / 100);
+  new Intl.NumberFormat("es-ES", {
+    style: "currency",
+    currency: "EUR",
+    useGrouping: "always",
+  }).format(cents / 100);
 const fill = (text: string, values: Record<string, string | number>) =>
   Object.entries(values).reduce(
     (out, [name, value]) => out.replace(`{${name}}`, String(value)),

@@ -9,6 +9,8 @@
 // due date when read; a rectifying invoice (`kind`) corrects an issued one, which becomes
 // cancelled once rectified to zero. Round 1: partly paid and refund due states, drafts not owed,
 // several (partial) rectifying invoices, tax per rate (`tax_rounding`, set by the database).
+import { defaultLocale } from "@/core/i18n/config";
+import { snapshotAddressText } from "@/core/i18n/regions";
 import { defineModel } from "@/core/models/define";
 import type { DataColumnDef } from "@/core/models/types";
 import type { UndoStrategy } from "@/core/records";
@@ -24,11 +26,17 @@ export const INVOICE_PATH = "/invoicing/invoices";
  * A tax-data snapshot column set by the database at issue (the customer's name, the company's
  * data): not a field, never written through the app (refused), named in the record's history.
  */
-const snapshot = (label: string): DataColumnDef => ({
+const snapshot = (label: string, address = false): DataColumnDef => ({
   label: k(`fields.${label}`),
   json: false,
   parse: () => ({ ok: false, issues: [{ field: label, messageKey: "validation.notWritable" }] }),
-  describe: (value) => (typeof value === "string" ? value : ""),
+  // An address on one line with the country by its name ("…, Valencia, España"), as the PDF.
+  describe: (value, context) =>
+    typeof value !== "string"
+      ? ""
+      : address
+        ? snapshotAddressText(value, context.locale ?? defaultLocale)
+        : value,
 });
 
 const tones = {
@@ -223,13 +231,22 @@ export const invoiceModel = defineModel({
   paletteSearch: true,
   lockedReason: (record) => invoiceLockedReason(record.values.status),
   undoStrategy: invoiceUndoStrategy,
+  // Bookkeeping of the number and the issue, as history shows it (the number itself is a field).
+  historyColumns: {
+    issued_at: { label: k("fields.issuedAt"), format: "datetime" },
+    number_seq: "hidden",
+    number_year: "hidden",
+    series: "hidden",
+    currency: "hidden",
+    tax_rounding: "hidden",
+  },
   // The issue's snapshot columns that are not fields, so the history names them.
   dataColumns: {
     bill_name: snapshot("billName"),
     company_name: snapshot("companyName"),
     company_legal_name: snapshot("companyLegalName"),
     company_tax_id: snapshot("companyTaxId"),
-    company_address: snapshot("companyAddress"),
+    company_address: snapshot("companyAddress", true),
   },
   constraintMessages: {
     invoicing_invoices_locked: { messageKey: "invoicing.locks.issued" },

@@ -7,6 +7,7 @@ import type { Actor } from "../db";
 import { DataError } from "../data/errors";
 import { listInputFromSearchParams } from "../data/query";
 import type { Engine } from "../engine";
+import { csvFormatOf } from "../fields/csv";
 import { logger } from "../logger";
 import { parseModelSubject } from "../models/subject";
 import { PermissionError } from "../permissions/errors";
@@ -48,6 +49,7 @@ export async function csvExportResponse(
     (write) =>
       engine.data.exportCsv(actor, subject, listInputFromSearchParams(params), {
         context,
+        format: csvFormatOf(context.locale, context.timeZone),
         write,
       }),
     (error) => exportError(error, context, subject),

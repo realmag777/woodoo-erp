@@ -120,6 +120,7 @@ export const invoiceLineModel = defineModel({
     ],
   },
   search: ["description"],
+  historyColumns: { position: "hidden" },
   filters: ["invoice", "product", "tax_rate"],
   titleField: "description",
   softDelete: true,

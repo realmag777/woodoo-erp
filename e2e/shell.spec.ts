@@ -176,7 +176,11 @@ test("opens the palette with Ctrl+K and Meta+K, finds a user, switches to dark a
   await page.keyboard.type("z");
   await expect(palette(page).getByText(sh.palette.minChars.replace("{min}", "2"))).toBeVisible();
   await page.keyboard.type("qxw");
-  await expect(palette(page).getByText(sh.palette.empty)).toBeVisible();
+  // "No results" said once (user testing C01): the live status, not a second empty message.
+  await expect(
+    palette(page).getByText(sh.palette.results.replace(/{count, plural, =0 {([^}]*)}.*$/, "$1")),
+  ).toBeVisible();
+  await expect(palette(page).getByText(sh.palette.empty)).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(palette(page)).toBeHidden();
 });
@@ -323,7 +327,7 @@ test("keeps the language in the profile, and the guest's choice in a cookie", as
       .click();
     await page.getByRole("menuitem", { name: en.shell.user.signOut }).click();
     await expect(page.getByRole("heading", { name: en.auth.login.title })).toBeVisible();
-    await page.getByRole("button", { name: "español" }).click();
+    await page.getByRole("button", { name: "Español" }).click();
     await expect(page.getByRole("heading", { name: es.auth.login.title })).toBeVisible();
     await page.reload();
     await expect(page.getByRole("heading", { name: es.auth.login.title })).toBeVisible();

@@ -490,7 +490,7 @@ Overlay behind dialogs/drawers: `oklch(0 0 0 / 0.4)` light, `oklch(0 0 0 / 0.6)`
   - Percent: `21 %` (es), `21%` (en) via `style: "percent"`.
   - Dates: tables `dateStyle: "medium"` (`23 nov 2026`); forms use the date picker; timeline uses `Intl.RelativeTimeFormat` ("hace 5 min") with the absolute date in `<time dateTime>` and a tooltip. Stored UTC, shown in the company time zone (default `Europe/Madrid`). Server and client format with the same locale and time zone (no hydration mismatch).
   - Number input accepts the locale's decimal separator (`12,50` in es) through Base UI NumberField.
-- Language switch lists each enabled language in its own language (`Intl.DisplayNames([code], {type: "language"})` → "español", "English"), not translated names.
+- Language switch lists each enabled language in its own language (`Intl.DisplayNames([code], {type: "language"})` → "español", capitalised to "Español", "English"), not translated names.
 
 ## 11. Layouts
 
@@ -582,7 +582,8 @@ Mobile (360 px)
 - Sort: click header cycles asc → desc → none; `aria-sort` on the header; on mobile a Sort select in the filter drawer.
 - Pagination: 25 (default), 50, 100; "1–25 of 312"; total count from the server.
 - Row click opens the record (whole row is a link on mobile; on desktop the identity cell is the link, so cells stay selectable).
-- Export CSV: button downloads the current filter and sort (all pages), values escaped per 14.2.
+- Export CSV: button downloads the current filter and sort (all pages), values escaped per 14.2. UTF-8 with BOM, in the spreadsheet conventions of the person's language: Spanish uses `;` between cells and the decimal comma, English `,` and the dot; a line break inside a value is written as ", "; instants as local time ("2026-11-30 19:55:34").
+- Search (lists, palette, lookups, REST/MCP `q`, "contains" filters) ignores case and accents ("Martinez" finds "Martínez"); phone numbers are found by their digits, with or without spaces and +34.
 
 ### 11.3 Record page
 

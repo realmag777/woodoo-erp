@@ -204,12 +204,25 @@ async function schemaOf(
   return found;
 }
 
-function subjectLabel(subject: string, schema: ModelSchema | null, context: ViewContext): string {
+/** A model's name; a note and a custom field by their own names; else the subject. */
+export function subjectLabel(
+  subject: string,
+  schema: ModelSchema | null,
+  context: ViewContext,
+): string {
   if (schema) return context.label(schema.label.singular);
   if (subject === CUSTOM_FIELD_SUBJECT) return context.t("customFields.singular");
   if (subject === NOTE_SUBJECT) return context.t("timeline.note.singular");
   return subject;
 }
+
+/** A record's name on one line and short (a note is named by the start of its text). */
+export function recordName(title: string): string {
+  const line = title.replace(/\s+/g, " ").trim();
+  return line.length > RECORD_NAME_MAX ? `${line.slice(0, RECORD_NAME_MAX - 1)}…` : line;
+}
+
+const RECORD_NAME_MAX = 80;
 
 async function rowView(
   row: AuditRow,
@@ -227,7 +240,7 @@ async function rowView(
     actor: actorText(row, people, context),
     summary: summaryText(row, context, summaryFieldLabels(schema, context)),
     subjectLabel: subjectLabel(row.subject, schema, context),
-    record: row.title ?? row.recordId,
+    record: row.title ? recordName(row.title) : row.recordId,
     // A deleted record has no page to open.
     recordHref:
       readable && schema?.recordPath && row.action !== "delete"
@@ -320,6 +333,7 @@ export function describeModelOf(
     visible: new Set(schema.fields.map((field) => field.key)),
     custom: schema.custom,
     ...(definition.dataColumns ? { dataColumns: definition.dataColumns } : {}),
+    ...(definition.historyColumns ? { historyColumns: definition.historyColumns } : {}),
     idColumn: schema.idColumn,
   };
 }
@@ -379,6 +393,10 @@ export async function auditEntryView(
     can(actor, "undo", "write"),
   ]);
   const schema = await schemaOf(engine, actor, entry.subject, new Map());
+  // Related records by their names (a customer, a product), as the actor may read them.
+  const relationTitles = schema
+    ? await engine.data.storedRelationTitles(actor, entry.subject, [entry.before, entry.after])
+    : new Map<string, string>();
   const changes =
     entry.subject === CUSTOM_FIELD_SUBJECT
       ? definitionChanges(entry, context)
@@ -387,7 +405,7 @@ export async function auditEntryView(
         : describeEntry(
             entry,
             describeModelOf(engine, entry.subject, schema),
-            { ...context, deletedLabel: context.t("audit.deletedAt") },
+            { ...context, relationTitles, deletedLabel: context.t("audit.deletedAt") },
             excluded,
           );
   return {

@@ -6,6 +6,7 @@ import { getTranslations } from "next-intl/server";
 
 import { requireUser } from "@/core/auth/session";
 import { locales } from "@/core/i18n/config";
+import { ownLanguageName } from "@/core/i18n/names";
 import { SectionDenied, SectionHeader } from "@/core/settings/components/section-header";
 import { SETTINGS_SUBJECT } from "@/core/settings/model";
 import { canChangeSettings, readSettings } from "@/core/settings/service";
@@ -18,9 +19,7 @@ import { applyUndoAction, previewUndoAction, saveRecordAction } from "@/app/_ser
 
 export const instant = false;
 
-function ownName(locale: string): string {
-  return new Intl.DisplayNames([locale], { type: "language" }).of(locale) ?? locale;
-}
+const ownName = ownLanguageName;
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations();

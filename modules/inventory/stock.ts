@@ -182,11 +182,14 @@ export async function searchProducts(
   const text = typeof query === "string" ? query.trim().slice(0, 100) : "";
   if (text === "") return [];
   const max = Math.min(Math.max(Math.trunc(limit) || 10, 1), 20);
-  const pattern = `%${text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+  // Case- and accent-insensitive (app.search_text, core_search migration).
+  const pattern = text.replace(/[\\%_]/g, (char) => `\\${char}`);
   return withActor(actor, async (tx) => {
     const rows = await tx<{ id: string }[]>`
       select id::text from app.inventory_products
-      where deleted_at is null and active and (sku ilike ${pattern} or name ilike ${pattern})
+      where deleted_at is null and active
+        and (app.search_text(sku) like '%' || app.search_text(${pattern}) || '%'
+          or app.search_text(name) like '%' || app.search_text(${pattern}) || '%')
       order by name, id
       limit ${max}
     `;

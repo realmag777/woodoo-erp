@@ -219,13 +219,15 @@ function titleExpression(context: AuditSqlContext): Fragment {
 export function auditConditions(query: AuditQuery, context: AuditSqlContext): Fragment {
   const conditions: Fragment[] = [];
   if (query.q !== "") {
+    // Case- and accent-insensitive, like every search (app.search_text, core_search migration).
     const pattern = escapeLike(query.q);
-    const like = sql`'%' || ${pattern}::text || '%'`;
+    const like = sql`'%' || app.search_text(${pattern}::text) || '%'`;
     conditions.push(sql`(a.subject ilike ${like}
-      or a.key_name ilike ${like}
+      or app.search_text(a.key_name) like ${like}
       or a.record_id::text ilike ${like}
-      or ${titleExpression(context)} ilike ${like}
-      or a.user_id in (select p.user_id from app.audit_people() p where p.display_name ilike ${like}))`);
+      or app.search_text(${titleExpression(context)}) like ${like}
+      or a.user_id in (select p.user_id from app.audit_people() p
+        where app.search_text(p.display_name) like ${like}))`);
   }
   if (query.users.length > 0) {
     conditions.push(sql`a.user_id = any(${textArray(query.users)}::uuid[])`);

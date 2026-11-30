@@ -2,7 +2,10 @@ import { defineConfig, devices } from "@playwright/test";
 
 import { guestSpanish } from "./e2e/helpers/guest-language";
 
-const devURL = "http://127.0.0.1:3300";
+// The tests' own dev server: 3300 is where people (and the demo preview) use the app, so a test
+// run never reuses or needs that server, and never changes what is open there.
+const devPort = 3310;
+const devURL = `http://127.0.0.1:${devPort}`;
 // Production build for the CSP checks: `next dev` allows inline styles, a build does not
 // (docs/design.md section 4.2), so only a build catches a library that injects <style>.
 const prodURL = "http://127.0.0.1:3301";
@@ -37,7 +40,7 @@ const layoutSmokeSpec = "layout-smoke.spec.ts";
 const imageUploadsSpec = "image-uploads.spec.ts";
 
 const devServer = {
-  command: "npm run dev",
+  command: `npx --no-install next dev -H 127.0.0.1 -p ${devPort}`,
   url: devURL,
   reuseExistingServer: true,
   timeout: 300_000, // first dev compile can be slow
@@ -137,6 +140,8 @@ export default defineConfig({
         // depend on timing that differs from next dev.
         "forms.spec.ts",
         imageUploadsSpec,
+        // A database guard's refusal through REST: the build is where it once became a 500.
+        "rest-errors.spec.ts",
       ],
       use: { ...desktop, baseURL: prodURL },
     },

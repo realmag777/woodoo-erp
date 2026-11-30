@@ -6,7 +6,7 @@
 // whether the entry's operation may be undone or the note edited or deleted.
 import "server-only";
 
-import { actorText, describeModelOf, undoAvailable } from "../audit/view";
+import { actorText, describeModelOf, recordName, undoAvailable } from "../audit/view";
 import { describeEntry, type DescribeModel } from "../audit/describe";
 import type { Actor } from "../db";
 import type { Engine } from "../engine";
@@ -76,31 +76,69 @@ function statusColumnOf(schema: ModelSchema): string | null {
   return field && field.storage.kind === "column" ? field.storage.column : null;
 }
 
+/** How the entries of one subject (the record's, or a child's) are described. */
+export interface SubjectDescriber {
+  readonly model: DescribeModel | null;
+  /** Related records by their names, as the actor may read them. */
+  readonly relationTitles: ReadonlyMap<string, string>;
+  /** The model's name (a child entry says "Order line …"). */
+  readonly label: string;
+  /** The column naming one of its records (a line's description), or null. */
+  readonly titleColumn: string | null;
+}
+
+/** What happened to a child record (an order line) in words: added, removed or changed. */
+export function childSummaryKey(
+  row: Pick<TimelineChangeRow, "action" | "changedFields" | "after">,
+): string {
+  if (row.action === "insert") return "timeline.summary.childAdded";
+  if (
+    row.action === "delete" ||
+    (row.changedFields.includes("deleted_at") && row.after?.deleted_at)
+  ) {
+    return "timeline.summary.childRemoved";
+  }
+  return "timeline.summary.childChanged";
+}
+
 function changeView(
   row: TimelineChangeRow,
   data: TimelineData,
-  model: DescribeModel | null,
+  describer: SubjectDescriber,
+  child: boolean,
   statusColumn: string | null,
   actor: Actor,
   mayUndo: boolean,
   context: ViewContext,
 ): Omit<TimelineEntryView, "key" | "at" | "exact"> {
-  const summaryKey = changeSummaryKey(row, statusColumn);
-  // A creation is the record itself (its fields are on the page); a delete or restore says so.
+  // A creation is the record itself (its fields are on the page), as is an added child (its
+  // summary names it); a delete or restore says so.
   const rows =
     row.action === "insert"
       ? []
       : describeEntry(
           row,
-          model,
-          { ...context, deletedLabel: context.t("audit.deletedAt") },
+          describer.model,
+          {
+            ...context,
+            relationTitles: describer.relationTitles,
+            deletedLabel: context.t("audit.deletedAt"),
+          },
           data.excluded,
         ).filter((change) => change.name !== "deleted_at");
+  const values = row.after ?? row.before ?? {};
+  const title = describer.titleColumn ? values[describer.titleColumn] : null;
+  const summary = child
+    ? context.t(childSummaryKey(row), {
+        model: describer.label,
+        title: typeof title === "string" && title !== "" ? recordName(title) : "—",
+      })
+    : context.t(changeSummaryKey(row, statusColumn));
   return {
     kind: "change",
     actorType: row.actorType,
     actor: actorText(row, data.people, context),
-    summary: context.t(summaryKey),
+    summary,
     changes: rows.map((change) => ({
       label: change.label,
       before: change.before,
@@ -154,6 +192,53 @@ function noteView(
   };
 }
 
+function lowerFirst(text: string): string {
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
+/** Per subject of the page's change entries: its model, label, title column and related names. */
+async function subjectDescribers(
+  engine: Engine,
+  actor: Actor,
+  subject: string,
+  schema: ModelSchema,
+  data: TimelineData,
+  context: ViewContext,
+): Promise<Map<string, SubjectDescriber>> {
+  const bySubject = new Map<string, TimelineChangeRow[]>([[subject, []]]);
+  for (const item of data.items) {
+    if (item.source !== "change") continue;
+    const rows = bySubject.get(item.subject) ?? [];
+    rows.push(item);
+    bySubject.set(item.subject, rows);
+  }
+  const describers = new Map<string, SubjectDescriber>();
+  for (const [entrySubject, rows] of bySubject) {
+    const entrySchema =
+      entrySubject === subject
+        ? schema
+        : await engine.resolver.getModelSchema(entrySubject, actor).catch(() => null);
+    const definition = engine.models.get(entrySubject);
+    const titleField = definition?.fields[definition.titleField];
+    const titles = entrySchema
+      ? await engine.data.storedRelationTitles(
+          actor,
+          entrySubject,
+          rows.flatMap((row) => [row.before, row.after]),
+        )
+      : new Map<string, string>();
+    describers.set(entrySubject, {
+      model: describeModelOf(engine, entrySubject, entrySchema),
+      relationTitles: titles,
+      // Mid-sentence ("Added order line: …"): the label with a lower-case first letter.
+      label: entrySchema ? lowerFirst(context.label(entrySchema.label.singular)) : entrySubject,
+      titleColumn:
+        titleField && !titleField.expression ? (titleField.column ?? definition.titleField) : null,
+    });
+  }
+  return describers;
+}
+
 /** One page of the timeline for the browser. */
 export async function timelinePageView(
   engine: Engine,
@@ -172,8 +257,8 @@ export async function timelinePageView(
     engine.resolver.getModelSchema(input.subject, actor),
     can(actor, "undo", "write"),
   ]);
-  const model = describeModelOf(engine, input.subject, schema);
   const statusColumn = statusColumnOf(schema);
+  const describers = await subjectDescribers(engine, actor, input.subject, schema, data, context);
 
   const entries = data.items.flatMap((item: TimelineItem): TimelineEntryView[] => {
     const base = {
@@ -182,7 +267,14 @@ export async function timelinePageView(
       exact: context.formatters.dateTime(item.at),
     };
     if (item.source === "change") {
-      return [{ ...base, ...changeView(item, data, model, statusColumn, actor, mayUndo, context) }];
+      const describer = describers.get(item.subject) as SubjectDescriber;
+      const child = item.subject !== input.subject;
+      return [
+        {
+          ...base,
+          ...changeView(item, data, describer, child, statusColumn, actor, mayUndo, context),
+        },
+      ];
     }
     if (item.source === "note") return [{ ...base, ...noteView(item, data, actor, now, context) }];
     // A module entry without a translation is left out rather than shown as a key (4.1).

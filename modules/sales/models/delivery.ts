@@ -74,6 +74,8 @@ export const deliveryModel = defineModel({
     ],
   },
   search: ["number", "customer_name"],
+  // The number's parts are bookkeeping: history shows the number itself.
+  historyColumns: { number_seq: "hidden", number_year: "hidden" },
   filters: ["status", "order", "created_at", "validated_at"],
   titleField: "number",
   statusField: "status",

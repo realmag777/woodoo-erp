@@ -62,7 +62,7 @@ export const contactModel = defineModel({
       { title: k("sections.more"), rows: [["tags"], ["notes"]] },
     ],
   },
-  search: ["name", "tax_id", "city"],
+  search: ["name", "tax_id", "city", "phones"],
   filters: ["kind", "company", "tags", "city", "owner"],
   titleField: "name",
   softDelete: true,

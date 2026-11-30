@@ -102,8 +102,8 @@
       "kind": "Type",
       "quantity": "Quantity",
       "reason": "Reason",
-      "sourceSubject": "Source document",
-      "sourceId": "Document id",
+      "sourceSubject": "Source document type",
+      "sourceId": "Source document",
       "reverses": "Reverses move",
       "createdAt": "Date"
     },
@@ -118,6 +118,10 @@
       "move": "Move",
       "source": "Source"
     }
+  },
+  "undo": {
+    "stock": "Stock of {product}: {before, number} → {after, number} {unit, select, ud {pcs} kg {kg} l {l} m {m} h {h} other {}}",
+    "reserved": "Reserved of {product}: {before, number} → {after, number} {unit, select, ud {pcs} kg {kg} l {l} m {m} h {h} other {}}"
   },
   "errors": {
     "categoryInUse": "This category holds products or subcategories. Move them before deleting it.",

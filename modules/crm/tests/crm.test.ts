@@ -742,6 +742,41 @@ describe.skipIf(skipDb)("crm module", () => {
       expect(await crmApi.contactExists(sales.actor, id)).toBe(false);
     });
 
+    it("finds contacts without accents, in any case, and by their phone digits (C01)", async () => {
+      const person = await contact(sales.actor, {
+        kind: "person",
+        name: `${tag} Ana Martínez del Racó`,
+        city: "Xàtiva",
+        phones: ["+34 600 000 931"],
+      });
+      const id = person.record.id;
+      const list = async (q: string) =>
+        (await engine.data.list(sales.actor, "crm.contact", { q })).rows.map((row) => row.id);
+      // Every surface people search with: the list (and REST/MCP `q`), the palette, the lookups.
+      for (const q of [`${tag} ana martinez`, `${tag} ANA MARTINEZ DEL RACO`]) {
+        expect(await list(q)).toContain(id);
+      }
+      for (const q of ["600 000 931", "600000931", "+34 600 000 931", "0034600000931"]) {
+        expect(await list(q)).toContain(id);
+      }
+      expect(await list("600 000 932")).not.toContain(id);
+      const titles = await engine.data.searchTitles(
+        sales.actor,
+        "crm.contact",
+        `${tag} ana marti`,
+        5,
+      );
+      expect(titles.map((match) => match.id)).toEqual([id]);
+      const lookup = await crmApi.searchContacts(sales.actor, `${tag} ana martinez`);
+      expect(lookup.map((match) => match.id)).toEqual([id]);
+      // Filters too: "contains" ignores accents.
+      const filtered = await engine.data.list(sales.actor, "crm.contact", {
+        q: tag,
+        filters: [{ field: "city", operator: "contains", values: ["XATIVA"] }],
+      });
+      expect(filtered.rows.map((row) => row.id)).toEqual([id]);
+    });
+
     it("refuses an actor without read on contacts", async () => {
       const keyId = await insertKey(admin, "rest", { models: {} });
       const integration: Actor = {

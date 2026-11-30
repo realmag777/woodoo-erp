@@ -119,3 +119,45 @@ export async function removeSalesRows(tag: string): Promise<void> {
     await tx`delete from app.crm_contacts where name like ${pattern}`;
   });
 }
+
+/**
+ * A draft order of `customerId` with one line of `productId` (system writes, as the seed);
+ * returns the order's and the line's ids.
+ */
+export async function seedDraftOrder(
+  customerId: string,
+  line: { productId: string; description: string; quantity: string; price: number },
+): Promise<{ orderId: string; lineId: string }> {
+  return db().begin(async (tx) => {
+    await tx`select set_config('app.actor_type', 'system', true)`;
+    const [order] = await tx<{ id: string }[]>`
+      insert into app.sales_orders (customer_id) values (${customerId}::uuid) returning id::text
+    `;
+    const orderId = (order as { id: string }).id;
+    const net = Math.round(Number(line.quantity) * line.price);
+    const [row] = await tx<{ id: string }[]>`
+      insert into app.sales_order_lines
+        (order_id, position, product_id, description, quantity, unit_price, discount,
+         tax_rate_id, tax_rate_bp, amount_net, amount_tax)
+      values (${orderId}::uuid, 1, ${line.productId}::uuid, ${line.description},
+        ${line.quantity}::numeric, ${line.price}, 0, 'iva21', 2100, ${net},
+        ${Math.round(net * 0.21)})
+      returning id::text
+    `;
+    return { orderId, lineId: (row as { id: string }).id };
+  });
+}
+
+/** Changes a draft order's customer and its line's quantity (system writes: audited). */
+export async function changeDraftOrder(
+  ids: { orderId: string; lineId: string },
+  values: { customerId: string; quantity: string },
+): Promise<void> {
+  await db().begin(async (tx) => {
+    await tx`select set_config('app.actor_type', 'system', true)`;
+    await tx`update app.sales_orders set customer_id = ${values.customerId}::uuid
+      where id = ${ids.orderId}::uuid`;
+    await tx`update app.sales_order_lines set quantity = ${values.quantity}::numeric
+      where id = ${ids.lineId}::uuid`;
+  });
+}

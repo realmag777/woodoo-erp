@@ -237,7 +237,7 @@ test("changes the default language: a fresh guest sees it, the admin keeps their
     ).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "es");
   } finally {
-    await choose("español");
+    await choose("Español");
   }
   await expect.poll(async () => (await readSettingsRow()).default_language).toBe("es");
   expect(await freshGuestHeading()).toEqual({ heading: es.auth.login.title, lang: "es" });
@@ -249,7 +249,7 @@ test("edits tax rates with wrong input first, then saves and undoes them", async
   const count = (original.tax_rates as unknown[]).length;
   await page.getByRole("button", { name: t.add }).click();
   const added = page.getByRole("group", { name: fill(t.rateName, { number: count + 1 }) });
-  await added.getByLabel(fill(t.label, { language: "español" })).fill(`Especial ${tag}`);
+  await added.getByLabel(fill(t.label, { language: "Español" })).fill(`Especial ${tag}`);
   await added.getByLabel(t.percent).fill("abc");
   await page.getByRole("button", { name: v.form.save }).click();
   await expect(added.getByText(t.rateUnreadable)).toBeVisible();

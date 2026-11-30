@@ -51,7 +51,8 @@
       "conflict": "Otro registro ya usa alguno de estos valores.",
       "stale": "Alguien ha cambiado este registro mientras lo editabas. Recarga la página para ver los cambios y vuelve a hacer los tuyos.",
       "outboxWithoutTransaction": "El evento «{event}» se emitió fuera de una escritura.",
-      "unsupported": "Este tipo de registro no admite esta acción."
+      "unsupported": "Este tipo de registro no admite esta acción.",
+      "missingReference": "Un registro enlazado no existe o no puedes verlo."
     },
     "changes": {
       "invalidChangeSet": "Los cambios solicitados no son válidos: {issues}.",
@@ -466,6 +467,9 @@
       "title": "Deshacer cambios",
       "loading": "Preparando la vista previa…",
       "description": "{count, plural, one {Se restaurará # registro a sus valores anteriores.} other {Se restaurarán # registros a sus valores anteriores.}}",
+      "descriptionAdded": "{count, plural, one {No se borra nada: se añadirá # registro opuesto que compensa la operación.} other {No se borra nada: se añadirán # registros opuestos que compensan la operación.}}",
+      "added": "Se añadirá: {model}",
+      "addedValue": "Valor",
       "overwriteWarning": "Deshacer sobrescribe los cambios hechos después de esta operación.",
       "changedSince": "{count, plural, one {# registro cambió después:} other {# registros cambiaron después:}}",
       "field": "Campo",
@@ -527,6 +531,15 @@
     },
     "bulk": {
       "summary": "Cambio masivo: {fields}",
+      "summaries": {
+        "set": "{fields}: valor fijado",
+        "percent": "{fields} {sign}{amount, number} %",
+        "money": "{fields} {sign}{amount, number, ::currency/EUR}",
+        "amount": "{fields} {sign}{amount, number}",
+        "round": "{fields} redondeado a ,{ending}",
+        "copy": "{fields}: copiado de otro campo",
+        "replace": "{fields}: «{find}» → «{replace}»"
+      },
       "nothing": "La operación no cambiaría ningún registro de la selección.",
       "errors": {
         "field": "Ese campo no se puede cambiar con esta operación.",
@@ -1098,6 +1111,7 @@
     "unknownPerson": "Persona desconocida",
     "keyOf": "{key} (de {person})",
     "deletedAt": "Eliminado el",
+    "customFields": "Campos personalizados",
     "columns": {
       "time": "Fecha",
       "actor": "Autor",
@@ -1157,7 +1171,7 @@
       "notFoundText": "No existe o no tienes acceso a ella."
     },
     "csv": {
-      "time": "Fecha (UTC)",
+      "time": "Fecha y hora",
       "actorType": "Tipo de autor",
       "actor": "Autor",
       "key": "Clave",
@@ -1203,11 +1217,15 @@
       "restored": "Restauró el registro",
       "removed": "Borró el registro",
       "undone": "Deshizo un cambio",
-      "note": "Añadió una nota"
+      "note": "Añadió una nota",
+      "childAdded": "Añadió {model}: {title}",
+      "childChanged": "Cambió {model}: {title}",
+      "childRemoved": "Quitó {model}: {title}"
     },
     "note": {
       "singular": "Nota",
       "text": "Texto",
+      "mentions": "Menciones",
       "edited": "editada",
       "menu": "Acciones de la nota",
       "edit": "Editar",

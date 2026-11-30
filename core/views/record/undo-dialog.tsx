@@ -119,7 +119,12 @@ export function UndoDialog({
           <Alert variant={view.status === "refused" ? "danger" : "info"}>{view.message}</Alert>
         ) : (
           <>
-            <DialogDescription>{t("description", { count: view.count ?? 0 })}</DialogDescription>
+            <DialogDescription>
+              {/* Only added records (the opposite of a stock move): nothing is "restored". */}
+              {(view.items ?? []).length > 0 && (view.items ?? []).every((item) => item.added)
+                ? t("descriptionAdded", { count: view.count ?? 0 })
+                : t("description", { count: view.count ?? 0 })}
+            </DialogDescription>
             <Alert variant="warning">
               <p className="font-medium">{t("overwriteWarning")}</p>
               {view.overwrites && view.overwrites.length > 0 ? (
@@ -174,17 +179,29 @@ export function UndoDialog({
                           >
                             {change.field}
                           </th>
-                          <td className="px-2 py-2 align-top text-muted-foreground wrap-break-word md:px-3">
-                            <span className="sr-only">{t("current")}: </span>
-                            {change.current}
-                          </td>
-                          <td className="px-2 py-2 align-top font-medium wrap-break-word md:px-3">
-                            <span aria-hidden="true" className="pe-2 text-muted-foreground">
-                              →
-                            </span>
-                            <span className="sr-only">{t("restored")}: </span>
-                            {change.restored}
-                          </td>
+                          {item.added ? (
+                            <td
+                              colSpan={2}
+                              className="px-2 py-2 align-top font-medium wrap-break-word md:px-3"
+                            >
+                              <span className="sr-only">{t("addedValue")}: </span>
+                              {change.restored}
+                            </td>
+                          ) : (
+                            <>
+                              <td className="px-2 py-2 align-top text-muted-foreground wrap-break-word md:px-3">
+                                <span className="sr-only">{t("current")}: </span>
+                                {change.current}
+                              </td>
+                              <td className="px-2 py-2 align-top font-medium wrap-break-word md:px-3">
+                                <span aria-hidden="true" className="pe-2 text-muted-foreground">
+                                  →
+                                </span>
+                                <span className="sr-only">{t("restored")}: </span>
+                                {change.restored}
+                              </td>
+                            </>
+                          )}
                         </tr>
                       ))}
                     </tbody>

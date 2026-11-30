@@ -31,7 +31,8 @@ describe("parseCsv", () => {
   it("reads back what the export escapes", () => {
     const values = ["=SUM(A1)", "a,b", 'c"d', "e\nf", "plain"];
     const [parsed] = parseCsv(CSV_BOM + csvLine(values));
-    expect(parsed?.slice(1)).toEqual(values.slice(1));
+    // A line break inside a value is written as ", " (one record per line, user testing J05).
+    expect(parsed?.slice(1)).toEqual(["a,b", 'c"d', "e, f", "plain"]);
     // Formula injection protection keeps the text, prefixed (14.2).
     expect(parsed?.[0]).toBe("'=SUM(A1)");
   });
@@ -41,5 +42,15 @@ describe("parseCsv", () => {
       header: ["Nombre", "Talla"],
       rows: [{ Nombre: "Ana, la primera", Talla: "M" }],
     });
+  });
+});
+
+describe("parseCsv with the Spanish separator", () => {
+  it("reads semicolon-separated files and keeps decimal commas inside a field", () => {
+    const text = `${CSV_BOM}Nombre;Total\r\n"Ana; la primera";217,50\r\n`;
+    expect(parseCsv(text)).toEqual([
+      ["Nombre", "Total"],
+      ["Ana; la primera", "217,50"],
+    ]);
   });
 });

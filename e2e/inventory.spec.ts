@@ -136,6 +136,10 @@ test.describe("as the warehouse person", () => {
     await page.keyboard.press("Enter");
     const undo = page.getByRole("dialog", { name: v.undo.title });
     await expect(undo).toBeVisible();
+    // The stock effect in words, and the opposite move as an added record, not a "restore".
+    await expect(undo.getByText(`Stock de ${name}: 10 → 0 ud`)).toBeVisible();
+    await expect(undo.getByText(one(v.undo.descriptionAdded))).toBeVisible();
+    await expect(undo.getByText(one(v.undo.description))).toHaveCount(0);
     await undo.getByRole("button", { name: one(v.undo.apply) }).click();
     await expect.poll(() => onHand(id)).toBe("0.000");
     await expect

@@ -15,8 +15,10 @@ import {
   applyOperation,
   compatible,
   operationsFor,
+  operationSummary,
   roundingEndings,
   type BulkField,
+  type BulkSummary,
 } from "../../changes/bulk-ops";
 import type { BulkOperation } from "../../changes/bulk-ops";
 import { ChangeError, changedSincePreviewKey } from "../../changes/errors";
@@ -348,7 +350,7 @@ export async function previewBulkForView(
     }[];
     let titles: Map<string, string>;
     let related: Map<string, string>;
-    let written: string[];
+    let summary: BulkSummary;
     // Records an operation leaves out with a reason of its own (a price of 0 is not rounded).
     const skipped: ExcludedRecordView[] = [];
 
@@ -373,7 +375,9 @@ export async function previewBulkForView(
         patch: { ...edit.values },
         expectedVersion: edit.version,
       }));
-      written = [...new Set(request.edits.flatMap((edit) => Object.keys(edit.values)))];
+      // Cell edits: the fields they wrote (field keys, read in each viewer's language).
+      const written = [...new Set(request.edits.flatMap((edit) => Object.keys(edit.values)))];
+      summary = { key: "views.bulk.summary", fields: written.slice(0, 50) };
     } else {
       const operation = request.operation as BulkOperation;
       const readable = new Map(
@@ -429,7 +433,8 @@ export async function previewBulkForView(
           ...(expected ? { expectedVersion: expected } : {}),
         });
       }
-      written = [target];
+      // What the operation did ("Sale price +5 %").
+      summary = operationSummary(operation, field);
       if (items.length === 0) {
         return { ...failure(context.t("views.bulk.nothing")), status: "empty", excluded: skipped };
       }
@@ -440,7 +445,7 @@ export async function previewBulkForView(
       kind: "bulk",
       // Field keys, not labels: each viewer of the history reads them in their own language,
       // and only the fields they may see.
-      summary: { key: "views.bulk.summary", fields: written.slice(0, 50) },
+      summary,
       // Values computed from what the preview showed are never applied over a later write.
       unchangedOnly: true,
       items,

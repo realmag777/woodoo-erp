@@ -48,7 +48,7 @@ describe("core palette commands", () => {
       "core.theme.system",
     ]);
     expect(commands.filter((c) => c.run.kind === "language")).toEqual([
-      expect.objectContaining({ id: "core.language.es", labelParams: { language: "español" } }),
+      expect.objectContaining({ id: "core.language.es", labelParams: { language: "Español" } }),
       expect.objectContaining({ id: "core.language.en", labelParams: { language: "English" } }),
     ]);
     expect(commands.some((c) => c.run.kind === "signOut")).toBe(true);

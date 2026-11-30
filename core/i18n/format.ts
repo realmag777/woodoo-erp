@@ -4,9 +4,12 @@
 import { defaultTimeZone, intlLocales, type Locale } from "./config";
 
 export interface Formatters {
-  /** Money from integer cents (DIRECTRICES 3.2): 123456 → "1234,56 €" (es) / "€1,234.56" (en). */
+  /**
+   * Money from integer cents (DIRECTRICES 3.2): 123456 → "1.234,56 €" (es) / "€1,234.56" (en).
+   * Thousands are always grouped, also with four digits (Spanish defaults to "1234,56").
+   */
   money(cents: number, currency?: string): string;
-  /** A plain number, e.g. quantities: 1234.5 → "1234,5" (es). */
+  /** A plain number, e.g. quantities: 1234.5 → "1.234,5" (es). */
   number(value: number, options?: Intl.NumberFormatOptions): string;
   /** A ratio as a percentage: 0.21 → "21 %" (es) / "21%" (en). */
   percent(ratio: number, maximumFractionDigits?: number): string;
@@ -45,13 +48,21 @@ export function createFormatters(locale: Locale, timeZone: string = defaultTimeZ
   return {
     money(cents, currency = "EUR") {
       if (!Number.isSafeInteger(cents)) throw new RangeError("money is stored as integer cents");
-      return new Intl.NumberFormat(tag, { style: "currency", currency }).format(cents / 100);
+      return new Intl.NumberFormat(tag, {
+        style: "currency",
+        currency,
+        useGrouping: "always",
+      }).format(cents / 100);
     },
     number(value, options) {
-      return new Intl.NumberFormat(tag, options).format(value);
+      return new Intl.NumberFormat(tag, { useGrouping: "always", ...options }).format(value);
     },
     percent(ratio, maximumFractionDigits = 2) {
-      return new Intl.NumberFormat(tag, { style: "percent", maximumFractionDigits }).format(ratio);
+      return new Intl.NumberFormat(tag, {
+        style: "percent",
+        maximumFractionDigits,
+        useGrouping: "always",
+      }).format(ratio);
     },
     date(value) {
       return dateFormat.format(toDate(value));

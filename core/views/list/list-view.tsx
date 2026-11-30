@@ -30,6 +30,7 @@ import { buttonVariants } from "@/core/ui/button";
 import type { ViewContext } from "../format";
 import { SlotOutlet } from "../slot-outlet";
 import { operationParam } from "../operation-param";
+import { ReferenceLink, referenceView } from "../reference";
 import { OperationNotice } from "../record/operation-notice";
 import type { ApplyUndoAction, PreviewUndoAction } from "../record/undo-dialog";
 import { EmptyState, NoResultsState, PermissionDenied } from "../states";
@@ -284,14 +285,24 @@ export async function ListView({
       />
     );
   };
-  const cell = (field: ResolvedField, row: RecordRow) => (
-    <FieldCell
-      field={field}
-      value={row.values[field.key]}
-      display={formatValue(field, row.values[field.key], formatContext)}
-      status={field.key === schema.statusField}
-    />
-  );
+  const cell = (field: ResolvedField, row: RecordRow) => {
+    const display = formatValue(field, row.values[field.key], formatContext);
+    const reference = referenceView(engine.models, field, row.values, display, context);
+    if (reference) return <ReferenceLink reference={reference} />;
+    return (
+      <FieldCell
+        field={field}
+        value={row.values[field.key]}
+        display={display}
+        status={field.key === schema.statusField}
+      />
+    );
+  };
+  // On a phone card (itself a link): the reference as text.
+  const cardText = (field: ResolvedField, row: RecordRow) => {
+    const display = formatValue(field, row.values[field.key], formatContext);
+    return referenceView(engine.models, field, row.values, display, context)?.text ?? display;
+  };
 
   return (
     <section aria-labelledby="list-title" className="flex min-w-0 flex-col gap-4">
@@ -499,7 +510,7 @@ export async function ListView({
                       {others.map((field) => (
                         <span key={field.key} className="min-w-0 truncate">
                           <span className="sr-only">{context.label(field.label)}: </span>
-                          {formatValue(field, row.values[field.key], formatContext) || "—"}
+                          {cardText(field, row) || "—"}
                         </span>
                       ))}
                     </span>

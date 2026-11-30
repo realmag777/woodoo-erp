@@ -7,7 +7,7 @@ import type { BrowserContext } from "@playwright/test";
 export const guestSpanishCookie = {
   name: "woodoo_locale",
   value: "es",
-  // Cookies are not per port: the dev (3300) and production (3301) servers both get it.
+  // Cookies are not per port: the e2e dev (3310) and production (3301) servers both get it.
   domain: "127.0.0.1",
   path: "/",
   expires: -1,

@@ -30,7 +30,8 @@ describe("title search query", () => {
     const schema = await resolver.getModelSchema("core.user", actor);
     const { text: sqlText, values } = compile(titleSearchQuery(schema, text, 5));
     expect(sqlText).not.toContain(text);
-    expect(sqlText).toMatch(/ilike '%' \|\| \$\d+::text \|\| '%'/);
+    // Case- and accent-insensitive (app.search_text), the text a parameter.
+    expect(sqlText).toMatch(/like '%' \|\| app\.search_text\(\$\d+::text\) \|\| '%'/);
     expect(sqlText).toMatch(/limit \$\d+::int$/);
     expect(values.at(-1)).toBe(5);
     // The text goes in once per search field, like-escaped (core/fields: escapeLike).

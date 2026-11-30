@@ -102,8 +102,8 @@
       "kind": "Tipo",
       "quantity": "Cantidad",
       "reason": "Motivo",
-      "sourceSubject": "Documento de origen",
-      "sourceId": "Id del documento",
+      "sourceSubject": "Tipo de documento de origen",
+      "sourceId": "Documento de origen",
       "reverses": "Anula el movimiento",
       "createdAt": "Fecha"
     },
@@ -118,6 +118,10 @@
       "move": "Movimiento",
       "source": "Origen"
     }
+  },
+  "undo": {
+    "stock": "Stock de {product}: {before, number} → {after, number} {unit, select, ud {ud} kg {kg} l {l} m {m} h {h} other {}}",
+    "reserved": "Reservado de {product}: {before, number} → {after, number} {unit, select, ud {ud} kg {kg} l {l} m {m} h {h} other {}}"
   },
   "errors": {
     "categoryInUse": "Esta categoría tiene productos o subcategorías. Muévelos antes de eliminarla.",

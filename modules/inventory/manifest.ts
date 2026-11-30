@@ -61,6 +61,7 @@ export const inventory = defineModule({
     "mcp.tools",
     "palette.commands",
     "record.inventory.stock_move.saved",
+    "changes.preview.side_effects",
     ...inventoryEvents,
     ...salesEvents,
   ],
@@ -77,6 +78,10 @@ export const inventory = defineModule({
       ...tools,
       ...(await import("./mcp")).inventoryMcpTools,
     ]);
+    // An undo of stock moves says what it does to the stock ("Stock de …: 50 → 9 ud").
+    ctx.addFilter("changes.preview.side_effects", async (current, target, context) =>
+      (await import("./effects")).undoStockEffects(current, target, context),
+    );
     ctx.on("record.inventory.stock_move.saved", async (saved, context) =>
       (await events()).onStockMoveSaved(saved, context, ctx.emit),
     );

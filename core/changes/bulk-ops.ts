@@ -185,3 +185,51 @@ export function applyOperation(
 export function writtenField(operation: BulkOperation): string {
   return operation.op === "copy" ? operation.to : operation.field;
 }
+
+/** A summary as the operation log stores it (core/records/operations: OperationSummary). */
+export interface BulkSummary {
+  readonly key: string;
+  readonly params?: Readonly<Record<string, string | number>>;
+  readonly fields: readonly string[];
+}
+
+const SUMMARY_TEXT_MAX = 40;
+
+function shortText(text: string): string {
+  return text.length > SUMMARY_TEXT_MAX ? `${text.slice(0, SUMMARY_TEXT_MAX - 1)}…` : text;
+}
+
+/**
+ * What an operation did, for the history (user testing L): "Precio de venta +5 %", "Precio de
+ * venta redondeado a ,95" — so two operations on one field read differently in history, recent
+ * operations and MCP `operations_list`. Field keys, not labels (each viewer reads their own
+ * language); amounts as numbers the viewer's language formats.
+ */
+export function operationSummary(operation: BulkOperation, field?: BulkField): BulkSummary {
+  const fields = [writtenField(operation)];
+  const key = (name: string) => `views.bulk.summaries.${name}`;
+  switch (operation.op) {
+    case "set":
+      return { key: key("set"), fields };
+    case "adjust": {
+      const sign = operation.amount < 0 ? "−" : "+";
+      const amount = Math.abs(operation.amount);
+      if (operation.by === "percent")
+        return { key: key("percent"), params: { sign, amount }, fields };
+      if (field?.type === "money") {
+        return { key: key("money"), params: { sign, amount: amount / 100 }, fields };
+      }
+      return { key: key("amount"), params: { sign, amount }, fields };
+    }
+    case "round":
+      return { key: key("round"), params: { ending: operation.ending }, fields };
+    case "copy":
+      return { key: key("copy"), fields };
+    case "replace":
+      return {
+        key: key("replace"),
+        params: { find: shortText(operation.find), replace: shortText(operation.replace) },
+        fields,
+      };
+  }
+}

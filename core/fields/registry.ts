@@ -3,8 +3,10 @@
 // SQL, sort expression, CSV serialisation, JSON Schema and locale formatting. Built-in and
 // custom fields use the same entries; list cells and form inputs are the React side of the
 // same registry (components/registry.tsx, keyed by the same type names).
+import type { Locale } from "../i18n/config";
 import type { Formatters } from "../i18n/format";
 
+import { csvDateTime, csvNumber, defaultCsvFormat, type CsvFormat } from "./csv";
 import { Fragment, ident, join, sql, trusted, escapeLike } from "./sql";
 import {
   listOperators,
@@ -31,6 +33,8 @@ export interface FormatContext {
   readonly no: string;
   /** Titles of related records by id (relation fields), resolved under RLS. */
   readonly relationTitles?: ReadonlyMap<string, string>;
+  /** The active language, when known (names of countries in a snapshot address). */
+  readonly locale?: Locale;
 }
 
 export type FilterValue = string | number | boolean | readonly string[] | null;
@@ -99,7 +103,12 @@ export const fieldTypes: Readonly<Record<FieldTypeName, FieldType>> = {
     textual: true,
   }),
   relation: entry("relation", "relation", ["in", "empty", "not_empty"], { textual: true }),
-  tags: entry("tags", "list", ["any", "empty", "not_empty"], { sortable: false, textual: true }),
+  // Searchable: a contact's phone numbers are tags, and people search by them (C01).
+  tags: entry("tags", "list", ["any", "empty", "not_empty"], {
+    searchable: true,
+    sortable: false,
+    textual: true,
+  }),
 };
 
 export function fieldType(name: FieldTypeName): FieldType {
@@ -328,9 +337,9 @@ export function filterCondition(
       if (type.family === "text") return sql`coalesce(${expr}, '') <> ''`;
       return sql`${expr} is not null`;
     case "contains":
-      return sql`${expr} ilike '%' || ${escapeLike(String(value))}::text || '%'`;
+      return textSearchMatch(expr, String(value));
     case "starts":
-      return sql`${expr} ilike ${escapeLike(String(value))}::text || '%'`;
+      return sql`app.search_text(${expr}) like app.search_text(${escapeLike(String(value))}::text) || '%'`;
     case "in": {
       const values = value as readonly string[];
       if (custom !== null)
@@ -385,14 +394,45 @@ export function sortExpression(field: ResolvedField): Fragment | null {
   return type.family === "text" ? sql`lower(${expr})` : expr;
 }
 
-/** The free-text search condition over searchable fields (case-insensitive contains). */
+/**
+ * The digits to look for when the search text reads as a phone number ("600 000 101",
+ * "+34 600-000-101"): at least 6 digits and nothing but digits, spaces, +, -, ., / and
+ * parentheses. A Spanish country prefix (34 / 0034) is dropped, so a number saved with or
+ * without it is found either way. Null for any other text.
+ */
+export function phoneDigits(text: string): string | null {
+  if (!/^[\d\s+().\-/]+$/.test(text)) return null;
+  let digits = text.replace(/\D/g, "");
+  if (digits.length < 6) return null;
+  if (digits.length > 9 && digits.startsWith("0034")) digits = digits.slice(4);
+  else if (digits.length > 9 && digits.startsWith("34")) digits = digits.slice(2);
+  return digits;
+}
+
+/**
+ * A text expression contains what was typed, ignoring case and accents ("Martinez" finds
+ * "Martínez"): app.search_text from the core_search migration on both sides.
+ */
+export function textSearchMatch(expr: Fragment, text: string): Fragment {
+  return sql`app.search_text(${expr}) like '%' || app.search_text(${escapeLike(text)}::text) || '%'`;
+}
+
+/** The free-text search condition over searchable fields (case- and accent-insensitive). */
 export function searchCondition(fields: readonly ResolvedField[], text: string): Fragment {
-  const pattern = escapeLike(text);
-  return sql`(${join(
-    fields.map((field) => sql`${valueExpression(field)} ilike '%' || ${pattern}::text || '%'`),
-    " or ",
-    sql`false`,
-  )})`;
+  const digits = phoneDigits(text);
+  const conditions: Fragment[] = [];
+  for (const field of fields) {
+    // A list (tags) is searched in its JSON text form: the items with their quotes.
+    const value =
+      fieldTypes[field.type].family === "list"
+        ? sql`(${valueExpression(field)})::text`
+        : valueExpression(field);
+    conditions.push(textSearchMatch(value, text));
+    if (digits !== null && (field.type === "phone" || field.type === "tags")) {
+      conditions.push(sql`app.search_digits(${value}) like '%' || ${digits}::text || '%'`);
+    }
+  }
+  return sql`(${join(conditions, " or ", sql`false`)})`;
 }
 
 // --- Output: display, CSV, JSON Schema --------------------------------------------------------
@@ -432,23 +472,36 @@ export function formatValue(field: ResolvedField, value: unknown, context: Forma
       return Array.isArray(value) ? value.join(", ") : "";
     case "relation":
       return context.relationTitles?.get(String(value)) ?? "";
+    case "text":
+      // A reference shows the record's title, never its id (nothing when it cannot be read).
+      if (field.reference) return context.relationTitles?.get(String(value)) ?? "";
+      return String(value);
     default:
       return String(value);
   }
 }
 
-/** The CSV text of a value: machine-friendly numbers and ISO dates, labels for choices. */
-export function csvValue(field: ResolvedField, value: unknown, context: FormatContext): string {
+/**
+ * The CSV text of a value: plain numbers (no grouping, the format's decimal mark), ISO days,
+ * instants as local wall time, labels for choices.
+ */
+export function csvValue(
+  field: ResolvedField,
+  value: unknown,
+  context: FormatContext,
+  format: CsvFormat = defaultCsvFormat,
+): string {
   if (value === null || value === undefined) return "";
   switch (field.type) {
     case "money":
-      return typeof value === "number" ? (value / 100).toFixed(2) : "";
+      return typeof value === "number" ? csvNumber((value / 100).toFixed(2), format) : "";
     case "number":
     case "percent":
-      return typeof value === "number" ? String(value) : "";
+      return typeof value === "number" ? csvNumber(String(value), format) : "";
     case "date":
-    case "datetime":
       return String(value);
+    case "datetime":
+      return typeof value === "string" ? csvDateTime(value, format) : String(value);
     case "multichoice":
     case "tags":
       return Array.isArray(value)
@@ -456,7 +509,7 @@ export function csvValue(field: ResolvedField, value: unknown, context: FormatCo
             .map((v) =>
               field.type === "tags" ? String(v) : optionLabel(field, String(v), context),
             )
-            .join("; ")
+            .join(", ")
         : "";
     default:
       return formatValue(field, value, context);
