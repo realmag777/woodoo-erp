@@ -7,6 +7,15 @@ makes no claim of compliance with any tax regulation.
 
 Author: Rostislav Sofronov ([realmag777](https://realmag777.com)).
 
+Built in six days (23–28 November 2026) by a team of three Claude Code agents — an Orchestrator, a
+Developer and an independent Tester — with every review round recorded in
+[docs/review-log.md](docs/review-log.md). See [The agent team](#the-agent-team).
+
+**Start here:** [Features](#features) · [Screenshots](#screenshots) ·
+[Architecture](#architecture) · [Run locally](#run-locally-from-zero) ·
+[Connect your AI](#connect-your-ai) · [REST API](#rest-api) · [Webhooks](#webhooks) ·
+[Deploy](docs/deploy.md) · [Specification](docs/SPEC.md) · [Roadmap](docs/ROADMAP.md)
+
 ![Dashboard of the demo company](docs/screenshots/dashboard-light.png)
 
 ## Features
@@ -580,8 +589,20 @@ WooDoo was built by three Claude Code agents working as a team:
   [docs/DIRECTRICES.md](docs/DIRECTRICES.md), runs every check and returns PASS or the list of
   failures, which goes back to Develop until it passes.
 
+- **User testers** — `.claude/agents/user-tester.md`: each plays one employee of the demo company
+  (owner, warehouse, sales, manager) in a headless browser for a working session — and the owner
+  also through her own AI over MCP — and reports every problem in `docs/qa/`; the findings go
+  through the same Develop ⇄ Testing loop, then the testers check again.
+
 Every round of every task — each FAIL with its reasons, then the PASS and the commit — is in
-[docs/review-log.md](docs/review-log.md).
+[docs/review-log.md](docs/review-log.md). In numbers, for stages 0–10: 31 tasks, 68 review rounds
+(36 of them FAIL), about 80 commits, one git tag per accepted stage (`stage-0` … `stage-10`). Midway,
+an audit of the agents' own process ([docs/reviews/2026-11-26-process-audit.md](docs/reviews/2026-11-26-process-audit.md))
+defined what "blocking" means and cut the average from 2.6 to about 1.4 rounds per task without
+lowering the security and data-integrity bar.
+
+The rules the code follows are in [docs/DIRECTRICES.md](docs/DIRECTRICES.md); the scope in
+[docs/SPEC.md](docs/SPEC.md); the design research in [docs/design.md](docs/design.md).
 
 ## Quality gates
 
