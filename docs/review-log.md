@@ -162,3 +162,7 @@ Commit: 6440570
 ## 2026-11-28 — 10 Deployment readiness (deploy guide, env check, migrate and seed scripts)
 - Round 1: Testing PASS — every `process.env` read listed in `docs/deploy.md` with the right name; `deploy:migrate -- --dry-run` against the local DB up to date; "first admin by hand" (Option B) on a fresh DB, then sign-in and main pages at 1280/360 on a production build; documented pg_cron + pg_net job with Vault secrets ran on its own and got 200 from the delivery route (401 with a wrong secret); Auth steps, headers (HSTS, nonce CSP) and demo-seed guards match the code; `deploy:check-env` never prints values; production build with fake env, no secrets in `.next`; MCP unknown-key refusal equals REST; all checks green, one full e2e (248 passed), 2210 tests, Linux node:22 (green after `db:reset`; the earlier red was a slow audit-CSV test on piled-up test data, not stage 10).
 Commit: 77ce61f
+
+## 2026-11-30 — Fix: phone photos crash the product and logo upload (found by Ross)
+- Round 1: Testing PASS — 7.5 MB and 5.5 MB 4000×3000 JPEGs saved as 2000×1500 WebP (~1 MB) at 360 and 1280; text-as-.jpg and SVG refused inline; client bypassed with a rewritten request body: SVG with script, fake 3.5 MB PNG and PNG with script all refused, nothing stored; limits consistent (3 MB app = bucket < 4 MiB body < Vercel 4.5 MB); checks green, image/inventory/settings e2e on prod, Linux node:22 (one unrelated slow audit-CSV test on a 27k-row audit log, green with a longer timeout).
+Commit: 1af5726
