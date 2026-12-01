@@ -2,7 +2,7 @@
 // text matched without accents or case.
 import { describe, expect, it } from "vitest";
 
-import { foldText, relationChoices } from "./relation-choices";
+import { foldText, matchesWords, relationChoices, searchWords } from "./relation-choices";
 
 const deals = [
   { value: "d1", label: "Riego", group: "benimaclet" },
@@ -15,6 +15,17 @@ describe("relation choices", () => {
     expect(foldText("Martínez")).toBe(foldText("martinez"));
     expect(foldText("El Racó")).toContain("raco");
     expect(foldText("XÀTIVA")).toBe("xativa");
+  });
+
+  it("match every word typed, in any order, spaces collapsed (round 2, P01)", () => {
+    expect(searchWords("  Ana   Martinez ")).toEqual(["Ana", "Martinez"]);
+    expect(searchWords("   ")).toEqual([]);
+    expect(searchWords("a b c d e f g h i j")).toHaveLength(8);
+    expect(matchesWords("Martillo de carpintero 500 g", "martillo carpintero")).toBe(true);
+    expect(matchesWords("Ana Martínez", "martinez  ana")).toBe(true);
+    expect(matchesWords("Camiseta de trabajo reflectante", "camiseta reflec")).toBe(true);
+    expect(matchesWords("Ana Martínez", "ana lopez")).toBe(false);
+    expect(matchesWords("Ana Martínez", "")).toBe(true);
   });
 
   it("offer everything when not narrowed", () => {

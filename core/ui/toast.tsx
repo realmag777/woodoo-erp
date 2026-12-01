@@ -2,7 +2,8 @@
 
 // Toasts (docs/design.md 13.4) on Base UI Toast, not Sonner (Sonner injects a <style> at
 // runtime, 4.1). Bottom-right 24 px from the edges on desktop, bottom-centre on mobile, at most
-// 3 visible, z-index 70. Success/info 5 s, with an action 10 s, errors stay until dismissed
+// 3 visible, z-index 70 — on a phone, under an open dialog or sheet (a bottom sheet there), so a
+// toast never covers its buttons (round 2, D1 review). Success/info 5 s, with an action 10 s, errors stay until dismissed
 // (`timeout: 0`). High priority toasts are announced as alerts, the rest as status.
 import { Toast as ToastPrimitive } from "@base-ui/react/toast";
 import { AlertCircle, Check, Info, Loader2, TriangleAlert, X } from "lucide-react";
@@ -83,7 +84,7 @@ function Toaster({
       <ToastPrimitive.Portal>
         <ToastPrimitive.Viewport
           data-slot="toast-viewport"
-          className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-70 mx-auto w-auto max-w-sm md:right-6 md:bottom-6 md:left-auto md:mx-0 md:w-full"
+          className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-70 mx-auto w-auto max-w-sm max-md:[body:has([data-slot=dialog],[data-slot=sheet-drawer])_&]:z-40 md:right-6 md:bottom-6 md:left-auto md:mx-0 md:w-full"
         >
           <ToastList closeLabel={closeLabel} />
         </ToastPrimitive.Viewport>

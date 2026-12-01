@@ -14,7 +14,9 @@ import { randomUUID } from "node:crypto";
 import type { PreviewResult } from "@/core/changes";
 import { withActor, type Actor, type Tx } from "@/core/db";
 import type { Engine } from "@/core/engine";
-import { requirePermission } from "@/core/permissions/can";
+import { searchWords } from "@/core/fields/relation-choices";
+import { escapeLike } from "@/core/fields/sql";
+import { can, requirePermission } from "@/core/permissions/can";
 import { checkVersion, RecordError, type WriteContext } from "@/core/records";
 
 import type {
@@ -172,6 +174,26 @@ export async function getProductForLine(actor: Actor, id: string): Promise<Produ
   });
 }
 
+/**
+ * The unit of each product (deleted ones too: a document line keeps its product), by id, as the
+ * actor reads them; empty for an actor without read on products (round 2: a unit after every
+ * quantity).
+ */
+export async function productUnits(
+  actor: Actor,
+  ids: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
+  const wanted = [...new Set(ids.filter((id) => uuidPattern.test(id)))];
+  if (wanted.length === 0 || !(await can(actor, PRODUCT_SUBJECT, "read"))) return new Map();
+  const rows = await withActor(
+    actor,
+    (tx) => tx<{ id: string; unit: string }[]>`
+      select id::text, unit from app.inventory_products where id in ${tx(wanted)}
+    `,
+  );
+  return new Map(rows.map((row) => [row.id, row.unit]));
+}
+
 /** Active products whose SKU or name contains `query`, by name (the sales lines' search). */
 export async function searchProducts(
   actor: Actor,
@@ -182,14 +204,18 @@ export async function searchProducts(
   const text = typeof query === "string" ? query.trim().slice(0, 100) : "";
   if (text === "") return [];
   const max = Math.min(Math.max(Math.trunc(limit) || 10, 1), 20);
-  // Case- and accent-insensitive (app.search_text, core_search migration).
-  const pattern = text.replace(/[\\%_]/g, (char) => `\\${char}`);
+  // Case- and accent-insensitive (app.search_text, core_search migration); every word typed in
+  // the SKU or the name, in any order ("tacos nailon", round 2 P01).
   return withActor(actor, async (tx) => {
+    const matches = searchWords(text).map((word) => {
+      const pattern = escapeLike(word);
+      return tx`(app.search_text(sku) like '%' || app.search_text(${pattern}) || '%'
+        or app.search_text(name) like '%' || app.search_text(${pattern}) || '%')`;
+    });
+    const match = matches.reduce((all, one) => tx`${all} and ${one}`);
     const rows = await tx<{ id: string }[]>`
       select id::text from app.inventory_products
-      where deleted_at is null and active
-        and (app.search_text(sku) like '%' || app.search_text(${pattern}) || '%'
-          or app.search_text(name) like '%' || app.search_text(${pattern}) || '%')
+      where deleted_at is null and active and ${match}
       order by name, id
       limit ${max}
     `;

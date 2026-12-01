@@ -23,6 +23,7 @@ export const validationKeys = [
   "invalidPhone",
   "invalidTaxId",
   "invalidDate",
+  "invalidDateTime",
   "invalidChoice",
   "tooManyItems",
   "invalid",

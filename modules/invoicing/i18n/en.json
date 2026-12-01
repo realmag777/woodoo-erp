@@ -156,7 +156,7 @@
     "overInvoiced": "This order line cannot be invoiced beyond its ordered quantity.",
     "deleteOwn": "You can only delete the drafts you created. Ask a manager to delete it.",
     "restoreInvoiced": "This draft cannot come back: the order lines have been invoiced again.",
-    "overRectifiedLine": "{left, plural, =0 {Nothing is left to rectify on this line.} other {Only # left to rectify on this line.}}"
+    "overRectifiedLine": "{left, plural, =0 {Nothing is left to rectify on this line.} other {Only #{unit, select, ud { ud} kg { kg} l { l} m { m} h { h} other {}} left to rectify on this line.}}"
   },
   "lines": {
     "title": "Lines",

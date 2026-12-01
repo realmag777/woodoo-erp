@@ -762,6 +762,25 @@ describe.skipIf(skipDb)("inventory module", () => {
       expect(await inventoryApi.getProductForLine(sales.actor, randomUUID())).toBeNull();
       expect(await inventoryApi.getProductForLine(sales.actor, "no-id")).toBeNull();
     });
+
+    it("finds products by every word typed, in any order, without accents (round 2, P01)", async () => {
+      const id = await product({ name: `${tag} Martillo de carpintero 500 g` });
+      const found = async (query: string) =>
+        (await inventoryApi.searchProducts(sales.actor, query)).map((match) => match.id);
+      for (const query of [
+        `${tag} martillo carpintero`,
+        `carpintero   ${tag}  MARTILLO`,
+        `${tag}-${products.length} 500`,
+      ]) {
+        expect(await found(query)).toEqual([id]);
+      }
+      expect(await found(`${tag} martillo goma`)).toEqual([]);
+      // The list (and REST/MCP `q`) too.
+      const listed = await engine.data.list(sales.actor, "inventory.product", {
+        q: `carpintero ${tag} martillo`,
+      });
+      expect(listed.rows.map((row) => row.id)).toEqual([id]);
+    });
   });
 
   describe("products", () => {

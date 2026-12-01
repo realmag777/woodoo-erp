@@ -17,7 +17,8 @@ const unreadableRule: Partial<Record<FieldTypeName, ValidationKey>> = {
   money: "invalidNumber",
   percent: "invalidNumber",
   date: "invalidDate",
-  datetime: "invalidDate",
+  // Says the format: a phone keypad may lack "/" and ":" (round 2, C09).
+  datetime: "invalidDateTime",
 };
 
 export function unreadableRuleOf(type: FieldTypeName): ValidationKey {

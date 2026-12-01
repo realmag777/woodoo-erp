@@ -156,7 +156,7 @@
     "overInvoiced": "No se puede facturar de esta línea más cantidad de la pedida.",
     "deleteOwn": "Solo puedes eliminar los borradores que has creado tú. Pide a gerencia que lo elimine.",
     "restoreInvoiced": "No se puede recuperar este borrador: las líneas del pedido ya se han vuelto a facturar.",
-    "overRectifiedLine": "{left, plural, =0 {No queda nada por rectificar en esta línea.} one {Solo queda # por rectificar en esta línea.} other {Solo quedan # por rectificar en esta línea.}}"
+    "overRectifiedLine": "{left, plural, =0 {No queda nada por rectificar en esta línea.} one {Solo queda #{unit, select, ud { ud} kg { kg} l { l} m { m} h { h} other {}} por rectificar en esta línea.} other {Solo quedan #{unit, select, ud { ud} kg { kg} l { l} m { m} h { h} other {}} por rectificar en esta línea.}}"
   },
   "lines": {
     "title": "Líneas",

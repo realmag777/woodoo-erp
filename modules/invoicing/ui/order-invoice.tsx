@@ -15,6 +15,7 @@ import { can } from "@/core/permissions/can";
 import { buttonVariants } from "@/core/ui/button";
 import { viewContext } from "@/core/views/format";
 import type { RecordSlotProps } from "@/core/views/module-page";
+import { inventoryApi, withUnit } from "@/modules/inventory/api";
 import { salesApi } from "@/modules/sales/api";
 
 import { draftSummary, invoicesOfOrder, orderBillable, type DraftSummary } from "../invoices";
@@ -46,6 +47,13 @@ export default async function OrderInvoice({ recordId, actions }: RecordSlotProp
   ));
   const summary = await billableSummary(actor, recordId, actions);
   const f = context.formatters;
+  // "3,25 kg" in what will be invoiced (round 2, C10).
+  const units = summary
+    ? await inventoryApi.productUnits(
+        actor,
+        summary.lines.flatMap((line) => (line.product ? [line.product] : [])),
+      )
+    : new Map<string, string>();
   return (
     <>
       {links}
@@ -56,7 +64,11 @@ export default async function OrderInvoice({ recordId, actions }: RecordSlotProp
           delivered={summary.delivered}
           lines={summary.lines.map((line) => ({
             description: line.description,
-            quantity: f.number(line.quantity / 1000, { maximumFractionDigits: 3 }),
+            quantity: withUnit(
+              f.number(line.quantity / 1000, { maximumFractionDigits: 3 }),
+              line.product ? units.get(line.product) : undefined,
+              context.label,
+            ),
           }))}
           total={f.money(summary.total)}
         />

@@ -3,7 +3,8 @@
 // model's list columns, "View all" (its list filtered by that relation) and "New" with the
 // relation preset. Read through the data service as the actor (RLS, the model's read level); a
 // model of a disabled module shows nothing, a model the person may not read shows the
-// permission-denied state.
+// permission-denied state. A row shows the model's `list.<subject>.columns` slot after its
+// values (e.g. "Undo" on a stock adjustment, round 2 P02).
 import { Plus } from "lucide-react";
 import Link from "next/link";
 
@@ -17,7 +18,9 @@ import { cn } from "@/core/lib/utils";
 import { buttonVariants } from "@/core/ui/button";
 
 import type { ViewContext } from "./format";
+import type { ApplyUndoAction, PreviewUndoAction } from "./record/undo-dialog";
 import { ReferenceLink, referenceView } from "./reference";
+import { SlotOutlet } from "./slot-outlet";
 import { EmptyState, PermissionDenied } from "./states";
 
 const SHOWN = 25;
@@ -37,6 +40,18 @@ export interface RelatedListProps {
   readonly title: string;
   /** More presets of "New" (field key → value), besides the relation to the record. */
   readonly preset?: Readonly<Record<string, string>>;
+  /** Columns to show (field keys), instead of the model's list columns. */
+  readonly columns?: readonly string[];
+  /**
+   * Where "New" returns after the save (e.g. the company's People tab), instead of the new
+   * record's page; the create page checks it is a path of this app.
+   */
+  readonly back?: string;
+  /** The page's record actions (a tab's `RecordTabProps.actions`): undo for the rows' slot. */
+  readonly actions?: {
+    readonly previewUndo: PreviewUndoAction;
+    readonly applyUndo: ApplyUndoAction;
+  };
 }
 
 export async function RelatedList(props: RelatedListProps) {
@@ -67,7 +82,13 @@ export async function RelatedList(props: RelatedListProps) {
     "strict",
   );
   const basePath = schema.recordPath;
-  const columns = schema.list.columns
+  const chosen = props.columns
+    ? props.columns.flatMap((key) => {
+        const column = schema.field(key);
+        return column ? [column] : [];
+      })
+    : schema.list.columns;
+  const columns = chosen
     .filter((column) => column.key !== field && column.key !== schema.titleField)
     .slice(0, MAX_COLUMNS - 1);
   const formatContext = { ...context, relationTitles: result.relationTitles };
@@ -76,7 +97,11 @@ export async function RelatedList(props: RelatedListProps) {
     : null;
   const newHref =
     basePath && schema.access.create
-      ? `${basePath}/new?${new URLSearchParams({ ...props.preset, [field]: recordId })}`
+      ? `${basePath}/new?${new URLSearchParams({
+          ...props.preset,
+          [field]: recordId,
+          ...(props.back ? { back: props.back } : {}),
+        })}`
       : null;
   const titleField = schema.field(schema.titleField);
   const referenceCell = (column: ResolvedField, values: Readonly<Record<string, unknown>>) => {
@@ -151,6 +176,25 @@ export async function RelatedList(props: RelatedListProps) {
                   </span>
                 ))}
               </span>
+              <SlotOutlet
+                engine={engine}
+                actor={actor}
+                slot={`list.${subject}.columns`}
+                props={{
+                  engine,
+                  actor,
+                  subject,
+                  record: row,
+                  ...(props.actions
+                    ? {
+                        undo: {
+                          previewUndo: props.actions.previewUndo,
+                          applyUndo: props.actions.applyUndo,
+                        },
+                      }
+                    : {}),
+                }}
+              />
             </li>
           ))}
         </ul>

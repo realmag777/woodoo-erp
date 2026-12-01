@@ -34,8 +34,12 @@ describe("title search query", () => {
     expect(sqlText).toMatch(/like '%' \|\| app\.search_text\(\$\d+::text\) \|\| '%'/);
     expect(sqlText).toMatch(/limit \$\d+::int$/);
     expect(values.at(-1)).toBe(5);
-    // The text goes in once per search field, like-escaped (core/fields: escapeLike).
-    expect(values.filter((value) => typeof value === "string")).toHaveLength(schema.search.length);
+    // Each word goes in once per search field, like-escaped (core/fields: escapeLike; every word
+    // must match, round 2 P01).
+    const words = text.trim().split(/\s+/).length;
+    expect(values.filter((value) => typeof value === "string")).toHaveLength(
+      schema.search.length * words,
+    );
     expect(sqlText).toContain('"t"."user_id"::text as "__id"');
     expect(sqlText).toContain('from "app"."core_profiles" as "t"');
   });

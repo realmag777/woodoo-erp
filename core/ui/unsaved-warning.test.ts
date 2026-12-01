@@ -4,7 +4,7 @@
 // download, another site or the same page; and the form's values as one comparable text.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { formSnapshot, useUnsavedWarning } from "./unsaved-warning";
+import { confirmUnsavedLeave, formSnapshot, useUnsavedWarning } from "./unsaved-warning";
 
 // React without a renderer: effects run at once, their clean-ups are collected.
 const react = vi.hoisted(() => ({ cleanups: [] as (() => void)[] }));
@@ -130,6 +130,21 @@ describe("the unsaved-changes warning", () => {
     click(link("https://ejemplo.es/"));
     click(link("/crm/contacts/new"));
     expect(win.confirm).not.toHaveBeenCalled();
+  });
+
+  it("asks before the palette leaves a dirty form, and only then (round 2, C14)", () => {
+    expect(confirmUnsavedLeave()).toBe(true);
+    let dirty = false;
+    useUnsavedWarning(() => dirty, "¿Salir?");
+    expect(confirmUnsavedLeave()).toBe(true);
+    expect(win.confirm).not.toHaveBeenCalled();
+    dirty = true;
+    expect(confirmUnsavedLeave()).toBe(false);
+    expect(win.confirm).toHaveBeenCalledWith("¿Salir?");
+    win.confirm.mockReturnValueOnce(true);
+    expect(confirmUnsavedLeave()).toBe(true);
+    for (const cleanup of react.cleanups.splice(0)) cleanup();
+    expect(confirmUnsavedLeave()).toBe(true);
   });
 
   it("stops listening when the form goes", () => {

@@ -172,6 +172,7 @@
     "invalidEmail": "Enter a valid email, for example name@company.com.",
     "invalidPhone": "Enter a valid phone number, for example +34 600 000 000.",
     "invalidDate": "Enter a valid date.",
+    "invalidDateTime": "Write the date and time like this: 05/12/2026 09:45.",
     "invalidChoice": "Choose one of the options.",
     "tooManyItems": "Use at most {max} items.",
     "notWritable": "This field cannot be changed.",
@@ -180,9 +181,9 @@
   "email": {
     "recovery": {
       "subject": "Reset your WooDoo password",
-      "intro": "You asked to reset your WooDoo password. Open the link to create a new password. It expires in one hour.",
+      "intro": "A link to change the password of your WooDoo account was requested: by you, from “Forgot your password?”, or by the person who runs WooDoo in your company. Open the link to create a new password. It expires in one hour.",
       "action": "Create a new password",
-      "ignore": "If you did not ask for this, ignore this email: your password does not change."
+      "ignore": "If you did not expect this email, ignore it: your password does not change."
     },
     "invite": {
       "subject": "Your WooDoo access",
@@ -268,7 +269,7 @@
         "readonly": "Read only"
       },
       "locales": {
-        "es": "español",
+        "es": "Español",
         "en": "English"
       },
       "sections": {
@@ -308,7 +309,7 @@
         "contactHelp": "Printed on quotations, orders, delivery notes and invoices."
       },
       "locales": {
-        "es": "español",
+        "es": "Español",
         "en": "English"
       },
       "data": {
@@ -1001,6 +1002,9 @@
     "actions": {
       "sendReset": "Reset password",
       "resetSent": "Password reset email sent.",
+      "resetTitle": "Send {name} a link to change the password?",
+      "resetText": "They will get an e-mail from WooDoo with a link to create a new password. Their current password keeps working until they change it.",
+      "resetConfirm": "Send e-mail",
       "deactivate": "Deactivate",
       "reactivate": "Reactivate",
       "deactivateTitle": "Deactivate {name}?",

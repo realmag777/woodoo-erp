@@ -174,14 +174,21 @@ const orderNumber = /^P\d{4}-\d{4,}$/;
 const deliveryNumber = /^A\d{4}-\d{4,}$/;
 
 const salesScreens: Screen[] = [
-  { name: "orders", path: "/sales/orders", heading: salesEs.order.plural, actions: listActions },
+  {
+    name: "orders",
+    path: "/sales/orders",
+    heading: salesEs.order.plural,
+    // A new order starts as a quotation: "Nuevo presupuesto" (the model's label.create).
+    actions: (page) => [search(page), link(page, salesEs.palette.newQuotation)],
+  },
   {
     name: "an order",
     path: `/sales/orders/${seededOrders.sent}`,
     heading: orderNumber,
     actions: (page) => [
       button(page, salesEs.status.confirm),
-      button(page, salesEs.status.cancel),
+      // A sent order is still a quotation (round 2, C11).
+      button(page, salesEs.status.cancelQuotation),
       link(page, salesEs.pdf.download),
       ...save(page),
     ],
@@ -228,7 +235,7 @@ const salesScreens: Screen[] = [
   {
     name: "a new order",
     path: "/sales/orders/new",
-    heading: fill(v.create.title, { model: salesEs.order.singular }),
+    heading: salesEs.palette.newQuotation,
     actions: save,
   },
 ];

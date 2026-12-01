@@ -137,7 +137,9 @@
     "sections": {
       "activity": "Actividad",
       "related": "Relacionada con"
-    }
+    },
+    "overdue": "Vencida",
+    "overdueColumn": "Vencimiento"
   },
   "errors": {
     "companyKind": "Elige una empresa activa.",
@@ -148,6 +150,7 @@
     "stageInactive": "Elige una etapa activa.",
     "contactInactive": "Elige un contacto activo.",
     "dealInactive": "Elige una oportunidad activa.",
+    "dealOtherContact": "Esta oportunidad es de otro cliente: elige una oportunidad de este contacto o cambia el contacto.",
     "assigneeInvalid": "Elige a una persona activa que pueda ver las actividades.",
     "stageInUse": "Esta etapa tiene oportunidades. Muévelas a otra etapa antes de eliminarla."
   },
@@ -215,6 +218,7 @@
   },
   "links": {
     "call": "Llamar al {phone}",
-    "email": "Escribir a {email}"
+    "email": "Escribir a {email}",
+    "company": "Empresa: {company}"
   }
 }

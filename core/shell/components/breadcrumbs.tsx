@@ -5,13 +5,14 @@
 // since the shell does not re-render between pages.
 import { ChevronRight } from "lucide-react";
 import { LockableLink } from "@/core/ui/lockable-link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 import { breadcrumbsFor, type CrumbLabels } from "../breadcrumbs";
 
 export function Breadcrumbs({ labels, label }: { labels: CrumbLabels; label: string }) {
   const pathname = usePathname();
-  const crumbs = breadcrumbsFor(pathname, labels);
+  const search = useSearchParams();
+  const crumbs = breadcrumbsFor(pathname, labels, new URLSearchParams(search.toString()));
   const current = crumbs.at(-1);
   return (
     <>

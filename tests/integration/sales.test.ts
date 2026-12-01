@@ -466,7 +466,8 @@ describe.skipIf(skipDb)("sales module", () => {
         expect.objectContaining({ negative: expect.any(Boolean) }),
       ]);
       const effects = data?.effects as { text: string; negative: boolean }[];
-      expect(effects.find((effect) => effect.negative)?.text).toContain("3 → -2");
+      // With the unit (round 2, C10; this test's translator leaves the select's raw text).
+      expect(effects.find((effect) => effect.negative)?.text).toMatch(/3 ud.* → -2 ud/);
       expect(effects.filter((effect) => effect.negative)).toHaveLength(1);
       // Nothing reserved yet: a preview writes nothing.
       expect(await reserved(short)).toBe(0);

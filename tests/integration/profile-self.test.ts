@@ -134,7 +134,7 @@ describe.skipIf(skipDb)("self-edit of one's own profile", () => {
     const preview = await previewUndoForView(engine, readonly.actor, result.operationId, context);
     expect(preview.status).toBe("ready");
     expect(preview.items?.[0]?.changes).toEqual([
-      { field: es.models.core_user.fields.locale, current: "español", restored: "English" },
+      { field: es.models.core_user.fields.locale, current: "Español", restored: "English" },
     ]);
     const applied = await applyUndoForView(
       engine,

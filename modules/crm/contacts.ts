@@ -3,6 +3,7 @@
 import "server-only";
 
 import { withActor, type Actor } from "@/core/db";
+import { searchWords } from "@/core/fields/relation-choices";
 import { escapeLike } from "@/core/fields/sql";
 import { requirePermission } from "@/core/permissions/can";
 
@@ -63,20 +64,23 @@ export async function searchContacts(
   const text = query.trim().slice(0, SEARCH_MAX);
   if (text === "") return [];
   const size = Math.max(1, Math.min(Math.trunc(limit) || 1, RESULTS_MAX));
-  // Case- and accent-insensitive (app.search_text, core_search migration).
-  const pattern = escapeLike(text);
-  const rows = await withActor(
-    actor,
-    (tx) => tx<{ id: string; kind: "company" | "person"; name: string; tax_id: string | null }[]>`
+  // Case- and accent-insensitive (app.search_text, core_search migration); every word typed in
+  // the name or the tax id, in any order (round 2, P01).
+  const rows = await withActor(actor, (tx) => {
+    const matches = searchWords(text).map((word) => {
+      const pattern = escapeLike(word);
+      return tx`(app.search_text(name) like '%' || app.search_text(${pattern}) || '%'
+        or app.search_text(coalesce(tax_id, '')) like '%' || app.search_text(${pattern}) || '%')`;
+    });
+    const match = matches.reduce((all, one) => tx`${all} and ${one}`);
+    return tx<{ id: string; kind: "company" | "person"; name: string; tax_id: string | null }[]>`
       select id::text, kind, name, tax_id
       from app.crm_contacts
-      where deleted_at is null
-        and (app.search_text(name) like '%' || app.search_text(${pattern}) || '%'
-          or app.search_text(coalesce(tax_id, '')) like '%' || app.search_text(${pattern}) || '%')
+      where deleted_at is null and ${match}
       order by name, id
       limit ${size}
-    `,
-  );
+    `;
+  });
   return rows.map((row) => ({ id: row.id, kind: row.kind, name: row.name, taxId: row.tax_id }));
 }
 

@@ -35,13 +35,17 @@ export interface CreateViewProps {
 }
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Where a create page may return to (`?back=`): a path of this app, optionally with its tab. */
+const backPattern = /^\/[A-Za-z0-9_-][A-Za-z0-9/_-]*(\?tab=[A-Za-z0-9_-]+)?$/;
 
 export async function CreateView(props: CreateViewProps) {
   const { engine, actor, subject, basePath, context } = props;
   const { t } = context;
   const schema = await engine.resolver.getModelSchema(subject, actor);
   const singular = context.label(schema.label.singular);
-  const title = t("views.create.title", { model: singular });
+  const title = schema.label.create
+    ? context.label(schema.label.create)
+    : t("views.create.title", { model: singular });
   const back = (
     <Link
       href={basePath}
@@ -76,6 +80,18 @@ export async function CreateView(props: CreateViewProps) {
       values[field.key] = raw;
     }
   }
+  // A preset narrowed field fills the field it is narrowed by: "New" on a deal's activities starts
+  // with the deal and its contact, not with every customer to choose from (round 2, C top1).
+  for (const field of schema.fields) {
+    const chosen = values[field.key];
+    if (field.type !== "relation" || !field.narrowBy || typeof chosen !== "string") continue;
+    const sibling = field.narrowBy.field;
+    if (sibling in values) continue;
+    const group = relationOptions.get(field.key)?.find((option) => option.value === chosen)?.group;
+    if (group && relationOptions.get(sibling)?.some((option) => option.value === group)) {
+      values[sibling] = group;
+    }
+  }
   // What a new record starts with (`initial` of the definition), where the address set nothing.
   for (const field of schema.fields) {
     if (!field.writable || field.initial === undefined || field.key in values) continue;
@@ -96,6 +112,10 @@ export async function CreateView(props: CreateViewProps) {
         subject={subject}
         recordId=""
         createdBasePath={basePath}
+        {...(typeof props.searchParams?.back === "string" &&
+        backPattern.test(props.searchParams.back)
+          ? { returnTo: props.searchParams.back }
+          : {})}
         sections={sections}
         fields={fields}
         values={values}

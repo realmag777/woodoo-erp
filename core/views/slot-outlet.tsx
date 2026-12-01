@@ -41,7 +41,8 @@ export async function SlotOutlet({
     const key = `${entries[index]?.owner}:${index}`;
     const element = <Component {...props} />;
     return Wrap ? (
-      <Wrap key={key} className="px-3 py-2">
+      // Relative: a hidden label (sr-only) stays inside the cell, not past the page edge.
+      <Wrap key={key} className="relative px-3 py-2">
         {element}
       </Wrap>
     ) : (

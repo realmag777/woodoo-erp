@@ -63,6 +63,7 @@ async function sourceOf(
   tx: Tx,
   sourceLineId: string,
 ): Promise<{
+  productId: string | null;
   unitPrice: number;
   discount: number;
   rateBp: number;
@@ -71,6 +72,7 @@ async function sourceOf(
   const [row] = await tx<
     {
       id: string;
+      product_id: string | null;
       quantity: string;
       unit_price: string;
       discount: string;
@@ -79,8 +81,8 @@ async function sourceOf(
       amount_tax: string;
     }[]
   >`
-    select id::text, quantity::text, unit_price::text, discount::text, tax_rate_bp,
-      amount_net::text, amount_tax::text
+    select id::text, product_id::text, quantity::text, unit_price::text, discount::text,
+      tax_rate_bp, amount_net::text, amount_tax::text
     from app.invoicing_invoice_lines where id = ${sourceLineId}::uuid
   `;
   if (!row) return null;
@@ -93,6 +95,7 @@ async function sourceOf(
   const remainder = (await unrectified(tx, [line])).get(line.id);
   if (!remainder) return null;
   return {
+    productId: row.product_id,
     unitPrice: Number(row.unit_price),
     discount: Math.round(Number(row.discount) * 100),
     rateBp: row.tax_rate_bp,
@@ -113,7 +116,7 @@ export async function saveLine(
   }
   const { invoice, rate, source } = await withActor(actor, async (tx) => {
     const found = await draftInvoice(tx, input.invoiceId);
-    let source: Parameters<typeof rectifyingAmounts>[1] = null;
+    let source: Awaited<ReturnType<typeof sourceOf>> = null;
     if (input.lineId !== undefined) {
       const [line] = isUuid(input.lineId)
         ? await tx<{ invoice_id: string; source_line_id: string | null }[]>`
@@ -148,11 +151,18 @@ export async function saveLine(
 
   // Never more than is still not rectified of the original line, said on the line (round 2 J03).
   if (source && -input.quantity > source.remainder.quantity) {
+    // With the product's unit: "Solo queda 1 ud por rectificar" (round 2, D1 review).
+    const units = source.productId
+      ? await engine.modules.getModuleApi("inventory").productUnits(actor, [source.productId])
+      : new Map<string, string>();
     throw invalid([
       {
         field: "quantity",
         messageKey: "invoicing.errors.overRectifiedLine",
-        params: { left: Math.max(source.remainder.quantity, 0) / 1000 },
+        params: {
+          left: Math.max(source.remainder.quantity, 0) / 1000,
+          unit: (source.productId && units.get(source.productId)) || "none",
+        },
       },
     ]);
   }

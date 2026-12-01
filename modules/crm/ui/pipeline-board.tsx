@@ -631,14 +631,18 @@ function Card({
           </button>
         ) : null}
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          {/* Narrow columns cut names: the full title and customer on hover (round 2, C07). */}
           <Link
             href={`/crm/deals/${card.id}`}
+            title={card.title}
             className="line-clamp-2 rounded-sm text-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {card.title}
           </Link>
           {card.contact ? (
-            <span className="truncate text-xs text-muted-foreground">{card.contact}</span>
+            <span title={card.contact} className="truncate text-xs text-muted-foreground">
+              {card.contact}
+            </span>
           ) : null}
         </div>
         {canMove ? (

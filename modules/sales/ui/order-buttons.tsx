@@ -110,6 +110,8 @@ export function OrderButtons(props: OrderButtonsProps) {
   }
 
   const can = (to: OrderStatus) => canTransition(props.status, to);
+  // Draft and sent orders are quotations: their cancel says so (round 2, C11).
+  const quotation = props.status === "draft" || props.status === "sent";
   const negatives = preview?.effects.filter((effect) => effect.negative).length ?? 0;
 
   return (
@@ -157,7 +159,7 @@ export function OrderButtons(props: OrderButtonsProps) {
           }}
         >
           <Ban aria-hidden="true" />
-          {t("cancel")}
+          {t(quotation ? "cancelQuotation" : "cancel")}
         </Button>
       ) : null}
 
@@ -238,7 +240,9 @@ export function OrderButtons(props: OrderButtonsProps) {
         }}
       >
         <DialogContent closeLabel={tc("close")} className="md:max-w-[480px]">
-          <DialogTitle>{t("cancelTitle", { order: props.number })}</DialogTitle>
+          <DialogTitle>
+            {t(quotation ? "cancelQuotationTitle" : "cancelTitle", { order: props.number })}
+          </DialogTitle>
           <DialogDescription>
             {props.status === "confirmed" ? t("cancelTextConfirmed") : t("cancelText")}
           </DialogDescription>
@@ -259,7 +263,7 @@ export function OrderButtons(props: OrderButtonsProps) {
               }}
             >
               {busy === "cancel" ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
-              {t("cancelApply")}
+              {t(quotation ? "cancelQuotation" : "cancelApply")}
             </Button>
           </div>
         </DialogContent>

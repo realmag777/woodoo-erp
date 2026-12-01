@@ -129,7 +129,7 @@ const definitionSchema = z.strictObject({
   subject: z.string().max(SUBJECT_MAX_LENGTH).regex(modelSubjectPattern),
   table: z.string().regex(tablePattern),
   idColumn: z.string().regex(identifierPattern).optional(),
-  label: z.strictObject({ singular: i18nKey, plural: i18nKey }),
+  label: z.strictObject({ singular: i18nKey, plural: i18nKey, create: i18nKey.optional() }),
   plural: z
     .string()
     .regex(/^[a-z][a-z0-9_-]{0,63}$/)

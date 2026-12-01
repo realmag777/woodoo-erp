@@ -470,6 +470,49 @@ describe.skipIf(skipDb)("crm module", () => {
       expect(activity.record.values.contact_id).toBe(company.record.id);
       expect(activity.record.values.due_at).toMatch(/^2026-12-01/);
 
+      // The deal must belong to the activity's contact, on every write path (round 2, C top1):
+      // another customer is refused under the deal; a person of the deal's company is fine.
+      const other = await contact(sales.actor, { name: `${tag} otra empresa` });
+      await expect(
+        engine.records.save(sales.actor, "crm.activity", {
+          values: {
+            kind: "meeting",
+            title: `${tag} reunión`,
+            due_at: "2026-12-03T09:30:00Z",
+            assigned_to: sales.userId,
+            contact: other.record.id,
+            deal: opened.record.id,
+          },
+        }),
+      ).rejects.toMatchObject({
+        issues: [{ field: "deal", messageKey: "crm.errors.dealOtherContact" }],
+      });
+      await expect(
+        engine.records.save(sales.actor, "crm.activity", {
+          id: activity.record.id,
+          values: { contact: other.record.id },
+        }),
+      ).rejects.toMatchObject({
+        issues: [{ field: "deal", messageKey: "crm.errors.dealOtherContact" }],
+      });
+      const person = await contact(sales.actor, {
+        kind: "person",
+        name: `${tag} persona`,
+        company: company.record.id,
+      });
+      const withPerson = await engine.records.save(sales.actor, "crm.activity", {
+        values: {
+          kind: "meeting",
+          title: `${tag} reunión con la persona`,
+          due_at: "2026-12-03T09:30:00Z",
+          assigned_to: sales.userId,
+          contact: person.record.id,
+          deal: opened.record.id,
+        },
+      });
+      created.activities.push(withPerson.record.id);
+      expect(withPerson.record.values.contact_id).toBe(person.record.id);
+
       // Warehouse may not read activities: not an assignee.
       await expect(
         engine.records.save(sales.actor, "crm.activity", {
@@ -756,6 +799,21 @@ describe.skipIf(skipDb)("crm module", () => {
       for (const q of [`${tag} ana martinez`, `${tag} ANA MARTINEZ DEL RACO`]) {
         expect(await list(q)).toContain(id);
       }
+      // Every word, in any order, extra spaces ignored (round 2, P01); a word that is nowhere
+      // finds nothing.
+      for (const q of [`martinez  ana ${tag}`, `  ${tag}   raco ana `, `${tag} xativa ana`]) {
+        expect(await list(q)).toContain(id);
+      }
+      expect(await list(`${tag} ana lopez`)).not.toContain(id);
+      const reordered = await engine.data.searchTitles(
+        sales.actor,
+        "crm.contact",
+        `racó ${tag}`,
+        5,
+      );
+      expect(reordered.map((match) => match.id)).toEqual([id]);
+      const lookupReordered = await crmApi.searchContacts(sales.actor, `martinez   ${tag} ana`);
+      expect(lookupReordered.map((match) => match.id)).toEqual([id]);
       for (const q of ["600 000 931", "600000931", "+34 600 000 931", "0034600000931"]) {
         expect(await list(q)).toContain(id);
       }

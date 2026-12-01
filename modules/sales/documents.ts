@@ -13,6 +13,7 @@ import { addressLines, readDocumentCompany } from "@/core/pdf/company";
 import { renderDocumentPdf, type PdfDocumentInput, type PdfParty } from "@/core/pdf/document";
 import { requirePermission } from "@/core/permissions/can";
 import type { ViewContext } from "@/core/views/format";
+import { withUnit } from "@/modules/inventory/api";
 
 import { readDelivery, readDeliveryLines } from "./deliveries";
 import { readLines, readTaxRates } from "./lines";
@@ -65,6 +66,18 @@ async function orderFacts(actor: Actor, id: string): Promise<OrderFacts | null> 
 }
 
 /** The customer's tax data (crm's public API; the name alone without read on contacts). */
+/** The unit of each line's product, for "3,25 kg" on the document (round 2, C10). */
+function productUnits(
+  engine: Engine,
+  actor: Actor,
+  lines: readonly { readonly productId: string | null }[],
+): Promise<ReadonlyMap<string, string>> {
+  return engine.modules.getModuleApi("inventory").productUnits(
+    actor,
+    lines.flatMap((line) => (line.productId ? [line.productId] : [])),
+  );
+}
+
 async function customerParty(
   engine: Engine,
   actor: Actor,
@@ -135,6 +148,7 @@ export async function renderOrderPdf(
     return rate ? `${context.label(rate.label)} ${percent}` : percent;
   };
   const totals = documentTotals(lines);
+  const units = await productUnits(engine, actor, lines);
   const quotation = order.status === "draft" || order.status === "sent";
   const title = context.t(quotation ? "sales.pdf.quotation" : "sales.pdf.order", {
     number: order.number,
@@ -159,7 +173,11 @@ export async function renderOrderPdf(
     ],
     rows: lines.map((line) => [
       line.description,
-      f.number(line.quantity / 1000, { maximumFractionDigits: 3 }),
+      withUnit(
+        f.number(line.quantity / 1000, { maximumFractionDigits: 3 }),
+        line.productId ? units.get(line.productId) : undefined,
+        context.label,
+      ),
       f.money(line.unitPrice),
       line.discount > 0 ? f.percent(line.discount / 10_000) : "",
       f.percent(line.rateBp / 10_000),
@@ -200,6 +218,7 @@ export async function renderDeliveryPdf(
   if (!found) return null;
   const { delivery, lines } = found;
   const order = await orderFacts(actor, delivery.orderId).catch(() => null);
+  const units = await productUnits(engine, actor, lines);
   const f = context.formatters;
   const bytes = await renderDocumentPdf({
     title: context.t("sales.pdf.delivery", { number: delivery.number }),
@@ -224,7 +243,11 @@ export async function renderDeliveryPdf(
     ],
     rows: lines.map((line) => [
       line.description,
-      f.number(line.quantity / 1000, { maximumFractionDigits: 3 }),
+      withUnit(
+        f.number(line.quantity / 1000, { maximumFractionDigits: 3 }),
+        line.productId ? units.get(line.productId) : undefined,
+        context.label,
+      ),
     ]),
     footer: footer(context),
   });

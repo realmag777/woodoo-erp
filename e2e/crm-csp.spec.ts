@@ -90,7 +90,9 @@ test("the crm pages raise no CSP violation and no console error", async ({ page 
   await expect(toast).toBeVisible({ timeout: 15_000 });
   await toast.getByRole("button", { name: v.form.undo }).click();
   const undo = page.getByRole("dialog", { name: v.undo.title });
-  await expect(undo.getByText(v.undo.overwriteWarning)).toBeVisible();
+  await expect(undo).toBeVisible();
+  // Undoing a creation only removes it: no "overwrites later changes" warning (round 2).
+  await expect(undo.getByText(v.undo.overwriteWarning)).toHaveCount(0);
   await undo.getByRole("button", { name: v.undo.cancel }).click();
 
   // The pipeline: a card dragged to the next column (dnd-kit's style attributes and live region),
@@ -101,16 +103,17 @@ test("the crm pages raise no CSP violation and no console error", async ({ page 
   const target = page.locator('section[data-stage="Calificado"]');
   await expect(from).toBeVisible();
   await expect(target).toBeVisible();
+  // The card may sort below the fold (no close date): bring it into view, then drop it at the
+  // target column, at the card's own height.
+  await from.scrollIntoViewIfNeeded();
   const start = await from.boundingBox();
   const end = await target.boundingBox();
   if (!start || !end) throw new Error("no boxes");
-  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  const y = start.y + start.height / 2;
+  await page.mouse.move(start.x + start.width / 2, y);
   await page.mouse.down();
   for (let step = 1; step <= 10; step++) {
-    await page.mouse.move(
-      start.x + ((end.x + 60 - start.x) * step) / 10,
-      start.y + ((end.y + 80 - start.y) * step) / 10,
-    );
+    await page.mouse.move(start.x + ((end.x + end.width / 2 - start.x) * step) / 10, y);
   }
   await page.mouse.up();
   await expect.poll(async () => (await dealState(dealId))?.stage).toBe("Calificado");

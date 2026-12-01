@@ -70,6 +70,7 @@ export const inventory = defineModule({
     "dashboard.widgets",
     "record.inventory.product.tabs",
     "record.inventory.product.actions",
+    "list.inventory.stock_move.columns",
   ],
   webhookEvents: [...inventoryEvents],
   api: inventoryApi,
@@ -186,6 +187,17 @@ export const inventory = defineModule({
       "record.inventory.product.actions",
       { lazy: () => import("./ui/adjust-slot") },
       { priority: 10, permission: { subject: "inventory.stock_move", level: "write" } },
+    );
+    // "Deshacer" next to a manual adjustment on the moves list and the Stock tab (round 2, P02);
+    // shown only when the person may undo it (changes.mayUndo).
+    ctx.registerSlot(
+      "list.inventory.stock_move.columns",
+      { lazy: () => import("./ui/move-undo") },
+      {
+        priority: 10,
+        permission: { subject: "inventory.stock_move", level: "write" },
+        i18nKeys: ["inventory.move.undo", "inventory.move.undoTitle"],
+      },
     );
   },
 });

@@ -60,7 +60,8 @@ export function orderUndoStrategy(
 export const orderModel = defineModel({
   subject: ORDER_SUBJECT,
   table: "app.sales_orders",
-  label: { singular: k("singular"), plural: k("plural") },
+  // A new order starts as a quotation (round 2, C11): "Nuevo presupuesto".
+  label: { singular: k("singular"), plural: k("plural"), create: "sales.palette.newQuotation" },
   plural: "orders",
   fields: {
     number: { type: "text", label: k("fields.number"), readOnly: true, max: 20 },
@@ -157,9 +158,11 @@ export const orderModel = defineModel({
   // Confirmed, delivered or cancelled: the header is final like the lines (the database keeps it);
   // only the status actions still move the order.
   formLockedReason: (record) =>
-    isOrderStatus(record.values.status) && !linesEditable(record.values.status)
-      ? "sales.locks.header"
-      : null,
+    record.values.status === "cancelled"
+      ? "sales.locks.cancelled"
+      : isOrderStatus(record.values.status) && !linesEditable(record.values.status)
+        ? "sales.locks.header"
+        : null,
   constraintMessages: {
     sales_orders_header_locked: { messageKey: "sales.locks.header" },
     sales_orders_customer_inactive: {

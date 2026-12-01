@@ -92,8 +92,11 @@ export interface ModelDefinition {
   readonly table: string;
   /** Primary key column (uuid); default `id`. */
   readonly idColumn?: string;
-  /** i18n keys of the model's names. */
-  readonly label: { readonly singular: string; readonly plural: string };
+  /**
+   * i18n keys of the model's names; `create`: what making a new one is called ("Nuevo
+   * presupuesto" for an order, which starts as a quotation), for the create page and "New".
+   */
+  readonly label: { readonly singular: string; readonly plural: string; readonly create?: string };
   /** Machine plural for REST paths (`crm/contacts`); default `<model>s`. */
   readonly plural?: string;
   /** Built-in fields by key (^[a-z][a-z0-9_]{0,39}$), in display order. */

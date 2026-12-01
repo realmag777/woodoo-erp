@@ -122,7 +122,8 @@ test.describe("as the salesperson", () => {
       .fill(salesEs.palette.newQuotation);
     await palette(page).getByRole("option", { name: salesEs.palette.newQuotation }).click();
     await expect(
-      page.getByRole("heading", { level: 1, name: fill(v.create.title, { model: o.singular }) }),
+      // A new order starts as a quotation (round 2, C11).
+      page.getByRole("heading", { level: 1, name: salesEs.palette.newQuotation }),
     ).toBeVisible();
     await choose(page, o.fields.customer, customer);
     await page.getByRole("button", { name: v.form.save }).filter({ visible: true }).click();
@@ -199,7 +200,7 @@ test.describe("as the salesperson", () => {
     const negative = impact.locator("[data-negative]");
     await expect(negative).toHaveCount(1);
     await expect(negative).toContainText(hammer);
-    await expect(negative).toContainText("3 → -2");
+    await expect(negative).toContainText("3 ud → -2 ud");
     expect(await reservedOf(hammerId)).toBe("0.000");
     await confirm.getByRole("button", { name: st.confirmApply }).click();
     await expect(confirm).toBeHidden();
@@ -288,7 +289,7 @@ test.describe("as the readonly role", () => {
     await signIn(page, demoUser("readonly"));
     await page.goto("/sales/orders");
     await expect(page.getByRole("heading", { level: 1, name: o.plural })).toBeVisible();
-    await expect(page.getByRole("link", { name: v.list.new })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: salesEs.palette.newQuotation })).toHaveCount(0);
     await page.goto("/sales/orders/new");
     await expect(page.getByRole("alert").filter({ hasText: v.denied.title })).toBeVisible();
     await expect(page.getByRole("button", { name: v.form.save })).toHaveCount(0);

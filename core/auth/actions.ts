@@ -64,11 +64,15 @@ function finish(outcome: FlowOutcome): AuthFormState {
   return outcome.state;
 }
 
-export async function signInAction(_previous: AuthFormState, formData: FormData) {
+export async function signInAction(previous: AuthFormState, formData: FormData) {
   const facts = await requestFacts();
   if (!facts) return refused;
   const input = fields(formData, ["email", "password", "next"]);
-  return finish(await signInFlow(input, facts, await liveDeps()));
+  const state = finish(await signInFlow(input, facts, await liveDeps()));
+  // Counts the answers (the client sends the last state back: only a small whole number is kept).
+  const before = previous?.attempt;
+  const counted = typeof before === "number" && Number.isSafeInteger(before) && before >= 0;
+  return { ...state, attempt: (counted ? before : 0) + 1 };
 }
 
 export async function forgotPasswordAction(_previous: AuthFormState, formData: FormData) {

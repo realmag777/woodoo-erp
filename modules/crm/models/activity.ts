@@ -78,6 +78,8 @@ export const activityModel = defineModel({
   constraintMessages: {
     crm_activities_deal_inactive: { messageKey: "crm.errors.dealInactive", field: "deal" },
     crm_activities_contact_inactive: { messageKey: "crm.errors.contactInactive", field: "contact" },
+    // The deal belongs to another customer (round 2, C top1).
+    crm_activities_deal_contact: { messageKey: "crm.errors.dealOtherContact", field: "deal" },
     crm_activities_assignee_invalid: {
       messageKey: "crm.errors.assigneeInvalid",
       field: "assigned_to",

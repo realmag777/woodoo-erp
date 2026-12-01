@@ -6,6 +6,7 @@
 import { withActor } from "@/core/db";
 import { can } from "@/core/permissions/can";
 import type { RecordTabProps } from "@/core/views/record/record-view";
+import { withUnit } from "@/modules/inventory/api";
 import { documentTotals } from "@/modules/sales/api";
 
 import { earlierBases, readInvoice, readLines, readTaxRates } from "../invoices";
@@ -15,6 +16,7 @@ import { INVOICE_LINE_SUBJECT } from "../models";
 import { LinesEditor, type EditorLine, type EditorRate } from "./lines-editor";
 
 export default async function InvoiceLinesTab({
+  engine,
   actor,
   recordId,
   context,
@@ -41,6 +43,15 @@ export default async function InvoiceLinesTab({
   const input = (value: number, digits: number) =>
     f.number(value, { maximumFractionDigits: digits, useGrouping: false });
   const percent = (bp: number) => f.percent(bp / 10_000);
+  // A unit after every quantity of a product ("3,25 kg", round 2 C10); free text lines have none.
+  const units = await engine.modules.getModuleApi("inventory").productUnits(
+    actor,
+    lines.flatMap((line) => (line.productId ? [line.productId] : [])),
+  );
+  const amount = (thousandths: number, productId: string | null) => {
+    const text = f.number(thousandths / 1000, { maximumFractionDigits: 3 });
+    return withUnit(text, productId ? units.get(productId) : undefined, context.label);
+  };
 
   const rates: EditorRate[] = data.rates.map((rate) => ({
     id: rate.id,
@@ -56,7 +67,7 @@ export default async function InvoiceLinesTab({
     id: line.id,
     version: line.version,
     description: line.description,
-    quantity: f.number(line.quantity / 1000, { maximumFractionDigits: 3 }),
+    quantity: amount(line.quantity, line.productId),
     quantityInput: input(line.quantity / 1000, 3),
     unitPrice: f.money(line.unitPrice),
     unitPriceInput: f.number(line.unitPrice / 100, {

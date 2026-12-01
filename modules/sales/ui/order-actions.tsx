@@ -12,6 +12,7 @@ import { buttonVariants } from "@/core/ui/button";
 import { can } from "@/core/permissions/can";
 import { viewContext } from "@/core/views/format";
 import type { RecordSlotProps } from "@/core/views/module-page";
+import { inventoryApi, withUnit } from "@/modules/inventory/api";
 
 import { remainingOf } from "../deliveries";
 import { currentStep, deliverable, statusSteps } from "../lib/status";
@@ -38,6 +39,17 @@ export default async function OrderActions({ recordId, actions }: RecordSlotProp
   const reached = step ? statusSteps.indexOf(step) : -1;
   const toDeliver = remaining.filter((line) => line.remaining > 0);
   const f = context.formatters;
+  // "4 ud", "3,25 kg" in the delivery dialog (round 2, C10).
+  const units = await inventoryApi.productUnits(
+    actor,
+    toDeliver.flatMap((line) => (line.productId ? [line.productId] : [])),
+  );
+  const amount = (thousandths: number, productId: string | null) =>
+    withUnit(
+      f.number(thousandths / 1000, { maximumFractionDigits: 3 }),
+      productId ? units.get(productId) : undefined,
+      context.label,
+    );
   return (
     // `contents`: the bar and the buttons flow with the other modules' actions in the header.
     <div className="contents">
@@ -78,8 +90,8 @@ export default async function OrderActions({ recordId, actions }: RecordSlotProp
           lines={toDeliver.map((line) => ({
             orderLineId: line.orderLineId,
             description: line.description,
-            ordered: f.number(line.ordered / 1000, { maximumFractionDigits: 3 }),
-            remaining: f.number(line.remaining / 1000, { maximumFractionDigits: 3 }),
+            ordered: amount(line.ordered, line.productId),
+            remaining: amount(line.remaining, line.productId),
             remainingInput: f.number(line.remaining / 1000, {
               maximumFractionDigits: 3,
               useGrouping: false,

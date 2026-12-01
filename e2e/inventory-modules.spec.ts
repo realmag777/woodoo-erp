@@ -32,6 +32,9 @@ import {
 import { toggleModule } from "./helpers/modules";
 import { runTag } from "./helpers/users";
 
+/** The palette status line with no result: the "=0" branch of its count message. */
+const noResults = /=0 \{([^}]*)\}/.exec(es.shell.palette.results)?.[1] ?? "";
+
 test.describe.configure({ mode: "serial", timeout: 180_000 });
 
 const moduleName = invEs.module.name;
@@ -59,7 +62,9 @@ async function paletteShows(page: Page, text: string, option: string, shown: boo
   if (shown) {
     await expect(options.first()).toBeVisible();
   } else {
-    await expect(palette(page).getByText(es.shell.palette.empty)).toBeVisible();
+    // Said once, in the status line ("Ningún resultado"), with an empty list (as history-search).
+    await expect(palette(page).getByText(noResults)).toBeVisible();
+    await expect(palette(page).getByText(es.shell.palette.empty)).toHaveCount(0);
     await page.waitForTimeout(1_500);
     await expect(options).toHaveCount(0);
   }

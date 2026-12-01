@@ -93,8 +93,16 @@ describe("filters (parameterised SQL)", () => {
       filterCondition(f("name"), "contains", parsed.ok ? parsed.value : null),
     );
     expect(text).not.toContain("drop");
-    expect(text).toBe(`app.search_text("t"."name") like '%' || app.search_text($1::text) || '%'`);
-    expect(values).toEqual([evil.replace(/%|_|\\/g, (c) => `\\${c}`)]);
+    // One parameter per word (round 2, P01), never the text itself.
+    expect(text).toMatch(
+      /^\(app\.search_text\("t"\."name"\) like '%' \|\| app\.search_text\(\$1::text\)/,
+    );
+    expect(values).toEqual(evil.split(" ").map((word) => word.replace(/%|_|\\/g, (c) => `\\${c}`)));
+    const single = compile(filterCondition(f("name"), "contains", "x%"));
+    expect(single.text).toBe(
+      `app.search_text("t"."name") like '%' || app.search_text($1::text) || '%'`,
+    );
+    expect(single.values).toEqual(["x\\%"]);
   });
 
   it.each([
@@ -190,6 +198,19 @@ describe("filters (parameterised SQL)", () => {
     );
     expect(search.values).toEqual(["an\\%", "an\\%"]);
     expect(compile(searchCondition([], "x")).text).toBe("(false)");
+    // Every word, in any order, spaces collapsed (round 2, P01); each word in one of the fields.
+    const words = compile(searchCondition([f("name"), f("email")], "  martillo   carpintero "));
+    expect(words.text).toBe(
+      `((app.search_text("t"."name") like '%' || app.search_text($1::text) || '%' or app.search_text("t"."email") like '%' || app.search_text($2::text) || '%') and (app.search_text("t"."name") like '%' || app.search_text($3::text) || '%' or app.search_text("t"."email") like '%' || app.search_text($4::text) || '%'))`,
+    );
+    expect(words.values).toEqual(["martillo", "martillo", "carpintero", "carpintero"]);
+    // A phone number stays one piece (no "600" here and "101" there).
+    expect(compile(searchCondition([f("name")], "600 000 101")).values).toEqual(["600 000 101"]);
+    const contains = compile(filterCondition(f("name"), "contains", "tacos nailon"));
+    expect(contains.text).toBe(
+      `(app.search_text("t"."name") like '%' || app.search_text($1::text) || '%' and app.search_text("t"."name") like '%' || app.search_text($2::text) || '%')`,
+    );
+    expect(contains.values).toEqual(["tacos", "nailon"]);
     expect(compile(sortExpression(f("name")) as never).text).toBe(`lower("t"."name")`);
     expect(compile(sortExpression(f("price")) as never).text).toBe(`"t"."price"`);
     expect(sortExpression(f("colors"))).toBeNull();

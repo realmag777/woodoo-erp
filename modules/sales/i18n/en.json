@@ -120,8 +120,8 @@
     "deliveryValidated": "A validated delivery note cannot be undone: the goods have left the warehouse."
   },
   "confirm": {
-    "stock": "{product}: available {before, number} → {after, number}",
-    "stockNegative": "{product}: available {before, number} → {after, number} (below zero)"
+    "stock": "{product}: available {before, number} {unit, select, ud {ud} kg {kg} l {l} m {m} h {h} other {}} → {after, number} {unit, select, ud {ud} kg {kg} l {l} m {m} h {h} other {}}",
+    "stockNegative": "{product}: available {before, number} {unit, select, ud {ud} kg {kg} l {l} m {m} h {h} other {}} → {after, number} {unit, select, ud {ud} kg {kg} l {l} m {m} h {h} other {}} (below zero)"
   },
   "status": {
     "bar": "Order status",
@@ -147,7 +147,9 @@
     "cancelTitle": "Cancel order {order}?",
     "cancelText": "The quotation becomes Cancelled. You can undo it right after.",
     "cancelTextConfirmed": "The order becomes Cancelled and its reserved stock is released. You can undo it right after.",
-    "cancelApply": "Cancel order"
+    "cancelApply": "Cancel order",
+    "cancelQuotation": "Cancel quotation",
+    "cancelQuotationTitle": "Cancel quotation {order}?"
   },
   "lines": {
     "title": "Lines",
@@ -277,6 +279,7 @@
     "page": "Page {page} of {pages}"
   },
   "locks": {
-    "header": "This order is already confirmed or cancelled: its details can no longer be changed, only its status."
+    "header": "This order is already confirmed or cancelled: its details can no longer be changed, only its status.",
+    "cancelled": "This document is cancelled: its data can no longer be changed."
   }
 }

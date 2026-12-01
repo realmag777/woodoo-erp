@@ -50,6 +50,17 @@ export interface UndoPreviewView {
   readonly notes?: readonly string[];
 }
 
+/**
+ * An undo that only deletes what the operation created, or only adds opposite records (a stock
+ * move), with nothing changed since: it overwrites nothing, so the warning that it does would only
+ * scare (round 2, D1 review, P03).
+ */
+export function overwritesNothing(view: UndoPreviewView): boolean {
+  const items = view.items ?? [];
+  if (items.length === 0 || (view.overwrites?.length ?? 0) > 0) return false;
+  return items.every((item) => item.removed) || items.every((item) => item.added);
+}
+
 /** What deleting a record from its page answers: its operation (for the Undo), or why not. */
 export type DeleteState =
   | { readonly status: "deleted"; readonly operationId: string }

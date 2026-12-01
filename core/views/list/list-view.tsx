@@ -2,7 +2,8 @@
 // sortable headers, pagination with page size, row selection, CSV export of the current filter,
 // empty / no-results / permission-denied states, and a card layout below 768 px. Everything
 // comes from the effective schema (schema resolver); the URL holds the state, so lists are
-// shareable and the back button works. Extra columns come from the slot `list.<subject>.columns`.
+// shareable and the back button works. Extra columns come from the slot `list.<subject>.columns`
+// (server components: `ListColumnSlotProps`).
 import { ArrowDown, ArrowUp, ArrowUpDown, Download, Plus, X } from "lucide-react";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -24,6 +25,8 @@ import type { ListResult, RecordRow, RelationOption } from "@/core/data/service"
 import type { ModelSchema } from "@/core/models/resolver";
 import { can } from "@/core/permissions/can";
 import { DENSITY_COOKIE, parseDensity } from "@/core/preferences/density";
+import { menuItemsOf } from "@/core/shell/menu";
+import { isFilteredView } from "@/core/shell/paths";
 import { recordImageUrl } from "@/core/storage/image-url";
 import { buttonVariants } from "@/core/ui/button";
 
@@ -225,6 +228,12 @@ export async function ListView({
   }
 
   const params = toSearchParams(searchParams);
+  // A filtered list the menu names ("Presupuestos": orders in draft or sent) is titled so, not
+  // by the model's plural (round 2, C11).
+  const menuView = menuItemsOf(await engine.modules.slots.getSlotEntries("app.menu", actor)).find(
+    (item) => isFilteredView(basePath, params, item.href),
+  );
+  const pageTitle = menuView ? context.label(menuView.label) : title;
   const density = parseDensity((await cookies()).get(DENSITY_COOKIE)?.value);
   const relationOptions = schema.filters.some((field) => field.type === "relation")
     ? await engine.data.relationOptions(actor, subject)
@@ -322,7 +331,7 @@ export async function ListView({
     <section aria-labelledby="list-title" className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h1 id="list-title" className="text-xl font-semibold tracking-[-0.01em] md:text-2xl">
-          {title}
+          {pageTitle}
         </h1>
         <span
           className="text-sm text-muted-foreground tabular-nums"
@@ -341,7 +350,7 @@ export async function ListView({
           {createHref && schema.access.create ? (
             <Link href={createHref} className={buttonVariants({ variant: "default" })}>
               <Plus aria-hidden="true" />
-              {t("views.list.new")}
+              {schema.label.create ? context.label(schema.label.create) : t("views.list.new")}
             </Link>
           ) : null}
         </div>
@@ -431,7 +440,7 @@ export async function ListView({
           {/* Desktop and tablet: a table that scrolls inside its own container. */}
           <div className="hidden overflow-x-auto rounded-lg border border-border bg-card md:block">
             <table className="w-full border-collapse text-sm">
-              <caption className="sr-only">{title}</caption>
+              <caption className="sr-only">{pageTitle}</caption>
               <thead className="border-b border-border">
                 <tr>
                   <th scope="col" className="w-10 px-3">
@@ -456,7 +465,7 @@ export async function ListView({
                     engine={engine}
                     actor={actor}
                     slot={slotColumns}
-                    props={{ subject, header: true }}
+                    props={{ engine, actor, subject, header: true }}
                     wrap="th"
                   />
                 </tr>
@@ -492,7 +501,7 @@ export async function ListView({
                       engine={engine}
                       actor={actor}
                       slot={slotColumns}
-                      props={{ subject, record: row }}
+                      props={{ engine, actor, subject, record: row, ...(undo ? { undo } : {}) }}
                       wrap="td"
                     />
                   </tr>
@@ -533,6 +542,16 @@ export async function ListView({
                       ))}
                     </span>
                   </Link>
+                  {/* The slot's extra column, beside the card's link (a button is never inside
+                      a link): an overdue mark, an "Undo" (round 2, L05/P02). */}
+                  <div className="flex shrink-0 flex-col items-end gap-1 empty:hidden">
+                    <SlotOutlet
+                      engine={engine}
+                      actor={actor}
+                      slot={slotColumns}
+                      props={{ engine, actor, subject, record: row, ...(undo ? { undo } : {}) }}
+                    />
+                  </div>
                 </li>
               );
             })}

@@ -2,6 +2,7 @@
 // app's generic routes: the engine, the signed-in actor, the request's view context and the query.
 // The route has already checked that the module is enabled and the page's permission.
 import type { Actor } from "../db";
+import type { RecordRow } from "../data/service";
 import type { Engine } from "../engine";
 import type { ModuleCommandResult } from "@/core/modules/types";
 
@@ -60,6 +61,20 @@ export interface RecordSlotProps {
   readonly recordId: string;
   readonly actions: Pick<RecordActions, "save" | "previewUndo" | "applyUndo"> &
     Partial<Pick<RecordActions, "remove" | "command" | "bulk">>;
+}
+
+/**
+ * What an entry of the slot `list.<subject>.columns` receives (a server component): the header
+ * (`header`) or one row (`record`), and the list's undo actions when the page offers them. The
+ * desktop list shows it as a column; a record tab's related list after the row's values.
+ */
+export interface ListColumnSlotProps {
+  readonly engine: Engine;
+  readonly actor: Actor;
+  readonly subject: string;
+  readonly header?: boolean;
+  readonly record?: RecordRow;
+  readonly undo?: Pick<RecordActions, "previewUndo" | "applyUndo">;
 }
 
 export interface ModulePageProps {

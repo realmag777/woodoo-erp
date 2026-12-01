@@ -158,16 +158,18 @@ In the Supabase dashboard (the local equivalents are in `supabase/config.toml`, 
 - **Authentication → URL Configuration**: Site URL `https://<app>`; Redirect URLs: add
   `https://<app>/reset-password` (the password reset and invitation e-mails link there; a link to
   a URL not on this list falls back to the Site URL and fails).
-- **Authentication → Emails → SMTP Settings**: enable custom SMTP (host, port, user, password,
-  sender `WooDoo <no-reply@your-domain>`). The built-in sender only delivers to your own team's
-  addresses, a few per hour.
+- **Authentication → Emails → SMTP Settings**: enable custom SMTP (host, port, user, password),
+  **Sender email** `no-reply@your-domain` and **Sender name** `WooDoo` (the local equivalent is
+  `[local_smtp]` in `supabase/config.toml`; without it people get mail from "Admin", which looks
+  like phishing). The built-in sender only delivers to your own team's addresses, a few per hour.
 - **Authentication → Emails → Templates**, both with the subjects and HTML of
   `supabase/config.toml` (the app's `/reset-password` page expects these links, not the default
-  ones):
-  - **Reset password**: subject `Restablecer la contraseña de WooDoo · Reset your WooDoo password`,
-    body = the content of `supabase/templates/recovery.html`;
-  - **Invite user**: subject `Tu acceso a WooDoo · Your WooDoo access`, body =
-    `supabase/templates/invite.html`.
+  ones). They are in Spanish, the demo company's language; for another language, replace the texts
+  with that language's `email.recovery` / `email.invite` from `messages/*.json`:
+  - **Reset password**: subject `Restablecer la contraseña de WooDoo`, body = the content of
+    `supabase/templates/recovery.html` (it reads well both when the person asked for it and when
+    an admin sent it from **Ajustes → Usuarios**);
+  - **Invite user**: subject `Tu acceso a WooDoo`, body = `supabase/templates/invite.html`.
 - **Authentication → Rate Limits**: WooDoo calls Auth from the server, so Auth sees Vercel's
   addresses for every person and its per-IP limits are shared by the whole team. For a team of up
   to about 50 people set: sign-ups and sign-ins **300** per 5 min, token refreshes **1800** per 5

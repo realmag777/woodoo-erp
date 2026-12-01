@@ -120,8 +120,8 @@
     "deliveryValidated": "Un albarán validado no se puede deshacer: la mercancía ya salió del almacén."
   },
   "confirm": {
-    "stock": "{product}: disponible {before, number} → {after, number}",
-    "stockNegative": "{product}: disponible {before, number} → {after, number} (por debajo de cero)"
+    "stock": "{product}: disponible {before, number} {unit, select, ud {ud} kg {kg} l {l} m {m} h {h} other {}} → {after, number} {unit, select, ud {ud} kg {kg} l {l} m {m} h {h} other {}}",
+    "stockNegative": "{product}: disponible {before, number} {unit, select, ud {ud} kg {kg} l {l} m {m} h {h} other {}} → {after, number} {unit, select, ud {ud} kg {kg} l {l} m {m} h {h} other {}} (por debajo de cero)"
   },
   "status": {
     "bar": "Estado del pedido",
@@ -147,7 +147,9 @@
     "cancelTitle": "¿Cancelar el pedido {order}?",
     "cancelText": "El presupuesto pasa a Cancelado. Puedes deshacerlo justo después.",
     "cancelTextConfirmed": "El pedido pasa a Cancelado y se libera el stock reservado. Puedes deshacerlo justo después.",
-    "cancelApply": "Cancelar pedido"
+    "cancelApply": "Cancelar pedido",
+    "cancelQuotation": "Cancelar presupuesto",
+    "cancelQuotationTitle": "¿Cancelar el presupuesto {order}?"
   },
   "lines": {
     "title": "Líneas",
@@ -277,6 +279,7 @@
     "page": "Página {page} de {pages}"
   },
   "locks": {
-    "header": "Este pedido ya está confirmado o anulado: sus datos ya no se pueden modificar, solo su estado."
+    "header": "Este pedido ya está confirmado o anulado: sus datos ya no se pueden modificar, solo su estado.",
+    "cancelled": "Este documento está cancelado: sus datos ya no se pueden modificar."
   }
 }

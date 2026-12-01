@@ -1,10 +1,10 @@
 # WooDoo — Progress
 
-Updated: 2026-11-28
+Updated: 2026-12-01
 
 ## Current stage
 
-**All stages 0–10 done** (tags `stage-0` … `stage-10`). Deployment to Supabase Cloud + Vercel is Ross's step: follow `docs/deploy.md`.
+**All stages 0–10 done** (tags `stage-0` … `stage-10`), then two rounds of user testing with four `user-tester` agents and their fixes (tasks A–C after round 1, D1–D2 after round 2; `docs/qa/`). One-command demo: `npm run demo`. Deployment to Supabase Cloud + Vercel is Ross's step: follow `docs/deploy.md`.
 
 ## Stages
 
@@ -24,6 +24,8 @@ Updated: 2026-11-28
 
 ## Done
 
+- User testing (2026-11-30 – 2026-12-01): role `user-tester` (`.claude/agents/user-tester.md`); round 1 — 72 findings + 1 from Ross, no blockers; fixes in tasks A (money and documents), B (search and history), C (forms, warehouse, phone), each Testing PASS (A and B in round 2, C in round 2); round 2 — 48 of 53 fixes confirmed, 5 partly, 0 broken, 37 new findings, no blockers; fixes D1 (invoicing, undo, one money unit in MCP/REST) and D2 (CRM, multi-word search, phone). Reports, screenshots and triage in `docs/qa/round-1/` and `docs/qa/round-2/`; the rest in ROADMAP "From user testing".
+- Image upload of phone photos (found by Ross), one-command demo (`npm run demo`, `demo:reset`, `demo:install`), isolated preview build with the version in the user menu — each Testing PASS.
 - 10 Deployment readiness: `docs/deploy.md` (Supabase EU + pg_cron/pg_net, env vars, migrate, demo seed or first admin, Vercel, Auth settings, webhook delivery job via Vault, verify checklist), `deploy:check-env` / `deploy:migrate` / `deploy:seed-demo` / `deploy:storage-cleanup`, `vercel.json` (fra1); MCP create/update refuse unknown keys like REST — Testing PASS in round 1 (Option B and the pg_cron job verified on a fresh local DB). Stage 10 tagged `stage-10`.
 - 9b Polish: webhooks delivery log fits at 1280, SSRF also refuses `::/96` and `2002::/16`, `npm run screenshots` (10 key screens in `docs/screenshots/`), final README (architecture, quality gates, agent team, author), demo e-mails on `.test`, read-only invoice snapshot fields — Testing PASS in round 2. Stage 9 tagged `stage-9`.
 - 9a Dashboard "Operaciones recientes" widget (agent/integration actors with key names) and the demo company Ferretería Albaida S.L. (20 contacts, 16 deals, 40 products, 15 orders in every status, 11 invoices, history with MCP agent, REST integration and an undo; seed idempotent) — Testing PASS in round 1.

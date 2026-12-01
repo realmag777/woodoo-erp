@@ -362,8 +362,8 @@ describe.skipIf(skipDb)("invoicing, round 2", () => {
     expect(before).toEqual({
       delivered: false,
       lines: [
-        { description: "Camiseta", quantity: 4_000 },
-        { description: "Guía práctica", quantity: 2_000 },
+        { description: "Camiseta", quantity: 4_000, product: null },
+        { description: "Guía práctica", quantity: 2_000, product: null },
       ],
       total: 13_963,
     });
@@ -378,7 +378,7 @@ describe.skipIf(skipDb)("invoicing, round 2", () => {
     const delivered = await orderBillable(salesApi, salesUser.actor, order.id);
     expect(draftSummary(delivered?.order as never, delivered?.lines ?? [])).toEqual({
       delivered: true,
-      lines: [{ description: "Camiseta", quantity: 1_000 }],
+      lines: [{ description: "Camiseta", quantity: 1_000, product: null }],
       total: 2_287,
     });
   });

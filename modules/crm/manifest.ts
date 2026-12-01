@@ -49,6 +49,8 @@ export const crm = defineModule({
     "record.crm.contact.actions",
     "record.crm.contact.tabs",
     "record.crm.deal.tabs",
+    "record.crm.activity.actions",
+    "list.crm.activity.columns",
   ],
   webhookEvents: [...crmEvents],
   permissions: {
@@ -142,6 +144,26 @@ export const crm = defineModule({
       "record.crm.contact.actions",
       { lazy: () => import("./ui/contact-links") },
       { priority: 10, permission: { subject: "crm.contact", level: "read" } },
+    );
+    // On an activity: overdue mark, its contact and the contact's phone (round 2, L05).
+    ctx.registerSlot(
+      "record.crm.activity.actions",
+      { lazy: () => import("./ui/activity-links") },
+      {
+        priority: 10,
+        permission: { subject: "crm.activity", level: "read" },
+        i18nKeys: ["crm.activity.overdue", "crm.links.call"],
+      },
+    );
+    // "Vencida" on activity rows: the list of all and the Activities tabs (round 2, L05/L06).
+    ctx.registerSlot(
+      "list.crm.activity.columns",
+      { lazy: () => import("./ui/activity-overdue") },
+      {
+        priority: 10,
+        permission: { subject: "crm.activity", level: "read" },
+        i18nKeys: ["crm.activity.overdue", "crm.activity.overdueColumn"],
+      },
     );
     // A company's people (C06): on companies only.
     ctx.registerSlot(

@@ -1,13 +1,13 @@
 // Auth e-mails are rendered by Supabase Auth from supabase/templates/*.html, outside next-intl.
-// Their text must be the text of messages/*.json (DIRECTRICES 4.1), in every language: the
-// password reset e-mail ("recovery") and the password-setup e-mail of a user an administrator
-// created ("invite", stage 2.6b).
+// Their text must be the text of messages/es.json (DIRECTRICES 4.1): the password reset e-mail
+// ("recovery") and the password-setup e-mail of a user an administrator created ("invite", stage
+// 2.6b). They are in Spanish only, the company's language (round 2, L09: no mixed-language
+// e-mails), from the sender "WooDoo".
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import en from "@/messages/en.json";
 import es from "@/messages/es.json";
 
 const root = join(import.meta.dirname, "..", "..");
@@ -28,13 +28,11 @@ function read(name: (typeof templates)[number]) {
 describe.each(templates)("the %s e-mail", (name) => {
   const { html, text } = read(name);
 
-  it.each([
-    ["es", es],
-    ["en", en],
-  ])(`contains every %s text of email.${name}`, (_locale, messages) => {
-    const { subject, ...body } = messages.email[name];
+  it(`contains every Spanish text of email.${name}, and only those`, () => {
+    const { subject, ...body } = es.email[name];
     for (const value of Object.values(body)) expect(text).toContain(value);
-    expect(config).toContain(subject);
+    expect(config).toContain(`subject = "${subject}"`);
+    expect(html).not.toContain('lang="en"');
   });
 
   it("links to /reset-password with the token hash and its type, nothing else from the request", () => {
@@ -43,6 +41,10 @@ describe.each(templates)("the %s e-mail", (name) => {
     for (const link of links) {
       expect(link).toBe(`{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=${name}`);
     }
+  });
+
+  it("comes from WooDoo, not the default sender", () => {
+    expect(config).toContain('sender_name = "WooDoo"');
   });
 
   it("is the configured template", () => {

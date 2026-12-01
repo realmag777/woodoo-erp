@@ -123,7 +123,9 @@
       "order": "Pedido",
       "delivery": "Albarán",
       "none": "Ajuste manual"
-    }
+    },
+    "undo": "Deshacer",
+    "undoTitle": "Deshacer el ajuste: {reason}"
   },
   "undo": {
     "stock": "Stock de {product}: {before, number} → {after, number} {unit, select, ud {ud} kg {kg} l {l} m {m} h {h} other {}}",

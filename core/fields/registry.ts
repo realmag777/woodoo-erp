@@ -7,6 +7,7 @@ import type { Locale } from "../i18n/config";
 import type { Formatters } from "../i18n/format";
 
 import { csvDateTime, csvNumber, defaultCsvFormat, type CsvFormat } from "./csv";
+import { searchWords } from "./relation-choices";
 import { Fragment, ident, join, sql, trusted, escapeLike } from "./sql";
 import {
   listOperators,
@@ -409,26 +410,55 @@ export function phoneDigits(text: string): string | null {
   return digits;
 }
 
-/**
- * A text expression contains what was typed, ignoring case and accents ("Martinez" finds
- * "Martínez"): app.search_text from the core_search migration on both sides.
- */
-export function textSearchMatch(expr: Fragment, text: string): Fragment {
+/** A text expression contains one piece of text, ignoring case and accents. */
+function containsText(expr: Fragment, text: string): Fragment {
   return sql`app.search_text(${expr}) like '%' || app.search_text(${escapeLike(text)}::text) || '%'`;
 }
 
-/** The free-text search condition over searchable fields (case- and accent-insensitive). */
+/**
+ * A text expression contains every word typed, in any order, ignoring case and accents
+ * ("Martinez" finds "Martínez", "martillo carpintero" finds "Martillo de carpintero", round 2
+ * P01): app.search_text from the core_search migration on both sides, one LIKE per word, so a
+ * trigram index on the expression still serves it. No words: the text as typed.
+ */
+export function textSearchMatch(expr: Fragment, text: string): Fragment {
+  const words = searchWords(text);
+  if (words.length <= 1) return containsText(expr, words[0] ?? text);
+  return sql`(${join(
+    words.map((word) => containsText(expr, word)),
+    " and ",
+  )})`;
+}
+
+/**
+ * The free-text search condition over searchable fields (case- and accent-insensitive): every
+ * word typed is in one of the fields ("ana 600" finds Ana by her phone). Text that reads as a
+ * phone number is matched as a whole, also by its digits, so "600 000 101" never matches a
+ * contact holding "600" and "101" in different places.
+ */
 export function searchCondition(fields: readonly ResolvedField[], text: string): Fragment {
   const digits = phoneDigits(text);
-  const conditions: Fragment[] = [];
-  for (const field of fields) {
+  const values = fields.map((field) =>
     // A list (tags) is searched in its JSON text form: the items with their quotes.
-    const value =
-      fieldTypes[field.type].family === "list"
-        ? sql`(${valueExpression(field)})::text`
-        : valueExpression(field);
-    conditions.push(textSearchMatch(value, text));
-    if (digits !== null && (field.type === "phone" || field.type === "tags")) {
+    fieldTypes[field.type].family === "list"
+      ? { field, value: sql`(${valueExpression(field)})::text` }
+      : { field, value: valueExpression(field) },
+  );
+  const anyField = (word: string) =>
+    sql`(${join(
+      values.map(({ value }) => containsText(value, word)),
+      " or ",
+      sql`false`,
+    )})`;
+  if (digits === null) {
+    const words = searchWords(text);
+    if (words.length <= 1) return anyField(words[0] ?? text);
+    return sql`(${join(words.map(anyField), " and ")})`;
+  }
+  const conditions: Fragment[] = [];
+  for (const { field, value } of values) {
+    conditions.push(containsText(value, text.trim()));
+    if (field.type === "phone" || field.type === "tags") {
       conditions.push(sql`app.search_digits(${value}) like '%' || ${digits}::text || '%'`);
     }
   }

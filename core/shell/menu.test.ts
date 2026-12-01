@@ -134,6 +134,24 @@ describe("current item", () => {
     expect(currentHref("/settings/company", hrefs)).toBe("/settings");
     expect(currentHref("/", hrefs)).toBe("/");
     expect(currentHref("/nowhere", hrefs)).toBeNull();
+    // A filtered list in the menu is current while the address holds its filter (round 2, C11).
+    const sales = ["/sales/orders?f=draft&f=sent", "/sales/orders"];
+    expect(currentHref("/sales/orders", sales, new URLSearchParams("f=draft&f=sent&q=x"))).toBe(
+      sales[0],
+    );
+    expect(currentHref("/sales/orders", sales, new URLSearchParams("f=draft"))).toBe(sales[1]);
+    expect(currentHref("/sales/orders/1", sales, new URLSearchParams("f=draft&f=sent"))).toBe(
+      sales[1],
+    );
+    const quotes = {
+      paths: { "/": "Panel", "/sales/orders": "Pedidos", [sales[0] as string]: "Presupuestos" },
+      records: {},
+    };
+    expect(breadcrumbsFor("/sales/orders", quotes, new URLSearchParams("f=sent&f=draft"))).toEqual([
+      { href: "/", label: "Panel" },
+      { href: sales[0], label: "Presupuestos" },
+    ]);
+    expect(breadcrumbsFor("/sales/orders", quotes).at(-1)?.label).toBe("Pedidos");
   });
 });
 

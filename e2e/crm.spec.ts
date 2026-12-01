@@ -257,7 +257,8 @@ test.describe("as the salesperson", () => {
     await toast.getByRole("button", { name: v.form.undo }).focus();
     await page.keyboard.press("Enter");
     const undo = page.getByRole("dialog", { name: v.undo.title });
-    await expect(undo.getByText(v.undo.overwriteWarning)).toBeVisible();
+    // Undoing a creation only removes it: nothing is overwritten, so no warning (round 2).
+    await expect(undo.getByText(v.undo.overwriteWarning)).toHaveCount(0);
     await undo
       .getByRole("button", {
         // The ICU plural's "one" branch: "Deshacer en 1 registro".

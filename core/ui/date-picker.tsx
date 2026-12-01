@@ -13,6 +13,7 @@ import * as React from "react";
 import {
   formatDateText,
   fromPickerDate,
+  localDateTimeToIso,
   parseDateText,
   parseDateTimeText,
   parseTimeText,
@@ -56,7 +57,11 @@ export interface DatePickerProps extends Omit<
    * that are not a <Field> (list filters).
    */
   readonly canonicalName?: string;
-  /** Time a date-time gets when only a day is picked (default 00:00). */
+  /**
+   * Time a date-time gets when only a day is picked (default 09:00, the start of a working day,
+   * never midnight by accident: round 2, C09). In a list filter, a day typed alone gets it too
+   * ("Hasta 01/12/2026" covers the whole day, round 2 L06).
+   */
   readonly defaultTime?: string;
   /**
    * Outside a <Field>: show the error of an unreadable date even before the input loses the focus
@@ -73,6 +78,12 @@ function typeInto(input: HTMLInputElement | null, text: string): void {
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
+/** A text that is only a day ("01/12/2026"), at `time` in `timeZone`: an ISO instant, or null. */
+function dayAlone(text: string, locale: string, time: string, timeZone: string): string | null {
+  const day = parseDateText(text.trim(), locale);
+  return day ? localDateTimeToIso(`${day}T${time}`, timeZone) : null;
+}
+
 function DatePicker({
   mode,
   defaultText = "",
@@ -80,7 +91,7 @@ function DatePicker({
   timeZone,
   labels,
   canonicalName,
-  defaultTime = "00:00",
+  defaultTime = "09:00",
   showError = false,
   className,
   onChange,
@@ -104,7 +115,11 @@ function DatePicker({
   const day = parseDateText(dayText, locale);
   const time = (parts && parseTimeText(parts.time)) ?? null;
   const canonical =
-    mode === "date" ? (day ?? "") : (parseDateTimeText(text, locale, timeZone) ?? "");
+    mode === "date"
+      ? (day ?? "")
+      : (parseDateTimeText(text, locale, timeZone) ??
+        // A filter's bound typed as a day alone: that day at the bound's time.
+        ((canonicalName && dayAlone(text, locale, defaultTime, timeZone)) || ""));
   const invalid = text.trim() !== "" && canonical === "";
   // Inside a <Field> the field shows its own error; a standalone picker shows it here.
   const ownError = Boolean(canonicalName) && invalid && (touched || showError);
@@ -136,7 +151,7 @@ function DatePicker({
         <Input
           ref={inputRef}
           type="text"
-          inputMode="numeric"
+          inputMode={mode === "date" ? "numeric" : "text"}
           autoComplete="off"
           spellCheck={false}
           placeholder={labels.placeholder}

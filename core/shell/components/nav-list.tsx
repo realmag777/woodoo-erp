@@ -5,7 +5,7 @@
 // labels wrap to two lines rather than truncate (10). Collapsed (the 56 px rail): icons only, the
 // label stays the link's accessible name and shows as a tooltip on hover and focus.
 import { LockableLink } from "@/core/ui/lockable-link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 import { cn } from "@/core/lib/utils";
 import { Tooltip } from "@/core/ui/tooltip";
@@ -69,9 +69,11 @@ export function NavList({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
+  const search = useSearchParams();
   const current = currentHref(
     pathname,
     items.map((item) => item.href),
+    new URLSearchParams(search.toString()),
   );
   const main = items.filter((item) => item.section === "main");
   const end = items.filter((item) => item.section === "end");

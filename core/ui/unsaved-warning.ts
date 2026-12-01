@@ -2,8 +2,9 @@
 
 // The "leave page?" warning of a form with unsaved changes (user testing C14, J16): the browser's
 // own prompt on a reload, a typed address or closing the tab (`beforeunload`), and the browser's
-// confirm when a link of the app is followed (the sidebar, a breadcrumb). Nothing more: the form
-// decides what "unsaved" means (`isDirty`), read at the moment of leaving.
+// confirm when a link of the app is followed (the sidebar, a breadcrumb) or the command palette
+// goes to another page (`confirmUnsavedLeave`, round 2 C14). Nothing more: the form decides what
+// "unsaved" means (`isDirty`), read at the moment of leaving.
 import * as React from "react";
 
 /** A click that follows a link of this app to another page (not a new tab, not a download). */
@@ -20,6 +21,21 @@ function leavingLink(event: MouseEvent): HTMLAnchorElement | null {
     return null;
   }
   return link;
+}
+
+/** The forms on the page with their question, for a navigation that is not a link click. */
+const forms = new Set<() => string | null>();
+
+/**
+ * Whether the app may go to another page by code (the command palette): true when no form holds
+ * unsaved changes, or the person confirms leaving them.
+ */
+export function confirmUnsavedLeave(): boolean {
+  for (const unsaved of forms) {
+    const message = unsaved();
+    if (message !== null) return window.confirm(message);
+  }
+  return true;
 }
 
 export function useUnsavedWarning(isDirty: () => boolean, message: string): void {
@@ -41,9 +57,12 @@ export function useUnsavedWarning(isDirty: () => boolean, message: string): void
         event.stopPropagation();
       }
     };
+    const unsaved = () => (dirtyRef.current() ? messageRef.current : null);
+    forms.add(unsaved);
     window.addEventListener("beforeunload", onBeforeUnload);
     document.addEventListener("click", onClick, true);
     return () => {
+      forms.delete(unsaved);
       window.removeEventListener("beforeunload", onBeforeUnload);
       document.removeEventListener("click", onClick, true);
     };

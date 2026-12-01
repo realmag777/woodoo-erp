@@ -78,7 +78,7 @@ describe("client checks of form input (the summary's source on a blocked submit)
       ["company_name", "required"],
       ["tax_id", "invalidTaxId"],
       ["founded", "invalidDate"],
-      ["meeting", "invalidDate"],
+      ["meeting", "invalidDateTime"],
       ["size", "tooSmall"],
       ["tags", "invalidChoice"],
     ]);

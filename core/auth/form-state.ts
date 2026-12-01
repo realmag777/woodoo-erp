@@ -12,6 +12,11 @@ export interface AuthFormState {
   readonly fieldErrors?: FieldErrors;
   /** The e-mail as typed, so the field keeps it after an error. Passwords are never echoed. */
   readonly email?: string;
+  /**
+   * Sign-in answers so far: the cleared password field starts fresh after each one, without the
+   * "Escribe tu contraseña" of an empty field next to the real error (round 2, L10).
+   */
+  readonly attempt?: number;
 }
 
 export const initialFormState: AuthFormState = { status: "idle" };

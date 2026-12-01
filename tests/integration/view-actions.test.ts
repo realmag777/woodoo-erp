@@ -210,7 +210,7 @@ describe.skipIf(skipDb)("form, undo and CSV actions", () => {
     );
     expect(unreadable).toMatchObject({
       status: "error",
-      fieldErrors: { qty: [es.validation.invalidNumber], seen_at: [es.validation.invalidDate] },
+      fieldErrors: { qty: [es.validation.invalidNumber], seen_at: [es.validation.invalidDateTime] },
     });
     const invalid = await saveRecordFromForm(
       engine,

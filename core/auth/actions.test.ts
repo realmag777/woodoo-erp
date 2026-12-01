@@ -131,7 +131,16 @@ describe("signInAction", () => {
       status: "error",
       formError: "invalidCredentials",
       email: "ana@woodoo.test",
+      attempt: 1,
     });
+    // Each answer counts, so the form gives the cleared password a fresh field (round 2, L10).
+    auth.signInWithPassword.mockResolvedValueOnce({
+      ok: false,
+      code: "invalid_credentials",
+      status: 400,
+    });
+    const again = await signInAction(state, form({ email: "ana@woodoo.test", password: typed }));
+    expect(again.attempt).toBe(2);
   });
 
   it("reads text fields only: a file in place of the e-mail is a missing e-mail", async () => {

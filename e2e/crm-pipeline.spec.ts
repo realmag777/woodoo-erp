@@ -93,16 +93,17 @@ test.describe("the pipeline board", () => {
         // Drag with the mouse: Nuevo → Propuesta.
         const from = card(page, first);
         const target = column(page, "Propuesta");
+        // The card may sort below the fold (no close date): bring it into view, then drop it at
+        // the target column, at the card's own height.
+        await from.scrollIntoViewIfNeeded();
         const start = await from.boundingBox();
         const end = await target.boundingBox();
         if (!start || !end) throw new Error("no boxes");
-        await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+        const y = start.y + start.height / 2;
+        await page.mouse.move(start.x + start.width / 2, y);
         await page.mouse.down();
         for (let step = 1; step <= 12; step++) {
-          await page.mouse.move(
-            start.x + ((end.x + 60 - start.x) * step) / 12,
-            start.y + ((end.y + 80 - start.y) * step) / 12,
-          );
+          await page.mouse.move(start.x + ((end.x + end.width / 2 - start.x) * step) / 12, y);
         }
         await page.mouse.up();
       } else {

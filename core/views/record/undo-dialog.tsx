@@ -21,7 +21,7 @@ import {
 } from "@/core/ui/dialog";
 import { toast } from "@/core/ui/toast";
 
-import type { ApplyUndoState, UndoPreviewView } from "../save-state";
+import { overwritesNothing, type ApplyUndoState, type UndoPreviewView } from "../save-state";
 
 import { announceWritten } from "./written";
 
@@ -143,21 +143,23 @@ export function UndoDialog({
               {/* Added records (the opposite of a stock move) are not "restored": said apart. */}
               {describeUndo(view.items ?? [], view.count ?? 0, t as unknown as UndoT)}
             </DialogDescription>
-            <Alert variant="warning">
-              <p className="font-medium">{t("overwriteWarning")}</p>
-              {view.overwrites && view.overwrites.length > 0 ? (
-                <>
-                  <p className="pt-1">{t("changedSince", { count: view.overwrites.length })}</p>
-                  <ul className="list-disc ps-5 pt-1 wrap-anywhere">
-                    {view.overwrites.map((item, index) => (
-                      <li key={index}>
-                        {item.title}: {item.fields.join(", ")}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              ) : null}
-            </Alert>
+            {overwritesNothing(view) ? null : (
+              <Alert variant="warning">
+                <p className="font-medium">{t("overwriteWarning")}</p>
+                {view.overwrites && view.overwrites.length > 0 ? (
+                  <>
+                    <p className="pt-1">{t("changedSince", { count: view.overwrites.length })}</p>
+                    <ul className="list-disc ps-5 pt-1 wrap-anywhere">
+                      {view.overwrites.map((item, index) => (
+                        <li key={index}>
+                          {item.title}: {item.fields.join(", ")}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : null}
+              </Alert>
+            )}
             {view.notes && view.notes.length > 0 ? (
               <Alert variant="info">
                 <ul className="flex flex-col gap-1">

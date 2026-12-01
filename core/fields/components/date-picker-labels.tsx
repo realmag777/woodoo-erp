@@ -21,6 +21,6 @@ export function useDatePickerLabels(field: string, mode: "date" | "datetime"): D
     time: t("time"),
     timePlaceholder: t("timePlaceholder"),
     done: t("done"),
-    invalid: tv("invalidDate"),
+    invalid: tv(mode === "date" ? "invalidDate" : "invalidDateTime"),
   };
 }

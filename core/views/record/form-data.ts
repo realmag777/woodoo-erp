@@ -7,6 +7,7 @@ import "server-only";
 import { formatValue } from "@/core/fields/registry";
 import { RELATION_OPTIONS_MAX, type RelationOption } from "@/core/data/service";
 import type { ClientField } from "@/core/fields/client";
+import type { ResolvedField } from "@/core/fields/types";
 import type { ModelSchema } from "@/core/models/resolver";
 import type { FieldValues } from "@/core/records/adapter";
 
@@ -73,10 +74,18 @@ export function buildFormData(
       ),
     ]),
   );
+  // A number with a unit field reads "38 kg" on the form too, as in lists (round 2, P05).
+  const withUnit = (field: ResolvedField, display: string) => {
+    const unitKey = field.type === "number" ? field.unitField : undefined;
+    const unitField = unitKey ? schema.field(unitKey) : undefined;
+    if (display === "" || !unitField) return display;
+    const unit = formatValue(unitField, record.values[unitField.key], formatContext);
+    return unit ? `${display} ${unit}` : display;
+  };
   const displays = Object.fromEntries(
     schema.fields.map((field) => [
       field.key,
-      formatValue(field, record.values[field.key], formatContext),
+      withUnit(field, formatValue(field, record.values[field.key], formatContext)),
     ]),
   );
   const sections = chosen.map((section) => ({

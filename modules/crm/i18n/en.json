@@ -137,7 +137,9 @@
     "sections": {
       "activity": "Activity",
       "related": "Related to"
-    }
+    },
+    "overdue": "Overdue",
+    "overdueColumn": "Due"
   },
   "errors": {
     "companyKind": "Choose an active company.",
@@ -148,6 +150,7 @@
     "stageInactive": "Choose an active stage.",
     "contactInactive": "Choose an active contact.",
     "dealInactive": "Choose an active deal.",
+    "dealOtherContact": "This deal belongs to another customer: choose one of this contact's deals or change the contact.",
     "assigneeInvalid": "Choose an active person who can see activities.",
     "stageInUse": "This stage holds deals. Move them to another stage before deleting it."
   },
@@ -215,6 +218,7 @@
   },
   "links": {
     "call": "Call {phone}",
-    "email": "Email {email}"
+    "email": "Email {email}",
+    "company": "Company: {company}"
   }
 }

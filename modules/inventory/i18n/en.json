@@ -123,7 +123,9 @@
       "order": "Order",
       "delivery": "Delivery note",
       "none": "Manual adjustment"
-    }
+    },
+    "undo": "Undo",
+    "undoTitle": "Undo the adjustment: {reason}"
   },
   "undo": {
     "stock": "Stock of {product}: {before, number} → {after, number} {unit, select, ud {pcs} kg {kg} l {l} m {m} h {h} other {}}",

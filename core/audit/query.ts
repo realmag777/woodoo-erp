@@ -10,6 +10,7 @@ import { DataError } from "../data/errors";
 import { SEARCH_MAX_LENGTH, type FilterInput, type ListQueryInput } from "../data/query";
 import { dayStartIso, nextCalendarDate, splitCalendarDate } from "../fields/dates";
 import { escapeLike, join, sql, type Fragment } from "../fields/sql";
+import { searchWords } from "../fields/relation-choices";
 
 export const actorTypes = ["human", "agent", "integration", "system"] as const;
 export type ActorType = (typeof actorTypes)[number];
@@ -218,10 +219,10 @@ function titleExpression(context: AuditSqlContext): Fragment {
 /** The WHERE conditions of a query (always at least `true`). */
 export function auditConditions(query: AuditQuery, context: AuditSqlContext): Fragment {
   const conditions: Fragment[] = [];
-  if (query.q !== "") {
-    // Case- and accent-insensitive, like every search (app.search_text, core_search migration).
-    const pattern = escapeLike(query.q);
-    const like = sql`'%' || app.search_text(${pattern}::text) || '%'`;
+  // Case- and accent-insensitive, like every search (app.search_text, core_search migration),
+  // and every word typed in one of the places, in any order (round 2, P01).
+  for (const word of searchWords(query.q)) {
+    const like = sql`'%' || app.search_text(${escapeLike(word)}::text) || '%'`;
     conditions.push(sql`(a.subject ilike ${like}
       or app.search_text(a.key_name) like ${like}
       or a.record_id::text ilike ${like}

@@ -17,7 +17,7 @@ import {
   textSearchMatch,
   type FormatContext,
 } from "../fields/registry";
-import { foldText } from "../fields/relation-choices";
+import { matchesWords } from "../fields/relation-choices";
 import { Fragment, ident, join, sql } from "../fields/sql";
 import type { ResolvedField } from "../fields/types";
 import { versionExpression } from "../models/adapter";
@@ -360,9 +360,7 @@ export function createDataService({ models, resolver }: DataServiceDeps): DataSe
     if (field.type !== "relation") return [];
     if (field.target === PEOPLE_SUBJECT) {
       const people = await subjectPeople(tx, schema.subject, null);
-      return text
-        ? people.filter((person) => foldText(person.label).includes(foldText(text)))
-        : people;
+      return text ? people.filter((person) => matchesWords(person.label, text)) : people;
     }
     const target = models.get(field.target);
     if (!target || !readable.has(target.subject)) return [];

@@ -144,7 +144,9 @@ export async function RecordView(props: RecordViewProps) {
     ...(relationOptions ? { relationOptions } : {}),
   });
 
-  // A read-only relation links to its record (the invoice's customer, J14), when it has a page.
+  // A read-only relation links to its record (the invoice's customer, J14), when it has a page
+  // the person may open: "Comercial" is a name, not a link, for whoever may not read users
+  // (round 2, C06).
   const relationLinks: Record<string, string> = {};
   for (const field of schema.fields) {
     const value = record.values[field.key];
@@ -152,7 +154,9 @@ export async function RecordView(props: RecordViewProps) {
       continue;
     }
     const path = engine.models.get(field.target)?.recordPath;
-    if (path) relationLinks[field.key] = `${path}/${value}`;
+    if (path && (await can(actor, field.target, "read"))) {
+      relationLinks[field.key] = `${path}/${value}`;
+    }
   }
 
   const withTimeline = props.timeline !== undefined;

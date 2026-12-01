@@ -172,6 +172,7 @@
     "invalidEmail": "Introduce un correo válido, por ejemplo nombre@empresa.com.",
     "invalidPhone": "Introduce un teléfono válido, por ejemplo +34 600 000 000.",
     "invalidDate": "Introduce una fecha válida.",
+    "invalidDateTime": "Escribe la fecha y la hora así: 05/12/2026 09:45.",
     "invalidChoice": "Elige una de las opciones.",
     "tooManyItems": "Usa como máximo {max} elementos.",
     "notWritable": "Este campo no se puede cambiar.",
@@ -180,9 +181,9 @@
   "email": {
     "recovery": {
       "subject": "Restablecer la contraseña de WooDoo",
-      "intro": "Has pedido restablecer la contraseña de WooDoo. Abre el enlace para crear una contraseña nueva. Caduca en una hora.",
+      "intro": "Se ha pedido un enlace para cambiar la contraseña de tu cuenta de WooDoo: lo pediste tú desde «¿Has olvidado la contraseña?» o te lo envía la persona que administra WooDoo en tu empresa. Abre el enlace para crear una contraseña nueva. Caduca en una hora.",
       "action": "Crear una contraseña nueva",
-      "ignore": "Si no lo has pedido tú, ignora este correo: tu contraseña no cambia."
+      "ignore": "Si no esperabas este correo, ignóralo: tu contraseña no cambia."
     },
     "invite": {
       "subject": "Tu acceso a WooDoo",
@@ -268,7 +269,7 @@
         "readonly": "Solo lectura"
       },
       "locales": {
-        "es": "español",
+        "es": "Español",
         "en": "English"
       },
       "sections": {
@@ -308,7 +309,7 @@
         "contactHelp": "Aparecen en presupuestos, pedidos, albaranes y facturas."
       },
       "locales": {
-        "es": "español",
+        "es": "Español",
         "en": "English"
       },
       "data": {
@@ -1001,6 +1002,9 @@
     "actions": {
       "sendReset": "Restablecer contraseña",
       "resetSent": "Correo para restablecer la contraseña enviado.",
+      "resetTitle": "¿Enviar a {name} un enlace para cambiar la contraseña?",
+      "resetText": "Le llegará un correo de WooDoo con un enlace para crear una contraseña nueva. Su contraseña actual sigue valiendo hasta que la cambie.",
+      "resetConfirm": "Enviar correo",
       "deactivate": "Desactivar",
       "reactivate": "Reactivar",
       "deactivateTitle": "¿Desactivar a {name}?",

@@ -197,7 +197,10 @@ describe("audit query: SQL (DIRECTRICES 14.2)", () => {
     expect(text).not.toContain(userA);
     expect(text).not.toContain("core.user");
     expect(text).not.toContain("2026-11");
-    expect(values).toContain(String.raw`'; drop table app.core\_audit\_log; --`);
+    // Word by word (round 2, P01), each one a parameter.
+    for (const word of ["';", "drop", "table", String.raw`app.core\_audit\_log;`, "--"]) {
+      expect(values).toContain(word);
+    }
     expect(values).toContain(JSON.stringify([userA]));
     expect(values).toContain(JSON.stringify(["core.user"]));
     expect(values).toContain(op);

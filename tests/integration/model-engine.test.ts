@@ -173,8 +173,12 @@ describe.skipIf(skipDb)("model engine", () => {
     });
 
     it("searches the search fields, case-insensitive, with wildcards taken literally", async () => {
+      // Every word anywhere, in any order (round 2, P01): "Fila 01", "Fila 10"–"Fila 19", "Fila 21".
       expect((await engine.data.list(manager.actor, model.subject, { q: "FILA 1" })).total).toBe(
-        10,
+        12,
+      );
+      expect((await engine.data.list(manager.actor, model.subject, { q: "1  fila" })).total).toBe(
+        12,
       );
       expect((await engine.data.list(manager.actor, model.subject, { q: "fila7@" })).total).toBe(1);
       expect((await engine.data.list(manager.actor, model.subject, { q: "50%" })).total).toBe(1);
@@ -183,7 +187,9 @@ describe.skipIf(skipDb)("model engine", () => {
     });
 
     it.each([
-      [{ field: "name", operator: "contains", values: ["fila 0"] }, 9],
+      // Every word (round 2, P01): "Fila 01"–"Fila 09", "Fila 10", "Fila 20", "Fila 30".
+      [{ field: "name", operator: "contains", values: ["fila 0"] }, 12],
+      [{ field: "name", operator: "contains", values: ["fila0"] }, 0],
       [{ field: "name", operator: "eq", values: ["fila 03"] }, 1],
       [{ field: "name", operator: "starts", values: ["Fila 2"] }, 10],
       [{ field: "email", operator: "neq", values: ["fila1@empresa.test"] }, 29],

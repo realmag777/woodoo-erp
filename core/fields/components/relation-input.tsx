@@ -5,7 +5,8 @@
 // the list button for a tap on the phone. The form loads up to RELATION_OPTIONS_MAX options; a
 // field with more asks the server as the person types (the page's `RelationSearch`). A field
 // narrowed by a sibling (`narrowBy`: an activity's deal among its contact's deals, C08) offers
-// only the options of the record chosen there, read from the form when the list opens.
+// only the options of the record chosen there, read from the form when the list opens; choosing
+// one fills that sibling with its record (an activity's deal fills its contact, round 2 C top1).
 import { Combobox } from "@base-ui/react/combobox";
 import { Check, ChevronsUpDown, Loader2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -18,7 +19,7 @@ import { inputClassName } from "@/core/ui/input";
 import type { ClientField } from "../client";
 import type { InputContext } from "../input";
 
-import { foldText, relationChoices, type RelationChoice } from "../relation-choices";
+import { matchesWords, relationChoices, type RelationChoice } from "../relation-choices";
 
 import { FieldShell, useFieldValidator } from "./field-shell";
 
@@ -30,6 +31,14 @@ export type RelationSearch = (field: string, text: string) => Promise<readonly R
 export const RelationSearchContext = React.createContext<RelationSearch | null>(null);
 
 const SEARCH_DELAY_MS = 250;
+
+/** Asks a sibling relation input of the same form to take a record (see `fillSibling`). */
+const FILL_EVENT = "woodoo:relation-fill";
+
+interface FillDetail {
+  readonly field: string;
+  readonly value: string;
+}
 
 export interface RelationInputProps {
   readonly field: ClientField;
@@ -74,6 +83,29 @@ export function RelationInput({ field, value, context, disabled }: RelationInput
     [all, narrow, selected],
   );
 
+  // A sibling (the deal) asks this field (the contact) to take the record its choice belongs to;
+  // only a record this field knows by name, so the input never shows an empty title.
+  React.useEffect(() => {
+    const form = inputRef.current?.form;
+    if (!form) return;
+    const onFill = (event: Event) => {
+      const detail = (event as CustomEvent<FillDetail>).detail;
+      if (detail.field === field.key && labels.has(detail.value)) setSelected(detail.value);
+    };
+    form.addEventListener(FILL_EVENT, onFill);
+    return () => form.removeEventListener(FILL_EVENT, onFill);
+  }, [field.key, labels]);
+
+  function fillSibling(next: string | null) {
+    const sibling = narrowBy?.field;
+    const group = next ? all.find((option) => option.value === next)?.group : undefined;
+    const form = inputRef.current?.form;
+    if (!sibling || !group || !form || readSibling() === group) return;
+    form.dispatchEvent(
+      new CustomEvent<FillDetail>(FILL_EVENT, { detail: { field: sibling, value: group } }),
+    );
+  }
+
   function readSibling(): string | null {
     const sibling = narrowBy?.field;
     if (!sibling) return null;
@@ -101,10 +133,13 @@ export function RelationInput({ field, value, context, disabled }: RelationInput
       <FieldLabel required={field.required}>{field.label}</FieldLabel>
       <Combobox.Root<string>
         items={items}
-        defaultValue={selected}
-        onValueChange={(next) => setSelected(next)}
+        value={selected}
+        onValueChange={(next) => {
+          setSelected(next);
+          fillSibling(next);
+        }}
         itemToStringLabel={(id) => labels.get(id) ?? ""}
-        filter={(id, query) => foldText(labels.get(id) ?? "").includes(foldText(query))}
+        filter={(id, query) => matchesWords(labels.get(id) ?? "", query)}
         onOpenChange={(open) => {
           if (open && narrowBy) setNarrow(readSibling());
         }}

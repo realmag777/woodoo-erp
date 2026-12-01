@@ -103,6 +103,8 @@ describe.skipIf(skipDb)("MCP, round 2", () => {
   afterAll(async () => {
     await asSystem(async (tx) => {
       await tx`delete from app.crm_activities where title like ${`${tag}%`}`;
+      await tx`delete from app.crm_deals where title like ${`${tag}%`}`;
+      await tx`delete from app.crm_contacts where name like ${`${tag} Otra%`}`;
       await tx`delete from app.invoicing_invoice_lines where invoice_id = any(${invoices}::uuid[])`;
       await tx`delete from app.invoicing_invoices where id = any(${invoices}::uuid[])`;
       await tx`delete from app.crm_contacts where id = ${customer}::uuid`;
@@ -245,5 +247,54 @@ describe.skipIf(skipDb)("MCP, round 2", () => {
     expect(changes.find((change) => change.field === "assigned_to")?.after).toBe(
       users.sales.userId,
     );
+  });
+
+  it("refuses an activity on another customer's deal, through MCP and REST (round 2, C top1)", async () => {
+    const [deal] = await asSystem(
+      (tx) => tx<{ id: string }[]>`
+        with other as (
+          insert into app.crm_contacts (kind, name) values ('company', ${`${tag} Otra S.L.`})
+          returning id
+        )
+        insert into app.crm_deals (title, contact_id, stage_id)
+        select ${`${tag} Reforma`}, other.id, '6a1f0000-0000-4000-8000-000000000001'::uuid
+        from other
+        returning id::text
+      `,
+    );
+    const values = {
+      kind: "meeting",
+      title: `${tag} Visita a obra`,
+      due_at: "2099-01-03T09:30:00Z",
+      contact: customer,
+      deal: deal?.id,
+    };
+    const { tools } = await toolsOf("sales");
+    const create = tools.find((tool) => tool.name === "crm_activity_create") as McpTool;
+    // The preview checks the fields; the database guard refuses at apply, with its reason.
+    const preview = (await create.run({ values })) as { confirmation_token: string; count: number };
+    const apply = tools.find((tool) => tool.name === "apply") as McpTool;
+    const applied = (await apply.run({
+      confirmation_token: preview.confirmation_token,
+      count: preview.count,
+    })) as { status: string; applied: number; message?: string };
+    expect(applied).toMatchObject({
+      applied: 0,
+      message: expect.stringMatching(/another customer/),
+    });
+    expect(applied.status).not.toBe("applied");
+
+    const rest = restClient(engine);
+    const key = (
+      await createKey(users.sales.actor, "rest", "r2", {
+        models: { "crm.activity": "write", "crm.contact": "read", "crm.deal": "read" },
+      })
+    ).plaintext;
+    const refused = await rest("POST", "/crm/activities", {
+      key,
+      body: { ...values, assigned_to: users.sales.userId },
+    });
+    expect(refused.status).toBe(422);
+    expect(refused.body.error?.details?.map((detail) => detail.field)).toContain("deal");
   });
 });

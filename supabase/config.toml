@@ -117,8 +117,10 @@ port = 54324
 # Uncomment to expose additional ports for testing user applications that send emails.
 # smtp_port = 54325
 # pop3_port = 54326
-# admin_email = "admin@email.com"
-# sender_name = "Admin"
+# The sender of the auth e-mails (round 2, L09): WooDoo, not "Admin <admin@email.com>". The cloud
+# project sets its own SMTP sender (docs/deploy.md).
+admin_email = "no-reply@woodoo.test"
+sender_name = "WooDoo"
 
 [storage]
 enabled = true
@@ -270,17 +272,17 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
-# Password reset e-mail (both languages, text from messages/*.json "email.recovery"; checked by
+# Password reset e-mail (in Spanish, text from messages/es.json "email.recovery"; checked by
 # tests/i18n/email-templates.test.ts). The link carries a token hash that /reset-password
 # verifies on the server, so it works in any browser (no PKCE verifier cookie needed).
 [auth.email.template.recovery]
-subject = "Restablecer la contraseña de WooDoo · Reset your WooDoo password"
+subject = "Restablecer la contraseña de WooDoo"
 content_path = "./supabase/templates/recovery.html"
 
 # The password-setup e-mail of a user an administrator creates (Settings > Users, stage 2.6b):
-# same pattern as the recovery e-mail, texts from messages/*.json "email.invite".
+# same pattern as the recovery e-mail, texts from messages/es.json "email.invite".
 [auth.email.template.invite]
-subject = "Tu acceso a WooDoo · Your WooDoo access"
+subject = "Tu acceso a WooDoo"
 content_path = "./supabase/templates/invite.html"
 
 # Uncomment to customize notification email template

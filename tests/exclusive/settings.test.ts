@@ -429,7 +429,7 @@ describe.skipIf(skipDb)("company settings", () => {
       expect(form.fields.default_language).toMatchObject({
         label: es.models.core_settings.fields.default_language,
         options: [
-          { value: "es", label: "español" },
+          { value: "es", label: "Español" },
           { value: "en", label: "English" },
         ],
       });

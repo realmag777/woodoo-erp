@@ -161,7 +161,11 @@ test.describe("as the admin", () => {
       });
 
       // The admin sends them a password reset e-mail.
+      // Only after a confirmation that names who gets it (round 2, L09).
       await page.getByRole("button", { name: a.sendReset }).click();
+      const asking = page.getByRole("dialog", { name: a.resetTitle.replace("{name}", name) });
+      await expect(asking.getByText(a.resetText)).toBeVisible();
+      await asking.getByRole("button", { name: a.resetConfirm }).click();
       await expect(page.getByText(a.resetSent)).toBeVisible();
       // The newest e-mail to them, once it is the reset one (the invitation came first).
       await expect

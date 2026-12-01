@@ -61,6 +61,11 @@ export interface FormViewProps {
    * page offers the "Undo" of the creation (CreatedNotice).
    */
   readonly createdBasePath?: string;
+  /**
+   * A new record's form opened from another page's tab ("New" on a company's People): after the
+   * save, back there (`?created=` offers the Undo there), instead of the new record.
+   */
+  readonly returnTo?: string;
   readonly sections: readonly FormSectionView[];
   readonly fields: Readonly<Record<string, ClientField>>;
   readonly values: Readonly<Record<string, unknown>>;
@@ -197,7 +202,12 @@ export function FormView(props: FormViewProps) {
     if (state.status === "saved" && state.recordId && props.createdBasePath) {
       const created = new URLSearchParams();
       if (state.operationId) created.set("created", state.operationId);
-      router.replace(`${props.createdBasePath}/${state.recordId}?${created.toString()}`);
+      if (props.returnTo) {
+        const separator = props.returnTo.includes("?") ? "&" : "?";
+        router.replace(`${props.returnTo}${separator}${created.toString()}`);
+      } else {
+        router.replace(`${props.createdBasePath}/${state.recordId}?${created.toString()}`);
+      }
     } else if (state.status === "saved" && state.operationId) {
       const operationId = state.operationId;
       const toastId: string = toast.add({
@@ -221,7 +231,7 @@ export function FormView(props: FormViewProps) {
       toast.add({ title: t("unchanged"), type: "info" });
     }
     if (state.status === "saved" || state.status === "unchanged") cleanSnapshot.current = null;
-  }, [state, router, t, props.createdBasePath]);
+  }, [state, router, t, props.createdBasePath, props.returnTo]);
 
   useUnsavedWarning(
     () =>

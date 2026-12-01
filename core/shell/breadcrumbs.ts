@@ -5,6 +5,8 @@
 // label). Pure logic: permissions and translations come in as ports.
 import type { Permission } from "../permissions/types";
 
+import { isFilteredView } from "./paths";
+
 export interface Crumb {
   readonly href: string;
   readonly label: string;
@@ -21,7 +23,11 @@ export interface CrumbLabels {
  * Crumbs for `pathname`, the last one being the current page. Unknown path segments are left
  * out; a page with no known path at all gets only the dashboard.
  */
-export function breadcrumbsFor(pathname: string, labels: CrumbLabels): Crumb[] {
+export function breadcrumbsFor(
+  pathname: string,
+  labels: CrumbLabels,
+  search: URLSearchParams = new URLSearchParams(),
+): Crumb[] {
   const crumbs: Crumb[] = [];
   const home = labels.paths["/"];
   if (home !== undefined) crumbs.push({ href: "/", label: home });
@@ -32,6 +38,12 @@ export function breadcrumbsFor(pathname: string, labels: CrumbLabels): Crumb[] {
     path = `${path}/${segment}`;
     const label = labels.paths[path] ?? (parent ? labels.records[parent] : undefined);
     if (label !== undefined) crumbs.push({ href: path, label });
+  }
+  // A filtered list a menu item names ("Presupuestos", round 2 C11) is the current page.
+  const filtered = Object.keys(labels.paths).find((href) => isFilteredView(pathname, search, href));
+  const last = crumbs.at(-1);
+  if (filtered !== undefined && last?.href === pathname) {
+    crumbs[crumbs.length - 1] = { href: filtered, label: labels.paths[filtered] as string };
   }
   return crumbs;
 }

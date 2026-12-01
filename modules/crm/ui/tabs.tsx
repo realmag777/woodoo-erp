@@ -9,7 +9,11 @@ export function ContactDealsTab(props: RecordTabProps) {
   return <RelatedList {...props} subject="crm.deal" field="contact" title="crm.tabs.deals" />;
 }
 
-/** A company's people (C06), with "New" presetting the company and the kind "person". */
+/**
+ * A company's people (C06), with "New" presetting the company and the kind "person" and coming
+ * back here after the save; each row with what reaches the person: phone and e-mail (round 2,
+ * C05).
+ */
 export function CompanyPeopleTab(props: RecordTabProps) {
   return (
     <RelatedList
@@ -18,6 +22,8 @@ export function CompanyPeopleTab(props: RecordTabProps) {
       field="company"
       title="crm.tabs.people"
       preset={{ kind: "person" }}
+      columns={["phones", "emails"]}
+      back={`/crm/contacts/${props.recordId}?tab=people`}
     />
   );
 }

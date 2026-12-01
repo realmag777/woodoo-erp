@@ -46,7 +46,9 @@ export function LoginForm({ next }: { next: string }) {
         />
         <FieldError />
       </Field>
+      {/* A new field after every answer (`attempt`): the cleared password is not an error. */}
       <Field
+        key={state.attempt ?? 0}
         name="password"
         validate={(value) =>
           typeof value === "string" && value.length > 0 ? null : text("passwordRequired")

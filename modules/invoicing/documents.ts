@@ -15,6 +15,7 @@ import { addressLines, readDocumentCompany, snapshotAddressLines } from "@/core/
 import { renderDocumentPdf, type PdfParty } from "@/core/pdf/document";
 import { requirePermission } from "@/core/permissions/can";
 import type { ViewContext } from "@/core/views/format";
+import { withUnit } from "@/modules/inventory/api";
 import { documentTotals } from "@/modules/sales/api";
 
 import { earlierBases, readInvoice, readLines, readTaxRates, type InvoiceHead } from "./invoices";
@@ -108,6 +109,10 @@ export async function renderInvoicePdf(
       : null,
     invoice.notes,
   ].filter((text): text is string => Boolean(text));
+  const units = await engine.modules.getModuleApi("inventory").productUnits(
+    actor,
+    lines.flatMap((line) => (line.productId ? [line.productId] : [])),
+  );
   const bytes = await renderDocumentPdf({
     title: invoice.number
       ? context.t(rectifying ? "invoicing.pdf.rectifying" : "invoicing.pdf.invoice", {
@@ -154,7 +159,12 @@ export async function renderInvoicePdf(
     ],
     rows: lines.map((line) => [
       line.description,
-      f.number(line.quantity / 1000, { maximumFractionDigits: 3 }),
+      // "3,25 kg" (round 2, C10).
+      withUnit(
+        f.number(line.quantity / 1000, { maximumFractionDigits: 3 }),
+        line.productId ? units.get(line.productId) : undefined,
+        context.label,
+      ),
       f.money(line.unitPrice),
       line.discount > 0 ? f.percent(line.discount / 10_000) : "",
       f.percent(line.rateBp / 10_000),

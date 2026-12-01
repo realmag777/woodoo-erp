@@ -1,7 +1,7 @@
 "use client";
 
 // Actions on a user's page (Settings > Users > a user; docs/design.md 11.3, 13.2–13.4): send the
-// password reset e-mail, deactivate (a destructive confirmation that says what happens: every
+// password reset e-mail (after a confirmation that says who gets it, round 2 L09), deactivate (a destructive confirmation that says what happens: every
 // session ends at once, the access keys stop working) and reactivate (says what it cannot bring
 // back). Deactivation and reactivation are one operation each, with "Undo" in the toast; the undo
 // preview repeats the same notes. The last active admin is refused by the server, explained here.
@@ -22,7 +22,7 @@ import type { UserActionState } from "../view-types";
 export type SetUserActiveAction = (userId: string, active: boolean) => Promise<UserActionState>;
 export type SendResetAction = (userId: string) => Promise<UserActionState>;
 
-type Pending = "deactivate" | "reactivate" | null;
+type Pending = "deactivate" | "reactivate" | "reset" | null;
 
 export function UserAdminActions({
   userId,
@@ -68,6 +68,7 @@ export function UserAdminActions({
   const reset = () =>
     startSending(async () => {
       const result = await sendReset(userId);
+      setConfirming(null);
       toast.add(
         result.status === "done"
           ? { title: result.message, type: "success" }
@@ -77,13 +78,14 @@ export function UserAdminActions({
     });
 
   const deactivating = confirming === "deactivate";
+  const resetting = confirming === "reset";
 
   return (
     <>
       {active ? (
         <Button
           variant="outline"
-          onClick={reset}
+          onClick={() => setConfirming("reset")}
           disabled={sending}
           focusableWhenDisabled
           aria-busy={sending}
@@ -118,10 +120,14 @@ export function UserAdminActions({
       >
         <DialogContent closeLabel={tc("close")} className="md:max-w-[480px]">
           <DialogTitle>
-            {deactivating ? t("deactivateTitle", { name }) : t("reactivateTitle", { name })}
+            {resetting
+              ? t("resetTitle", { name })
+              : deactivating
+                ? t("deactivateTitle", { name })
+                : t("reactivateTitle", { name })}
           </DialogTitle>
           <DialogDescription>
-            {deactivating ? t("deactivateText") : t("reactivateText")}
+            {resetting ? t("resetText") : deactivating ? t("deactivateText") : t("reactivateText")}
           </DialogDescription>
           {error ? (
             <Alert variant="danger" role="alert">
@@ -132,16 +138,23 @@ export function UserAdminActions({
             <Button variant="outline" autoFocus onClick={() => setConfirming(null)}>
               {t("cancel")}
             </Button>
-            <Button
-              variant={deactivating ? "destructive" : "default"}
-              onClick={() => apply(!deactivating)}
-              disabled={busy}
-              focusableWhenDisabled
-              aria-busy={busy}
-            >
-              {busy ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
-              {deactivating ? t("deactivateConfirm") : t("reactivateConfirm")}
-            </Button>
+            {resetting ? (
+              <Button onClick={reset} disabled={sending} focusableWhenDisabled aria-busy={sending}>
+                {sending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
+                {t("resetConfirm")}
+              </Button>
+            ) : (
+              <Button
+                variant={deactivating ? "destructive" : "default"}
+                onClick={() => apply(!deactivating)}
+                disabled={busy}
+                focusableWhenDisabled
+                aria-busy={busy}
+              >
+                {busy ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
+                {deactivating ? t("deactivateConfirm") : t("reactivateConfirm")}
+              </Button>
+            )}
           </div>
         </DialogContent>
       </Dialog>

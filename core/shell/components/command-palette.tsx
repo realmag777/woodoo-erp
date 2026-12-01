@@ -43,6 +43,7 @@ import {
   CommandStatus,
 } from "@/core/ui/command";
 import { confirmLeave, usePendingLock } from "@/core/ui/leave-guard";
+import { confirmUnsavedLeave } from "@/core/ui/unsaved-warning";
 
 import { useShell, type ShellMenuItem } from "./shell-context";
 import { useLanguageChoice, useThemeChoice } from "./use-preferences";
@@ -144,6 +145,8 @@ export function CommandPalette({
   function run(item: PaletteItem) {
     const action = item.run;
     if (locked && action.kind === "navigate") return;
+    // A half-filled form asks first, as for the sidebar's links (round 2, C14).
+    if (action.kind === "navigate" && !confirmUnsavedLeave()) return;
     onOpenChange(false);
     switch (action.kind) {
       case "navigate":

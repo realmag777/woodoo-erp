@@ -546,7 +546,12 @@ export function draftLinesOf(billable: readonly BillableLine[]): DraftLine[] {
 export interface DraftSummary {
   /** Something was delivered: what was delivered and not invoiced; else what was ordered. */
   readonly delivered: boolean;
-  readonly lines: readonly { readonly description: string; readonly quantity: number }[];
+  readonly lines: readonly {
+    readonly description: string;
+    readonly quantity: number;
+    /** The line's product (its unit is shown), or null for free text. */
+    readonly product: string | null;
+  }[];
   /** Cents, VAT included, rounded per rate as the invoice will be. */
   readonly total: number;
 }
@@ -575,6 +580,7 @@ export function draftSummary(
     lines: lines.map((line) => ({
       description: line.description,
       quantity: Math.round(line.quantity * 1000),
+      product: line.product,
     })),
     total: totals.total,
   };

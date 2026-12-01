@@ -89,6 +89,11 @@ export interface InventoryApi {
   /** One product the actor may read (not deleted), or null. Throws PermissionError without read. */
   getProductForLine(actor: Actor, id: string): Promise<ProductForLine | null>;
   /**
+   * The unit (`ud`, `kg`, …) of each of these products the actor may read, by id: what a document
+   * shows after a quantity. Empty without read on products.
+   */
+  productUnits(actor: Actor, ids: readonly string[]): Promise<ReadonlyMap<string, string>>;
+  /**
    * Active products the actor may read whose SKU or name contains `query` (case-insensitive), by
    * name, at most `limit` (default 10, at most 20). Throws PermissionError without read.
    */
@@ -115,10 +120,24 @@ declare module "@/core/modules/types" {
   }
 }
 
+/**
+ * A quantity with its product's unit, as people read it ("3,25 kg", round 2 C10): the unit's label
+ * from the inventory catalog (`label`: the view's translator); a line without a product (free
+ * text) keeps the number alone.
+ */
+export function withUnit(
+  text: string,
+  unit: string | undefined,
+  label: (key: string) => string,
+): string {
+  return unit ? `${text} ${label(`inventory.units.${unit}`)}` : text;
+}
+
 const stock = () => import("./stock");
 
 export const inventoryApi: InventoryApi = {
   getProductForLine: async (actor, id) => (await stock()).getProductForLine(actor, id),
+  productUnits: async (actor, ids) => (await stock()).productUnits(actor, ids),
   searchProducts: async (actor, query, limit) =>
     (await stock()).searchProducts(actor, query, limit),
   stockImpact: async (actor, lines) => (await stock()).stockImpact(actor, lines),
