@@ -185,3 +185,8 @@ Commit: 99b1005
 - Round 1: Testing FAIL — two tests red twice in the full parallel Linux run (a new stage-order assertion broken by other files' temporary stages; an MCP showcase test that, since accent-insensitive search, picked another test's "Talleres Ruiz" record); every product criterion passed, the new relation-search action leaked nothing to the warehouse or read-only roles
 - Round 2: Testing PASS — both tests isolated (own ids, own customer and products), full Linux run green (one unrelated DB connection timeout, green on re-run); whole-unit check, confirmation wording verified in the browser; checks green.
 Commit: 4522338
+
+## 2026-12-01 — User testing round 2, task D1: invoicing, undo and the AI
+- Round 1: Testing FAIL — bulk preview money filters (MCP and REST) still took euros while lists took cents, so "the same" filter selected different records
+- Round 2: Testing PASS — list and bulk preview select the same record ids in MCP and REST for gte/lt/gt filters; euros refused with 422 / invalid_query; draft deletion and restore safe under a concurrent invoice (one live invoice, nothing invoiced twice); sales cannot delete others' drafts or issued invoices by any path; checks green, e2e on 3310 and the prod build, Linux node:22.
+Commit: b9d3acc
