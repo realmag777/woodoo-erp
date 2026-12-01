@@ -46,3 +46,6 @@ npm-debug.log*
 
 # Private drafts (cover letter etc.), never committed
 /outbox/
+
+# Downloaded third-party instructions, read-only, never committed
+/quarantine/
