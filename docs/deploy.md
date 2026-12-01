@@ -3,7 +3,7 @@
 This guide takes WooDoo from this repository to a public URL in one sitting (about an hour). You
 create the accounts and projects yourself; nothing in the repository talks to a cloud service on
 its own. The commands run on your machine from the repository root, after `npm ci`, with Node.js
-22.18 or newer.
+26 LTS.
 
 What you end up with:
 
@@ -137,7 +137,7 @@ digits, not the published one>`.
    `SUPABASE_SECRET_KEY`, `DATABASE_URL`, `DATABASE_DIRECT_URL`, `WEBHOOK_SECRET_KEY` and
    `WEBHOOK_DELIVERY_SECRET` as **Sensitive**. (`DATABASE_DIRECT_URL` is not read by the app;
    adding it is harmless and keeps the lists equal. You may leave it out of Vercel.)
-3. **Settings → Build and Deployment → Node.js Version**: 22.x (the version the tests run on).
+3. **Settings → Build and Deployment → Node.js Version**: 26.x (Node.js 26 LTS, the version the tests run on; `engines.node` in package.json selects it).
 4. **Deploy**. `vercel.json` places the functions in `fra1` (Frankfurt), next to the database.
    The default timeouts are enough: a webhook run sends in parallel with a 5 s limit per call, and
    PDFs are generated in memory.

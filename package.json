@@ -1,11 +1,12 @@
 {
   "name": "woodoo",
-  "version": "0.1.0",
+  "version": "1.0.1",
   "private": true,
+  "license": "MIT",
   "description": "AI-driven ERP for small businesses: web UI for people, MCP server for AI.",
   "author": "Rostislav Sofronov (realmag777) <https://realmag777.com>",
   "engines": {
-    "node": ">=22.18"
+    "node": "26.x"
   },
   "scripts": {
     "dev": "next dev -H 127.0.0.1 -p 3300",
@@ -71,7 +72,7 @@
     "@playwright/test": "^1.65.1",
     "@seriousme/openapi-schema-validator": "2.12.0",
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^22.20.5",
+    "@types/node": "^26.6.11",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitest/coverage-v8": "5.1.1",

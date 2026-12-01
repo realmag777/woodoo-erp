@@ -78,7 +78,7 @@ Everything else is a Note: defense in depth, races that need millisecond timing 
 ## How much to run
 
 - Intermediate rounds: re-check the FAIL items and run the specs of the touched area plus typecheck, lint, unit tests.
-- Final round (when you expect PASS): every check once — coverage, security, build, **one** full e2e, one Linux `node:22` run, demo-admin probe.
+- Final round (when you expect PASS): every check once — coverage, security, build, **one** full e2e, one Linux `node:26` run, demo-admin probe.
 - A test that fails once: re-run it once. Green on re-run → PASS with a Note. Investigate only if it fails twice in normal runs. Failures caused by the environment (host load, sleep, network) are not FAIL.
 - No stress runs (`--repeat-each`) unless the FAIL is about that flakiness itself.
 - After a crashed run, `npm run db:reset` is the recovery; do not ask for self-healing test machinery.

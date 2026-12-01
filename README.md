@@ -16,11 +16,12 @@ review round is recorded in [docs/review-log.md](docs/review-log.md), every user
 **Start here:** [Try it in one minute](#try-it-in-one-minute) · [Features](#features) ·
 [Screenshots](#screenshots) · [Architecture](#architecture) · [Run locally](#run-locally-from-zero) ·
 [Connect your AI](#connect-your-ai) · [REST API](#rest-api) · [Webhooks](#webhooks) ·
-[Deploy](docs/deploy.md) · [Specification](docs/SPEC.md) · [Roadmap](docs/ROADMAP.md)
+[Deploy](docs/deploy.md) · [Specification](docs/SPEC.md) · [Roadmap](docs/ROADMAP.md) ·
+[License: MIT](LICENSE)
 
 ## Try it in one minute
 
-You need Node.js 22.18+ and Docker, running. Then, from the repository root:
+You need Node.js 26 (LTS) and Docker, running. Then, from the repository root:
 
 ```sh
 npm install
@@ -131,7 +132,7 @@ serves a production build. Step by step, for development:
 
 Prerequisites:
 
-- Node.js 22.18 or newer (see `.nvmrc`; the security scripts are TypeScript run directly by Node)
+- Node.js 26 LTS (see `.nvmrc`; the security scripts are TypeScript run directly by Node)
 - Docker Desktop, running (the local Supabase stack runs in Docker)
 
 Commands, from the repository root:
@@ -583,14 +584,14 @@ through `core/logger.ts` (JSON lines, sensitive values redacted), never `console
 
 ### Unit tests on Linux
 
-Production runs on Linux, so the unit tests also run in a `node:22` container. From Git Bash
+Production runs on Linux, so the unit tests also run in a `node:26` container. From Git Bash
 (`MSYS_NO_PATHCONV=1` stops Git Bash from rewriting the `/repo` paths):
 
 ```sh
 MSYS_NO_PATHCONV=1 docker run --rm \
   -v "D:\projects\_claude\claude-woodoo:/repo" -v /repo/node_modules -w /repo \
   -e LOCAL_SUPABASE_HOST=host.docker.internal \
-  node:22 sh -c "npm ci && npx vitest run --coverage"
+  node:26 sh -c "npm ci && npx vitest run --coverage"
 ```
 
 The anonymous `/repo/node_modules` volume keeps the Linux install apart from the Windows one and
@@ -647,7 +648,7 @@ over):
 - `npm run security`: secret scan (gitleaks), dependency audit, security tests;
 - `npm run build`, and `npm run test:e2e`: Playwright on desktop, phone and tablet sizes, plus a
   production build for the CSP and security headers;
-- the unit tests once more on Linux (`node:22` in Docker).
+- the unit tests once more on Linux (`node:26` in Docker).
 
 ## Documentation
 
@@ -657,3 +658,8 @@ over):
 - [Rules for every change](docs/DIRECTRICES.md)
 - [Progress](docs/progress.md)
 - [Review log](docs/review-log.md)
+
+## License
+
+[MIT](LICENSE) © 2026 Rostislav Sofronov ([realmag777](https://realmag777.com)). Anyone may install, use,
+change and share WooDoo, also commercially, as long as the copyright notice stays.

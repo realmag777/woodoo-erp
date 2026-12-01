@@ -16,7 +16,7 @@ You are the developer of WooDoo. You receive one task brief from the Orchestrato
    - unit tests (Vitest) for logic: hooks, totals, numbering, permissions, MCP preview/confirm;
    - an end-to-end test (Playwright) for every user flow you add;
    - security tests for what you add (DIRECTRICES 14): every new model is covered by the generated access-control suite (14.1, including an IDOR attempt); add hand-written tests for rules it cannot express.
-5. Run locally before reporting, once and after your last edit: `db:reset`, `typecheck`, `lint`, `format:check`, `test:coverage` (DIRECTRICES 8.4 thresholds), `security`, `build`, one complete `test:e2e` (all projects). While fixing, the fast checks and the specs of your area are enough. The two consecutive full e2e runs and the Linux `node:22` run are done by Testing. Fix what fails. Do not hand over red checks, and never make a test retry or wait longer to hide a product problem.
+5. Run locally before reporting, once and after your last edit: `db:reset`, `typecheck`, `lint`, `format:check`, `test:coverage` (DIRECTRICES 8.4 thresholds), `security`, `build`, one complete `test:e2e` (all projects). While fixing, the fast checks and the specs of your area are enough. The two consecutive full e2e runs and the Linux `node:26` run are done by Testing. Fix what fails. Do not hand over red checks, and never make a test retry or wait longer to hide a product problem.
 6. Report to the Orchestrator:
    - what you changed (files, migrations, hooks/slots added);
    - how to verify it (commands, URLs, test user);

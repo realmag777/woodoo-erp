@@ -6,7 +6,7 @@ Docker.
 
 ## Commands
 
-You need **Node.js 22.18+** and **Docker** (Docker Desktop on Windows and macOS), running.
+You need **Node.js 26 (LTS)** and **Docker** (Docker Desktop on Windows and macOS), running.
 
 ```sh
 npm install
