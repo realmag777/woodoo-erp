@@ -7,6 +7,10 @@ makes no claim of compliance with any tax regulation.
 
 Author: Rostislav Sofronov ([realmag777](https://realmag777.com)).
 
+**Live demo:** <https://woodoo-erp.vercel.app> — Vercel (Hobby) + Supabase (Free), the demo company
+Ferretería Albaida S.L. with one user per role. The cloud demo has its own password, given with the
+submission (it is not the local one in this repository).
+
 Built in six days (23–28 November 2026) by a team of three Claude Code agents — an Orchestrator, a
 Developer and an independent Tester — then hardened in two rounds of user testing (30 November –
 1 December) by four more agents who each worked a day as an employee of the demo company. Every
