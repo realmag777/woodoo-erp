@@ -190,3 +190,9 @@ Commit: 4522338
 - Round 1: Testing FAIL — bulk preview money filters (MCP and REST) still took euros while lists took cents, so "the same" filter selected different records
 - Round 2: Testing PASS — list and bulk preview select the same record ids in MCP and REST for gte/lt/gt filters; euros refused with 422 / invalid_query; draft deletion and restore safe under a concurrent invoice (one live invoice, nothing invoiced twice); sales cannot delete others' drafts or issued invoices by any path; checks green, e2e on 3310 and the prod build, Linux node:22.
 Commit: b9d3acc
+
+## 2026-12-01 — User testing round 2, task D2: CRM, search, forms and the phone (final round)
+- Round 1: Testing FAIL — layout-smoke still expected the old "Nuevo" / "Nuevo registro: Pedido" on the quotations view; `npm audit` red on a new critical advisory in cross-spawn 7.0.6 (via the MCP SDK and ESLint). Pipeline drag verified working in the prod build by hand; its e2e failed only because the card was below the viewport
+- Round 2: Testing FAIL — final full e2e 273 passed, 1 failed: the module-switch specs expected the palette's old empty text (the palette now says "Ningún resultado" once, correct behaviour)
+- Round 3: Testing PASS — module-switch projects 5/5. Final: typecheck, lint, format, security (0 vulnerabilities, cross-spawn 7.1.2), 2320 unit tests (coverage 96.9 % lines), full e2e (desktop 186, mobile 17, tablet 9, prod 49, timeline 12, module switches 5; 0 failed), Linux node:22 2320/2320.
+Commit: bdb90a0
