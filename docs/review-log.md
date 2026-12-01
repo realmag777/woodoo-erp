@@ -180,3 +180,8 @@ Commit: ab06d1b
 - Round 1: Testing FAIL — stock adjustment undo preview still showed "— → —" instead of the stock effect; audit CSV "Campos" listed raw column names for notes and custom fields
 - Round 2: Testing PASS — undo of a 9 → 50 count reads "50 → 9 ud" in the toast, the audit log and MCP, and applying it restores 9; CSV labels "Texto, Menciones" / "Clave, Etiqueta, Opciones…"; search without accents and by phone digits in lists, Ctrl+K, REST and MCP with no hidden-field leaks; REST 422 with the guard's reason in the prod build; checks green, touched e2e on 3310/3301, Linux node:22.
 Commit: 99b1005
+
+## 2026-12-01 — User testing round 1, task C: forms, warehouse and the phone
+- Round 1: Testing FAIL — two tests red twice in the full parallel Linux run (a new stage-order assertion broken by other files' temporary stages; an MCP showcase test that, since accent-insensitive search, picked another test's "Talleres Ruiz" record); every product criterion passed, the new relation-search action leaked nothing to the warehouse or read-only roles
+- Round 2: Testing PASS — both tests isolated (own ids, own customer and products), full Linux run green (one unrelated DB connection timeout, green on re-run); whole-unit check, confirmation wording verified in the browser; checks green.
+Commit: 4522338
