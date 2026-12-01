@@ -19,8 +19,8 @@ two places only: Supabase Auth (step 7) and the webhook job (step 8).
 
 ## 1. Create the Supabase project
 
-1. In the Supabase dashboard, **New project**: name `woodoo`, region **Central EU (Frankfurt)**
-   (`eu-central-1`), Postgres 17 (the default; `supabase/config.toml` uses 17).
+1. In the Supabase dashboard, **New project**: name `woodoo`, region **West EU (Ireland)**
+   (`eu-west-1`), Postgres 17 (the default; `supabase/config.toml` uses 17).
 2. Database password: use **Generate a password** and save it in your password manager. A
    password of letters and digits only avoids URL-encoding it in the connection strings below (if
    it has symbols, write them percent-encoded, e.g. `@` as `%40`).
@@ -138,7 +138,7 @@ digits, not the published one>`.
    `WEBHOOK_DELIVERY_SECRET` as **Sensitive**. (`DATABASE_DIRECT_URL` is not read by the app;
    adding it is harmless and keeps the lists equal. You may leave it out of Vercel.)
 3. **Settings → Build and Deployment → Node.js Version**: 26.x (Node.js 26 LTS, the version the tests run on; `engines.node` in package.json selects it).
-4. **Deploy**. `vercel.json` places the functions in `fra1` (Frankfurt), next to the database.
+4. **Deploy**. `vercel.json` places the functions in `dub1` (Dublin), next to the database in Ireland.
    The default timeouts are enough: a webhook run sends in parallel with a 5 s limit per call, and
    PDFs are generated in memory.
 5. Keep **Deployment Protection** at its default (preview deployments only). If it also covered
