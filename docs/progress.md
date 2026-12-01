@@ -99,6 +99,7 @@ Updated: 2026-12-01
 
 ## Next
 
+- 2026-12-01: release `v1.0` after two rounds of user testing; final checks all green (static, security, 2320 unit tests, full e2e on every project, Linux). Ross: `git push origin main --tags` (the GitHub sign-in expired overnight), then send the cover letter (kept outside git).
 - Done 2026-11-28: the Orchestrator connected over MCP (key made on the keys page, preset "Igual que mi rol") and ran both showcases — unpaid invoices → quotation for Talleres Ruiz (5 × HER-001, 90,45 €) → confirm (available 22 → 17) → wrong count refused → undo (order cancelled, reservation released); field "Talla" + M on the 3 T-shirts, shown on the product page and in "Operaciones recientes" as Agente (MCP). DB reset to the demo afterwards. Next: Ross deploys with `docs/deploy.md` on Monday.
 - Ross, on deploy day: keep the step 8 and 9 checks of `docs/deploy.md` — they cover what could not be verified offline (dashboard menu names, Vercel Deployment Protection on the production alias, `db push --remote` without an access token). Optional: `?sslmode=require` on the database URLs.
 - Test hygiene note (from stage 10 review): run the Linux unit run before the full e2e or after `db:reset` — piled-up audit rows make `bulk-history-visibility` "audit CSV" test slow (~14 s per 15k-row export). Ross (2026-11-28): on Monday he publishes it himself (company's Supabase, GitHub) and sends a cover letter the Orchestrator drafts.

@@ -8,8 +8,10 @@ makes no claim of compliance with any tax regulation.
 Author: Rostislav Sofronov ([realmag777](https://realmag777.com)).
 
 Built in six days (23–28 November 2026) by a team of three Claude Code agents — an Orchestrator, a
-Developer and an independent Tester — with every review round recorded in
-[docs/review-log.md](docs/review-log.md). See [The agent team](#the-agent-team).
+Developer and an independent Tester — then hardened in two rounds of user testing (30 November –
+1 December) by four more agents who each worked a day as an employee of the demo company. Every
+review round is recorded in [docs/review-log.md](docs/review-log.md), every user-testing report in
+[docs/qa/](docs/qa/). See [The agent team](#the-agent-team).
 
 **Start here:** [Try it in one minute](#try-it-in-one-minute) · [Features](#features) ·
 [Screenshots](#screenshots) · [Architecture](#architecture) · [Run locally](#run-locally-from-zero) ·
@@ -621,8 +623,10 @@ WooDoo was built by three Claude Code agents working as a team:
   through the same Develop ⇄ Testing loop, then the testers check again.
 
 Every round of every task — each FAIL with its reasons, then the PASS and the commit — is in
-[docs/review-log.md](docs/review-log.md). In numbers, for stages 0–10: 31 tasks, 68 review rounds
-(36 of them FAIL), about 80 commits, one git tag per accepted stage (`stage-0` … `stage-10`). Midway,
+[docs/review-log.md](docs/review-log.md). In numbers: 38 tasks, 81 review rounds (42 of them FAIL),
+about 100 commits, one git tag per accepted stage (`stage-0` … `stage-10`) and `v1.0` for the
+release after user testing. The user testers found 72 problems in round 1 (no blockers) and
+confirmed 48 of the 53 fixes in round 2 (5 partly, none still broken). Midway,
 an audit of the agents' own process ([docs/reviews/2026-11-26-process-audit.md](docs/reviews/2026-11-26-process-audit.md))
 defined what "blocking" means and cut the average from 2.6 to about 1.4 rounds per task without
 lowering the security and data-integrity bar.
