@@ -8,7 +8,15 @@ import { resolveBuiltinField } from "../models/registry";
 import type { ModelFieldDef } from "../models/types";
 import { allTypesDefinition } from "@/tests/fixtures/models/all-types";
 
-import { csvCell, csvDateTime, csvFormatOf, csvLine, escapeFormula, oneLine } from "./csv";
+import {
+  csvCell,
+  csvDateTime,
+  csvFileName,
+  csvFormatOf,
+  csvLine,
+  escapeFormula,
+  oneLine,
+} from "./csv";
 import {
   csvValue,
   fieldTypes,
@@ -283,10 +291,23 @@ describe("CSV (DIRECTRICES 14.2)", () => {
     );
     expect(oneLine("\nPaseo 45 \r\n 46730 Gandía\n")).toBe("Paseo 45, 46730 Gandía");
     expect(csvLine(["\n=1"], [true])).toBe("'=1\r\n");
+    // A postcode keeps its leading zero in a spreadsheet; numbers we write are left alone.
+    expect(csvLine(["03114", "46520", "0", "007"], [true, true, true, false], semicolon)).toBe(
+      '"=""03114""";46520;0;007\r\n',
+    );
     expect(csvDateTime("2026-07-01T10:00:00Z", { timeZone: "Europe/Madrid" })).toBe(
       "2026-07-01 12:00:00",
     );
     expect(csvDateTime("not a date", { timeZone: "UTC" })).toBe("not a date");
+    // File names in the person's language, without accents (round 2 L12).
+    const day = new Date("2026-12-01T10:00:00Z");
+    expect(csvFileName("Categorías de productos", "categories", day)).toBe(
+      "categorias-de-productos-2026-12-01.csv",
+    );
+    expect(csvFileName("Registro de auditoría", "audit", day)).toBe(
+      "registro-de-auditoria-2026-12-01.csv",
+    );
+    expect(csvFileName("…", "invoices", day)).toBe("invoices-2026-12-01.csv");
   });
 
   it("serialises values per type: numbers plain, labels for choices", () => {

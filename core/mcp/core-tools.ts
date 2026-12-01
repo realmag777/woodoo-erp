@@ -129,8 +129,9 @@ export function applyTool(engine: Engine, actor: Actor, context: ViewContext): M
     name: "apply",
     title: "Apply a confirmed preview",
     description:
-      "Commit a change previewed by any write tool (create, update, delete, bulk_preview, " +
-      "custom_fields_*, undo). Call it only after the user confirmed that preview. Needs the " +
+      // Names no tool the key may lack (round 2 L04): "any write tool" covers them all.
+      "Commit a change previewed by any write tool (a create, update, delete, bulk or undo " +
+      "preview). Call it only after the user confirmed that preview. Needs the " +
       "confirmation_token and the exact count from the preview; a wrong count, an expired or " +
       "already used token, or a token of another key is refused. Answers the operation_id " +
       "(pass it to undo to take the change back).",

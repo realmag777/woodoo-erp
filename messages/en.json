@@ -490,6 +490,9 @@
       "done": "{count, plural, one {Change undone in # record} other {Changes undone in # records}}",
       "partial": "Only part of it could be undone. Check the history.",
       "failed": "It could not be undone. Try again.",
+      "failedBecause": "Nothing was undone: {reason}",
+      "removed": "Will be deleted: {title}",
+      "descriptionRemoved": "{count, plural, one {# record this operation created will be deleted.} other {# records this operation created will be deleted.}}",
       "descriptionMixed": "{restored, plural, one {# record will be restored to its previous values} other {# records will be restored to their previous values}} and {added, plural, one {# opposite record will be added to offset the operation.} other {# opposite records will be added to offset the operation.}}"
     },
     "denied": {
@@ -1115,6 +1118,7 @@
     }
   },
   "audit": {
+    "fileName": "audit",
     "searchPlaceholder": "Search by person, key or record…",
     "openEntry": "Show the details of the change at {time}",
     "emptyTitle": "No changes recorded yet",

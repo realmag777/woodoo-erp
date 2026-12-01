@@ -120,7 +120,8 @@ export const invoiceLineModel = defineModel({
     ],
   },
   search: ["description"],
-  historyColumns: { position: "hidden" },
+  // The rate in basis points repeats the tax rate people see (round 2 L14).
+  historyColumns: { position: "hidden", tax_rate_bp: "hidden" },
   filters: ["invoice", "product", "tax_rate"],
   titleField: "description",
   softDelete: true,

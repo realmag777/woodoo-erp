@@ -32,7 +32,7 @@
       "customer": "Customer",
       "customerName": "Billing name",
       "order": "Order",
-      "status": "Issue",
+      "status": "Issue status",
       "paymentTerms": "Payment terms (days)",
       "issueDate": "Issue date",
       "issuedAt": "Issued at",
@@ -58,7 +58,7 @@
     "help": {
       "reference": "The invoice number once issued; a provisional reference while it is a draft.",
       "paymentTerms": "Days from the issue date to the due date. Left empty, 30.",
-      "status": "Issue: draft, issued or cancelled. The payment state is in \"State\".",
+      "status": "Issue status: draft, issued or cancelled. The payment state is in \"State\".",
       "state": "Payment state: draft, issued (unpaid), partly paid, paid, overdue, refund due (money to give back to the customer) or cancelled."
     },
     "statuses": {
@@ -110,7 +110,7 @@
     }
   },
   "locks": {
-    "issued": "This invoice is issued and can no longer be changed. To correct it, make a rectifying invoice.",
+    "issued": "This invoice is issued and can no longer be changed. It is corrected with a rectifying invoice, made by someone who may issue invoices.",
     "order": "This order already has an invoice: it can no longer be cancelled or undone."
   },
   "undo": {
@@ -153,7 +153,10 @@
     "nothingToRectify": "Every line of this invoice is already rectified.",
     "overRefund": "A refund cannot exceed what is to be given back to the customer.",
     "sourceLine": "A line of a rectifying invoice corrects a line of the invoice it rectifies.",
-    "overInvoiced": "This order line cannot be invoiced beyond its ordered quantity."
+    "overInvoiced": "This order line cannot be invoiced beyond its ordered quantity.",
+    "deleteOwn": "You can only delete the drafts you created. Ask a manager to delete it.",
+    "restoreInvoiced": "This draft cannot come back: the order lines have been invoiced again.",
+    "overRectifiedLine": "{left, plural, =0 {Nothing is left to rectify on this line.} other {Only # left to rectify on this line.}}"
   },
   "lines": {
     "title": "Lines",
@@ -219,7 +222,16 @@
     "create": "Create invoice",
     "created": "Draft invoice created",
     "failed": "The invoice could not be created. Try again.",
-    "view": "Invoice {reference}"
+    "view": "Invoice {reference}",
+    "viewState": "Invoice {reference} · {state}",
+    "confirmTitle": "Create the draft invoice?",
+    "confirmDelivered": "It will bill what was delivered and is not invoiced yet:",
+    "confirmOrdered": "It will bill everything ordered that is not invoiced yet:",
+    "nothingDelivered": "Nothing of this order has been delivered yet.",
+    "confirmTotal": "Total incl. VAT:",
+    "confirmDraft": "It is created as a draft: you can check it or delete it before issuing it.",
+    "back": "Cancel",
+    "apply": "Create invoice"
   },
   "pdf": {
     "download": "Download PDF",
@@ -247,7 +259,8 @@
       "amount": "Amount",
       "method": "Method",
       "reference": "Reference",
-      "kind": "Type"
+      "kind": "Type",
+      "title": "Summary"
     },
     "methods": {
       "transfer": "Bank transfer",
@@ -299,7 +312,18 @@
     "created": "Draft rectifying invoice created",
     "failed": "It could not be created. Try again.",
     "rectifies": "Rectifies invoice {invoice}",
-    "rectifiedBy": "Rectified by {invoice}"
+    "rectifiedBy": "Rectified by {invoice}",
+    "reasonShown": "Reason for the rectification: {reason}"
+  },
+  "deleteDraft": {
+    "action": "Delete draft",
+    "title": "Delete the draft {reference}?",
+    "text": "The draft and its lines disappear from the lists.",
+    "textOrder": "The draft and its lines disappear, and what it billed of the order is left to invoice again.",
+    "undoable": "You can undo it from the notice or from the history.",
+    "back": "Cancel",
+    "apply": "Delete draft",
+    "failed": "It could not be deleted. Try again."
   },
   "widgets": {
     "receivables": {

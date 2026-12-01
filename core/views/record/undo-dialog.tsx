@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
+import { cn } from "@/core/lib/utils";
 import { Alert } from "@/core/ui/alert";
 import { Button } from "@/core/ui/button";
 import {
@@ -31,10 +32,14 @@ type UndoT = (key: string, values?: Record<string, number>) => string;
 
 /** What the undo does: restores records, adds opposite ones, or both (counted apart). */
 function describeUndo(
-  items: readonly { readonly added?: boolean }[],
+  items: readonly { readonly added?: boolean; readonly removed?: boolean }[],
   count: number,
   t: UndoT,
 ): string {
+  // Records the operation created are deleted, not restored (L02).
+  if (items.length > 0 && items.every((item) => item.removed)) {
+    return t("descriptionRemoved", { count });
+  }
   const added = items.filter((item) => item.added).length;
   const restored = items.length - added;
   if (items.length > 0 && restored === 0) return t("descriptionAdded", { count });
@@ -165,60 +170,68 @@ export function UndoDialog({
             <div className="flex flex-col gap-3">
               {(view.items ?? []).map((item, index) => (
                 <section key={index} className="rounded-md border border-border">
-                  <h3 className="border-b border-border px-3 py-2 text-sm font-medium wrap-anywhere">
+                  <h3
+                    className={cn(
+                      "px-3 py-2 text-sm font-medium wrap-anywhere",
+                      item.changes.length > 0 && "border-b border-border",
+                    )}
+                  >
                     {item.title}
                   </h3>
                   {/* Fixed columns: a long value wraps inside its own column (only an unbroken
-                      token breaks mid-word), never squeezing the field's label. */}
-                  <table className="w-full table-fixed text-sm">
-                    <colgroup>
-                      <col className="w-[34%]" />
-                      <col />
-                      <col />
-                    </colgroup>
-                    <thead className="sr-only">
-                      <tr>
-                        <th scope="col">{t("field")}</th>
-                        <th scope="col">{t("current")}</th>
-                        <th scope="col">{t("restored")}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {item.changes.map((change, row) => (
-                        <tr key={row} className="border-b border-border last:border-b-0">
-                          <th
-                            scope="row"
-                            className="px-2 py-2 text-start align-top font-normal text-muted-foreground wrap-break-word md:px-3"
-                          >
-                            {change.field}
-                          </th>
-                          {item.added ? (
-                            <td
-                              colSpan={2}
-                              className="px-2 py-2 align-top font-medium wrap-break-word md:px-3"
+                      token breaks mid-word), never squeezing the field's label. A record the
+                      undo removes has no table: its name says it all. */}
+                  {item.changes.length === 0 ? null : (
+                    <table className="w-full table-fixed text-sm">
+                      <colgroup>
+                        <col className="w-[34%]" />
+                        <col />
+                        <col />
+                      </colgroup>
+                      <thead className="sr-only">
+                        <tr>
+                          <th scope="col">{t("field")}</th>
+                          <th scope="col">{t("current")}</th>
+                          <th scope="col">{t("restored")}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {item.changes.map((change, row) => (
+                          <tr key={row} className="border-b border-border last:border-b-0">
+                            <th
+                              scope="row"
+                              className="px-2 py-2 text-start align-top font-normal text-muted-foreground wrap-break-word md:px-3"
                             >
-                              <span className="sr-only">{t("addedValue")}: </span>
-                              {change.restored}
-                            </td>
-                          ) : (
-                            <>
-                              <td className="px-2 py-2 align-top text-muted-foreground wrap-break-word md:px-3">
-                                <span className="sr-only">{t("current")}: </span>
-                                {change.current}
-                              </td>
-                              <td className="px-2 py-2 align-top font-medium wrap-break-word md:px-3">
-                                <span aria-hidden="true" className="pe-2 text-muted-foreground">
-                                  →
-                                </span>
-                                <span className="sr-only">{t("restored")}: </span>
+                              {change.field}
+                            </th>
+                            {item.added ? (
+                              <td
+                                colSpan={2}
+                                className="px-2 py-2 align-top font-medium wrap-break-word md:px-3"
+                              >
+                                <span className="sr-only">{t("addedValue")}: </span>
                                 {change.restored}
                               </td>
-                            </>
-                          )}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                            ) : (
+                              <>
+                                <td className="px-2 py-2 align-top text-muted-foreground wrap-break-word md:px-3">
+                                  <span className="sr-only">{t("current")}: </span>
+                                  {change.current}
+                                </td>
+                                <td className="px-2 py-2 align-top font-medium wrap-break-word md:px-3">
+                                  <span aria-hidden="true" className="pe-2 text-muted-foreground">
+                                    →
+                                  </span>
+                                  <span className="sr-only">{t("restored")}: </span>
+                                  {change.restored}
+                                </td>
+                              </>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
                 </section>
               ))}
             </div>

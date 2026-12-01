@@ -125,6 +125,8 @@ const refusalCodes: Partial<Record<string, RestErrorCode>> = {
   invalid_input: "validation_failed",
   invalid: "validation_failed",
   too_many: "validation_failed",
+  // A filter that is not valid (a money filter in euros instead of cents, round 2).
+  invalid_query: "validation_failed",
 };
 
 function codeOf(error: CoreError): RestErrorCode | undefined {

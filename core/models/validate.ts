@@ -44,6 +44,7 @@ const base = {
     .max(200)
     .optional(),
   serviceOnly: z.boolean().optional(),
+  csv: z.literal(false).optional(),
   initial: z.union([z.boolean(), z.string().regex(/^\$?[A-Za-z0-9_-]{1,40}$/)]).optional(),
   visibleTo: z
     .strictObject({

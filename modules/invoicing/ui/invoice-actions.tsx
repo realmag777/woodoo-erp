@@ -5,7 +5,9 @@
 // - what is to be given back to the customer, when a rectifying invoice gave back more than is
 //   left to pay (round 1, J03), with "Register refund" for people with write on payments;
 // - the due date of an issued invoice and "Download PDF" for every reader;
-// - on a draft, "Issue invoice" for people with the `invoicing_issue` capability and write;
+// - the reason of a rectifying invoice (round 2, J02);
+// - on a draft, "Issue invoice" for people with the `invoicing_issue` capability and write, and
+//   "Delete draft" for its creator and for people who issue (round 2, L01/C02);
 // - on an issued invoice with something due, "Register payment" for people with write on payments;
 // - on an issued ordinary invoice without a draft rectifying invoice, "Rectify" for people with
 //   the `invoicing_issue` capability (round 1: managers and admins) who write invoices.
@@ -25,6 +27,7 @@ import { rectifiable, takesPayments, takesRefund } from "../lib/status";
 import { INVOICE_LINE_SUBJECT, INVOICE_PATH, INVOICE_SUBJECT, PAYMENT_SUBJECT } from "../models";
 
 import { CreateRectifying } from "./create-rectifying";
+import { DeleteDraft } from "./delete-draft";
 import { IssueButton } from "./issue-button";
 import { RegisterPayment } from "./register-payment";
 
@@ -35,12 +38,19 @@ export default async function InvoiceActions({ recordId, actions }: RecordSlotPr
   const [{ actor }, context] = await Promise.all([requireUser(), viewContext()]);
   const invoice = await withActor(actor, (tx) => readInvoice(tx, recordId));
   if (!invoice) return null;
-  const [mayIssue, writeInvoices, writeLines, writePayments] = await Promise.all([
+  const [mayIssue, writeInvoices, writeLines, writePayments, deleteInvoices] = await Promise.all([
     can(actor, ISSUE_CAPABILITY, "write"),
     can(actor, INVOICE_SUBJECT, "write"),
     can(actor, INVOICE_LINE_SUBJECT, "write"),
     can(actor, PAYMENT_SUBJECT, "write"),
+    can(actor, INVOICE_SUBJECT, "delete"),
   ]);
+  // A draft is deleted by whoever made it, or by people who issue (the database checks it too).
+  const mayDelete =
+    actions.remove !== undefined &&
+    invoice.status === "draft" &&
+    deleteInvoices &&
+    (mayIssue || invoice.createdBy === actor.userId);
   const command = actions.command !== undefined;
   const f = context.formatters;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date());
@@ -54,6 +64,11 @@ export default async function InvoiceActions({ recordId, actions }: RecordSlotPr
         >
           {context.t("invoicing.rectify.rectifies", { invoice: invoice.rectifiesReference })}
         </Link>
+      ) : null}
+      {invoice.rectifyReason ? (
+        <p className="w-full text-sm wrap-break-word" data-testid="invoice-rectify-reason">
+          {context.t("invoicing.rectify.reasonShown", { reason: invoice.rectifyReason })}
+        </p>
       ) : null}
       {invoice.rectifiedBy.map((rectifying) => (
         <Link
@@ -122,6 +137,16 @@ export default async function InvoiceActions({ recordId, actions }: RecordSlotPr
             useGrouping: false,
           })}
           today={today}
+          actions={actions}
+        />
+      ) : null}
+      {mayDelete ? (
+        <DeleteDraft
+          invoiceId={invoice.id}
+          subject={INVOICE_SUBJECT}
+          reference={invoice.reference}
+          fromOrder={invoice.orderId !== null}
+          listPath={INVOICE_PATH}
           actions={actions}
         />
       ) : null}

@@ -9,6 +9,7 @@ import { z } from "zod";
 import { describeEntry } from "../audit/describe";
 import { describeModelOf } from "../audit/view";
 import { ChangeError } from "../changes";
+import { batchFailedKey } from "../changes/errors";
 import type { FieldChange, UndoPreviewResult } from "../changes/types";
 import { describeDefinitionChanges } from "../custom-fields/describe";
 import { CUSTOM_FIELD_SUBJECT } from "../custom-fields/types";
@@ -482,6 +483,20 @@ export async function previewUndoForView(
   };
   const items = [];
   for (const item of preview.items) {
+    // A record the operation created goes away: said by its name, not as empty values (L02).
+    if (item.op === "cancel_create") {
+      const model = engine.models.get(item.subject)
+        ? context.label((await schemaOf(item.subject)).label.singular)
+        : "";
+      items.push({
+        title: context.t("views.undo.removed", {
+          title: [model, item.title ?? ""].filter((part) => part !== "").join(" "),
+        }),
+        removed: true,
+        changes: [],
+      });
+      continue;
+    }
     // Custom field definitions are not a model with a schema: their own describer labels them.
     if (item.subject === CUSTOM_FIELD_SUBJECT) {
       items.push({
@@ -589,7 +604,15 @@ export async function applyUndoForView(
   try {
     const result = await engine.changes.apply(actor, parsed.data.token, parsed.data.count);
     if (result.status !== "applied") {
-      return { status: "error", message: context.t("views.undo.partial") };
+      // "Partly" only when something was undone; otherwise why not, when the refusal says it.
+      if (result.applied > 0) return { status: "error", message: context.t("views.undo.partial") };
+      const reason = result.failed.find((item) => item.reason !== batchFailedKey)?.reason;
+      return {
+        status: "error",
+        message: reason
+          ? context.t("views.undo.failedBecause", { reason: context.t(reason) })
+          : context.t("views.undo.failed"),
+      };
     }
     return {
       status: "applied",

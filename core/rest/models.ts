@@ -11,6 +11,7 @@ import type { Actor } from "../db";
 import type { Engine } from "../engine";
 import { fieldTypes } from "../fields/registry";
 import { unknownFieldsRefusal } from "../gateway/fields";
+import { centsFilters } from "../gateway/money";
 import type { FilterOperator } from "../fields/types";
 import { toolModels } from "../mcp/model-tools";
 import { canCreate, canDelete, canUpdate } from "../models/registry";
@@ -118,7 +119,9 @@ function plainOperator(schema: ModelSchema, key: string): FilterOperator {
 /** `GET /api/v1/<model>`. */
 export async function listRecords(input: ModelRequest): Promise<Response> {
   const schema = await allowed(input, "read");
-  const query = listInputOf(input.url.searchParams, (key) => plainOperator(schema, key));
+  const parsed = listInputOf(input.url.searchParams, (key) => plainOperator(schema, key));
+  // Money filters in integer cents, as the answers (round 2 L03).
+  const query = { ...parsed, filters: centsFilters(schema, parsed.filters ?? []) };
   const result = await input.engine.data.list(
     input.actor,
     input.definition.subject,

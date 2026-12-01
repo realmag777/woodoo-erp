@@ -292,7 +292,7 @@ Connect other software (an online shop, accounting, your own scripts) through `/
 
 The documentation is at `/api/docs` (your own models and fields when signed in) and the OpenAPI
 3.1 document at `/api/v1/openapi.json` (send the key to get the key's own view, custom fields
-included).
+included). Money is integer cents in answers and in filters alike (`1250` = 12,50 €).
 
 ```bash
 KEY="wd_rest_XXXXXXXX_<secret>"

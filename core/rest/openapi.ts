@@ -96,8 +96,8 @@ function listParameters(doc: ModelDoc) {
       explode: true,
       description:
         "Filters, all must match: `filter[field][operator]=value` (`filter[field]=value` is " +
-        "eq; repeat the parameter for in/not_in/any). Values as text: money in units " +
-        `("12.50"), dates YYYY-MM-DD, relations by id. Fields and operators: ${filters || "(none)"}.`,
+        "eq; repeat the parameter for in/not_in/any). Values as text: money in integer " +
+        `cents as in the answers ("1250" = 12.50), dates YYYY-MM-DD, relations by id. Fields and operators: ${filters || "(none)"}.`,
       schema: {
         type: "object",
         additionalProperties: {

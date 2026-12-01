@@ -146,6 +146,17 @@ export async function saveLine(
     ]);
   }
 
+  // Never more than is still not rectified of the original line, said on the line (round 2 J03).
+  if (source && -input.quantity > source.remainder.quantity) {
+    throw invalid([
+      {
+        field: "quantity",
+        messageKey: "invoicing.errors.overRectifiedLine",
+        params: { left: Math.max(source.remainder.quantity, 0) / 1000 },
+      },
+    ]);
+  }
+
   let amounts;
   try {
     amounts = rectifyingAmounts(

@@ -889,11 +889,22 @@ describe.skipIf(skipDb)("invoicing", () => {
       reason: "Devolución de una unidad",
     });
     const [line] = await withActor(admin.actor, (tx) => readLines(tx, created.invoiceId));
-    // Taking back more than the original: refused when issued.
-    await saveLine(engine, salesUser.actor, {
+    // Taking back more than the original: refused on the line (round 2, J03) …
+    await expect(
+      saveLine(engine, salesUser.actor, {
+        invoiceId: created.invoiceId,
+        lineId: line?.id as string,
+        description: "Devolución",
+        quantity: -3_000,
+        unitPrice: 4_550,
+        discount: 0,
+        taxRateId: "iva21",
+      }),
+    ).rejects.toMatchObject({ issues: [{ messageKey: "invoicing.errors.overRectifiedLine" }] });
+    // … and, with a free line of its own, by the database when issued.
+    const extra = await saveLine(engine, salesUser.actor, {
       invoiceId: created.invoiceId,
-      lineId: line?.id as string,
-      description: "Devolución",
+      description: "Devolución de más",
       quantity: -3_000,
       unitPrice: 4_550,
       discount: 0,
@@ -902,6 +913,7 @@ describe.skipIf(skipDb)("invoicing", () => {
     await expect(
       issueInvoice(engine, manager.actor, { invoiceId: created.invoiceId }),
     ).rejects.toMatchObject({ issues: [{ messageKey: "invoicing.errors.overRectified" }] });
+    await removeLine(engine, salesUser.actor, extra.lineId);
     // One unit: 45,50 + 21 % = 55,06 taken back.
     await saveLine(engine, salesUser.actor, {
       invoiceId: created.invoiceId,

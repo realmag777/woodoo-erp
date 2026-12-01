@@ -164,7 +164,14 @@ describe.skipIf(skipDb)("generated access-control suite", () => {
     definitions = [...engine.models.all()];
     await prepareRelationSamples(engine, definitions, users.admin.userId);
     for (const definition of definitions)
-      fixtures.set(definition.subject, await prepareModel(engine, definition));
+      fixtures.set(
+        definition.subject,
+        await prepareModel(
+          engine,
+          definition,
+          Object.fromEntries(roles.map((role) => [role, users[role].userId])),
+        ),
+      );
   }, 120_000);
 
   afterAll(async () => {

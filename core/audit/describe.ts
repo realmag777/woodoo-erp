@@ -117,12 +117,13 @@ export function changedFieldLabels(
       .map((field) => [(field.storage as { column: string }).column, field]),
   );
   return columns.flatMap((column) => {
+    // Hidden in history, a field too (an internal figure such as a rate in basis points).
+    if (model?.historyColumns?.[column] === "hidden") return [];
     const field = byColumn.get(column);
     if (field) return [context.label(field.label)];
     const data = model?.dataColumns?.[column];
     if (data) return [context.label(data.label)];
     const history = model?.historyColumns?.[column];
-    if (history === "hidden") return [];
     if (history) return [context.label(history.label)];
     if (column === CUSTOM_COLUMN) return [context.customLabel];
     if (column === "deleted_at") return [context.deletedLabel];
@@ -226,6 +227,7 @@ export function describeEntry(
       }
       continue;
     }
+    if (model?.historyColumns?.[column] === "hidden") continue;
     const field = byColumn.get(column);
     if (field) {
       // A field this actor may not see is left out entirely, not shown as unknown.
@@ -257,7 +259,6 @@ export function describeEntry(
       continue;
     }
     const history = model?.historyColumns?.[column];
-    if (history === "hidden") continue;
     if (history) {
       known.push({
         rank: 2500,

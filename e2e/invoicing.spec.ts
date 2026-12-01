@@ -99,6 +99,14 @@ test.describe("as the manager", () => {
     await signIn(page, demoUser("manager"));
     await page.goto(`/sales/orders/${orderId}`);
     await page.getByRole("button", { name: invEs.fromOrder.create }).click();
+    // The confirmation says what it bills: nothing delivered yet, so all of the order (C02).
+    const create = page.getByRole("dialog", { name: invEs.fromOrder.confirmTitle });
+    await expect(create.getByTestId("invoice-nothing-delivered")).toHaveText(
+      invEs.fromOrder.nothingDelivered,
+    );
+    await expect(create.getByTestId("invoice-confirm-lines").getByRole("listitem")).toHaveCount(2);
+    await expect(create.getByTestId("invoice-confirm-total")).toHaveText(money(11_821));
+    await create.getByRole("button", { name: invEs.fromOrder.apply }).click();
     await expect(page).toHaveURL(/\/invoicing\/invoices\/[0-9a-f-]{36}/, { timeout: 15_000 });
     const invoiceId = new URL(page.url()).pathname.split("/").pop() as string;
     expect(await invoiceOf(invoiceId)).toEqual({
@@ -168,7 +176,7 @@ test.describe("as the manager", () => {
     // The order links to its invoice and can no longer be cancelled.
     await page.goto(`/sales/orders/${orderId}`);
     await expect(page.getByTestId("order-invoice")).toHaveText(
-      fill(invEs.fromOrder.view, { reference: number }),
+      fill(invEs.fromOrder.viewState, { reference: number, state: invEs.invoice.states.issued }),
     );
     await expect(page.getByRole("button", { name: invEs.fromOrder.create })).toHaveCount(0);
     await page.getByRole("button", { name: salesEs.status.cancel }).click();

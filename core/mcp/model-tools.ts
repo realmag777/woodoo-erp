@@ -14,6 +14,7 @@ import type { Engine } from "../engine";
 import { fieldTypes } from "../fields/registry";
 import { filterOperators, type ResolvedField } from "../fields/types";
 import { unknownFieldsRefusal } from "../gateway/fields";
+import { centsFilters } from "../gateway/money";
 import { modelJsonSchema } from "../models/json-schema";
 import type { ModelSchema } from "../models/resolver";
 import { toolName } from "../models/subject";
@@ -80,13 +81,36 @@ const version = z
   .regex(/^[0-9]{1,20}$/)
   .optional();
 
-/** A field's argument schema, with notes the AI needs (money in cents, relations by id). */
-function noted(schema: Record<string, unknown>, field: ResolvedField): Record<string, unknown> {
+/** Money in MCP answers, filters and values: integer cents, said everywhere (round 2 L03). */
+export const MONEY_NOTE = "Integer amount in cents (16824 = 168.24 EUR).";
+
+/** Fields a create fills with the key's owner when left out (`initial: "$me"`, round 2 L04). */
+function ownerDefaults(definition: ModelDefinition): string[] {
+  return Object.entries(definition.fields)
+    .filter(([, field]) => field.initial === "$me")
+    .map(([key]) => key);
+}
+
+/**
+ * A field's argument schema, with notes the AI needs (money in cents, relations by id). A
+ * relation names the list tool that finds its records only when the actor has that tool.
+ */
+function noted(
+  schema: Record<string, unknown>,
+  field: ResolvedField,
+  listable: ReadonlySet<string>,
+  owner: boolean,
+): Record<string, unknown> {
   const notes: string[] = [];
-  if (field.type === "money") notes.push("Integer amount in cents (1250 = 12.50).");
+  if (field.type === "money") notes.push(MONEY_NOTE);
   if (field.type === "relation") {
-    notes.push(`Id of a ${field.target} record (find it with ${toolBase(field.target)}_list).`);
+    notes.push(
+      listable.has(field.target)
+        ? `Id of a ${field.target} record (find it with ${toolBase(field.target)}_list).`
+        : `Id of a ${field.target} record.`,
+    );
   }
+  if (owner) notes.push("Left out, it is you: the person who owns this access key.");
   if (field.type === "date") notes.push("YYYY-MM-DD.");
   if (field.custom) notes.push("Custom field.");
   if (notes.length === 0) return schema;
@@ -99,18 +123,25 @@ function valuesSchema(
   schema: ModelSchema,
   mode: "create" | "update",
   context: ViewContext,
+  listable: ReadonlySet<string>,
+  owned: readonly string[],
 ): Record<string, unknown> {
   const full = modelJsonSchema(schema, mode, context.label) as Record<string, unknown>;
   const properties = Object.fromEntries(
     Object.entries((full.properties ?? {}) as Record<string, Record<string, unknown>>).map(
       ([key, property]) => {
         const field = schema.field(key);
-        return [key, field ? noted(property, field) : property];
+        const owner = mode === "create" && owned.includes(key);
+        return [key, field ? noted(property, field, listable, owner) : property];
       },
     ),
   );
   // Nested in the tool's arguments: no dialect or title of its own.
   const nested: Record<string, unknown> = { ...full, properties };
+  // A field the key's owner fills by default is not required here.
+  if (Array.isArray(full.required)) {
+    nested.required = (full.required as string[]).filter((key) => !owned.includes(key));
+  }
   delete nested.$schema;
   delete nested.title;
   return nested;
@@ -175,7 +206,8 @@ function listSchema(schema: ModelSchema): JsonSchemaObject {
               type: "array",
               maxItems: 20,
               description:
-                'All filters must match. Values are strings: money in units ("12.50"), dates ' +
+                "All filters must match. Values are strings: money in integer cents as in the " +
+                'answers ("16824" = 168.24 EUR), dates ' +
                 "YYYY-MM-DD, relations by record id, choices by option value, yes/no as " +
                 '"true"/"false". Operators per field: ' +
                 schema.filters
@@ -236,6 +268,11 @@ const listArgs = z.strictObject({
   page_size: z.int().min(1).max(LIST_MAX_ROWS).default(LIST_DEFAULT_ROWS),
 });
 
+/** The money fields of a model, for the answers' `amounts_in` note. */
+function hasMoney(schema: ModelSchema): boolean {
+  return schema.fields.some((field) => field.type === "money");
+}
+
 /** Same refusal as REST (422) for keys that are no field: never a silent nothing_to_apply. */
 function refuseUnknownFields(
   schema: ModelSchema,
@@ -263,13 +300,17 @@ const idSchema: JsonSchemaObject = {
   additionalProperties: false,
 };
 
-/** The generated tools of one model for this actor (none it may not use). */
+/**
+ * The generated tools of one model for this actor (none it may not use). `listable`: the models
+ * whose list tool the actor has (a relation names it only then); by default every tool model.
+ */
 export function modelTools(
   engine: Engine,
   actor: Actor,
   definition: ModelDefinition,
   schema: ModelSchema,
   context: ViewContext,
+  listable: ReadonlySet<string> = new Set(toolModels(engine).map((model) => model.subject)),
 ): McpTool[] {
   if (!schema.access.read) return [];
   const subject = schema.subject;
@@ -277,6 +318,14 @@ export function modelTools(
   const plural = context.label(schema.label.plural);
   const singular = context.label(schema.label.singular);
   const named = `${plural} (${subject})`;
+  const money = hasMoney(schema);
+  // Said in the list and get descriptions, and in every answer of a model with money.
+  const moneyText = money
+    ? ` Money fields are integer cents (16824 = 168.24 EUR), in answers and filters alike.`
+    : "";
+  const moneyMeta = money ? { amounts_in: "cents" } : {};
+  const owned = ownerDefaults(definition);
+  const updatable = !definition.serviceWrites && schema.access.update;
   const tools: McpTool[] = [
     {
       name: `${base}_list`,
@@ -284,19 +333,20 @@ export function modelTools(
       description:
         `List ${named} records with optional search, filters, sort and page. At most ` +
         `${LIST_MAX_ROWS} rows per call; \`total\` is the full count, use \`page\` for more. ` +
-        `Read-only. ${DATA_RULE}`,
+        `Read-only.${moneyText} ${DATA_RULE}`,
       inputSchema: listSchema(schema),
       readOnly: true,
       async run(input) {
         const args = listArgs.parse(input);
         checkChoiceFilters(schema, args.filters ?? []);
+        const filters = args.filters ? centsFilters(schema, args.filters) : undefined;
         const result = await engine.data
           .list(
             actor,
             subject,
             {
               ...(args.q ? { q: args.q } : {}),
-              ...(args.filters ? { filters: args.filters } : {}),
+              ...(filters ? { filters } : {}),
               sort: args.sort ?? null,
               page: args.page,
               pageSize: args.page_size,
@@ -319,6 +369,7 @@ export function modelTools(
           },
           {
             model: subject,
+            ...moneyMeta,
             total: result.total,
             page: result.query.page,
             page_size: result.query.pageSize,
@@ -331,8 +382,10 @@ export function modelTools(
       name: `${base}_get`,
       title: `Get one ${singular}`,
       description:
-        `Get one ${named} record by id, with every field the key may see and a \`version\` ` +
-        `(pass it to ${base}_update as expected_version). Read-only. ${DATA_RULE}`,
+        `Get one ${named} record by id, with every field the key may see and a \`version\`` +
+        // Only a tool the actor has is named (round 2 L04).
+        (updatable ? ` (pass it to ${base}_update as expected_version)` : "") +
+        `. Read-only.${moneyText} ${DATA_RULE}`,
       inputSchema: idSchema,
       readOnly: true,
       async run(input) {
@@ -346,7 +399,7 @@ export function modelTools(
             record: recordView(found.record),
             related_titles: Object.fromEntries(found.relationTitles),
           },
-          { model: subject },
+          { model: subject, ...moneyMeta },
         );
       },
     },
@@ -363,7 +416,7 @@ export function modelTools(
         `web form; required fields must be given.`,
       inputSchema: {
         type: "object",
-        properties: { values: valuesSchema(schema, "create", context) },
+        properties: { values: valuesSchema(schema, "create", context, listable, owned) },
         required: ["values"],
         additionalProperties: false,
       },
@@ -371,9 +424,15 @@ export function modelTools(
       async run(input) {
         const args = z.strictObject({ values }).parse(input);
         refuseUnknownFields(schema, args.values, context);
+        // As the web form: left out, a person field is the key's owner (an activity's assignee).
+        const defaults = Object.fromEntries(
+          owned
+            .filter((key) => args.values[key] === undefined && schema.field(key)?.writable)
+            .map((key) => [key, actor.userId]),
+        );
         const preview = await engine.changes.preview(actor, {
           subject,
-          items: [{ op: "create", values: args.values }],
+          items: [{ op: "create", values: { ...defaults, ...args.values } }],
         });
         return previewAnswer(engine, actor, preview, context, { model: subject });
       },
@@ -391,7 +450,7 @@ export function modelTools(
         type: "object",
         properties: {
           id: { type: "string", format: "uuid" },
-          values: valuesSchema(schema, "update", context),
+          values: valuesSchema(schema, "update", context, listable, owned),
           expected_version: { type: "string", pattern: "^[0-9]{1,20}$" },
         },
         required: ["id", "values"],

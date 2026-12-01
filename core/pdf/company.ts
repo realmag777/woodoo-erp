@@ -70,22 +70,40 @@ export function snapshotAddressLines(text: string | null | undefined, locale: Lo
   return [...lines.slice(0, -1), ...tail.filter((line) => line !== "")];
 }
 
+/** The widest a logo goes into a PDF, in pixels: crisp at its printed size (round 2, L12). */
+export const PDF_LOGO_MAX = 600;
+
 /**
- * A logo a PDF can hold: PNG and JPEG as they are; anything else the image library reads (WebP)
- * converted to PNG; null when it cannot be read.
+ * A logo a PDF can hold, small: a PNG or JPEG within PDF_LOGO_MAX pixels as it is; a larger one
+ * scaled down (a phone photo of 5 MB made a one-page invoice of 1 MB) — a JPEG stays JPEG, the
+ * rest becomes PNG (WebP included, which PDFs cannot hold); null when it cannot be read.
  */
 export async function pdfLogo(logo: {
   readonly bytes: Uint8Array;
   readonly mime: string;
 }): Promise<{ bytes: Uint8Array; mime: string } | null> {
-  if (logo.mime === "image/png" || logo.mime === "image/jpeg") return logo;
+  const embeddable = logo.mime === "image/png" || logo.mime === "image/jpeg";
   try {
     const sharp = (await import("sharp")).default;
-    const png = await sharp(logo.bytes).png().toBuffer();
+    const image = sharp(logo.bytes);
+    const { width = 0, height = 0 } = await image.metadata();
+    if (embeddable && width <= PDF_LOGO_MAX && height <= PDF_LOGO_MAX) return logo;
+    const scaled = image.rotate().resize({
+      width: PDF_LOGO_MAX,
+      height: PDF_LOGO_MAX,
+      fit: "inside",
+      withoutEnlargement: true,
+    });
+    if (logo.mime === "image/jpeg") {
+      const jpeg = await scaled.jpeg({ quality: 85 }).toBuffer();
+      return { bytes: new Uint8Array(jpeg), mime: "image/jpeg" };
+    }
+    const png = await scaled.png({ compressionLevel: 9 }).toBuffer();
     return { bytes: new Uint8Array(png), mime: "image/png" };
   } catch (error) {
     logger.warn("logo not converted for a document", { error });
-    return null;
+    // Unreadable to the image library: a PNG or JPEG still goes in as it is.
+    return embeddable ? logo : null;
   }
 }
 

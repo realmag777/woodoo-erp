@@ -73,7 +73,10 @@ export function createToolset({ engine, actor, manifests, context }: ToolsetDeps
   async function toolsOfModel(subject: string): Promise<McpTool[]> {
     const definition = definitions.find((candidate) => candidate.subject === subject);
     const schema = definition ? await schemaOf(subject) : null;
-    return definition && schema ? modelTools(engine, actor, definition, schema, context) : [];
+    if (!definition || !schema) return [];
+    // A relation names a list tool only when this actor has it (round 2 L04).
+    const listable = new Set((await readable()).map((readableSchema) => readableSchema.subject));
+    return modelTools(engine, actor, definition, schema, context, listable);
   }
 
   async function capabilities() {

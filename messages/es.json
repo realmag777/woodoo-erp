@@ -490,6 +490,9 @@
       "done": "{count, plural, one {Cambio deshecho en # registro} other {Cambios deshechos en # registros}}",
       "partial": "Solo se pudo deshacer una parte. Revisa el historial.",
       "failed": "No se pudo deshacer. Inténtalo de nuevo.",
+      "failedBecause": "No se ha deshecho nada: {reason}",
+      "removed": "Se eliminará: {title}",
+      "descriptionRemoved": "{count, plural, one {Se eliminará # registro que creó esta operación.} other {Se eliminarán # registros que creó esta operación.}}",
       "descriptionMixed": "{restored, plural, one {Se restaurará # registro a sus valores anteriores} other {Se restaurarán # registros a sus valores anteriores}} y {added, plural, one {se añadirá # registro opuesto que compensa la operación.} other {se añadirán # registros opuestos que compensan la operación.}}"
     },
     "denied": {
@@ -1115,6 +1118,7 @@
     }
   },
   "audit": {
+    "fileName": "auditoria",
     "searchPlaceholder": "Buscar por persona, clave o registro…",
     "openEntry": "Ver el detalle del cambio de {time}",
     "emptyTitle": "Todavía no hay cambios registrados",

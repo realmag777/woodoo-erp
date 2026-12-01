@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { pngBytes, webpBytes } from "@/tests/fixtures/images";
 
-import { addressLines, countryName, pdfLogo, snapshotAddressLines } from "./company";
+import { addressLines, countryName, PDF_LOGO_MAX, pdfLogo, snapshotAddressLines } from "./company";
 import { renderDocumentPdf } from "./document";
 
 describe("document company", () => {
@@ -72,5 +72,28 @@ describe("document company", () => {
     // The tiny fixture is a valid WebP header: converted or left out, never a failure.
     const tiny = await pdfLogo({ bytes: new Uint8Array(webpBytes), mime: "image/webp" });
     expect([null, "image/png"]).toContain(tiny?.mime ?? null);
+  });
+
+  it("scales a large logo down so a one-page PDF stays small (round 2)", async () => {
+    // A noisy photo-like JPEG of 3000 x 2000 px.
+    const noise = Buffer.alloc(3000 * 2000 * 3);
+    for (let index = 0; index < noise.length; index++) noise[index] = (index * 7919) % 251;
+    const photo = await sharp(noise, { raw: { width: 3000, height: 2000, channels: 3 } })
+      .jpeg({ quality: 95 })
+      .toBuffer();
+    const small = await pdfLogo({ bytes: new Uint8Array(photo), mime: "image/jpeg" });
+    expect(small?.mime).toBe("image/jpeg");
+    const size = await sharp(small?.bytes).metadata();
+    expect([size.width, size.height]).toEqual([PDF_LOGO_MAX, 400]);
+    expect(small?.bytes.length ?? Infinity).toBeLessThan(photo.length / 4);
+
+    const wide = await sharp({
+      create: { width: 1800, height: 300, channels: 4, background: "#1e40af" },
+    })
+      .png()
+      .toBuffer();
+    const logo = await pdfLogo({ bytes: new Uint8Array(wide), mime: "image/png" });
+    expect(logo?.mime).toBe("image/png");
+    expect((await sharp(logo?.bytes).metadata()).width).toBe(PDF_LOGO_MAX);
   });
 });

@@ -36,6 +36,15 @@ export function escapeFormula(text: string): string {
   return formulaStart.test(text) ? `'${text}` : text;
 }
 
+/**
+ * A text cell: neutralised against formulas; a code of digits with a leading zero (a postcode
+ * "03114") written as ="03114" so a spreadsheet keeps it as text (round 2 J05). The formula is
+ * ours, made only of digits: nothing from the value can run.
+ */
+export function textCell(text: string): string {
+  return /^0\d+$/.test(text) ? `="${text}"` : escapeFormula(text);
+}
+
 /** Line breaks inside a value joined with ", " (an address on one line). */
 export function oneLine(text: string): string {
   return text.replace(/^[\r\n]+|[\r\n]+$/g, "").replace(/[ \t]*[\r\n]+[ \t]*/g, ", ");
@@ -60,7 +69,7 @@ export function csvLine(
     cells
       .map((cell, index) => {
         const flat = oneLine(cell);
-        const safe = textual === undefined || textual[index] ? escapeFormula(flat) : flat;
+        const safe = textual === undefined || textual[index] ? textCell(flat) : flat;
         return csvCell(safe, format.separator);
       })
       .join(format.separator) + "\r\n"
@@ -91,6 +100,21 @@ export function csvDateTime(value: string | Date, format: Pick<CsvFormat, "timeZ
       .map((part) => [part.type, part.value]),
   );
   return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
+}
+
+/**
+ * The file name of an export in the person's language ("facturas-2026-12-01.csv", round 2 L12):
+ * the name without accents, in lower case, words joined by "-"; `fallback` when nothing is left.
+ */
+export function csvFileName(name: string, fallback: string, date = new Date()): string {
+  const slug = name
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+  return `${slug || fallback}-${date.toISOString().slice(0, 10)}.csv`;
 }
 
 /** Byte order mark, so spreadsheet programs read the file as UTF-8. */

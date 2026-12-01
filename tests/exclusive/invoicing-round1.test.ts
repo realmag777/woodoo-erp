@@ -407,22 +407,24 @@ describe.skipIf(skipDb)("invoicing, round 1", () => {
     await issueInvoice(engine, manager.actor, { invoiceId: first.invoiceId });
     expect((await head(id))?.status).toBe("issued");
 
-    // A second one: only what is left (one hammer); more than that is refused at the issue.
+    // A second one: only what is left (one hammer); more than that is refused on the line, saying
+    // how much is left (round 2, J03).
     const second = await createRectifying(engine, manager.actor, { invoiceId: id, reason: "Dos" });
     const [left] = await withActor(manager.actor, (tx) => readLines(tx, second.invoiceId));
     expect(left).toMatchObject({ quantity: -1_000 });
-    await saveInvoiceLine(engine, manager.actor, {
-      invoiceId: second.invoiceId,
-      lineId: left?.id as string,
-      description: "Martillo",
-      quantity: -2_000,
-      unitPrice: 748,
-      discount: 0,
-      taxRateId: "iva21",
-    });
     await expect(
-      issueInvoice(engine, manager.actor, { invoiceId: second.invoiceId }),
-    ).rejects.toMatchObject({ issues: [{ messageKey: "invoicing.errors.overRectified" }] });
+      saveInvoiceLine(engine, manager.actor, {
+        invoiceId: second.invoiceId,
+        lineId: left?.id as string,
+        description: "Martillo",
+        quantity: -2_000,
+        unitPrice: 748,
+        discount: 0,
+        taxRateId: "iva21",
+      }),
+    ).rejects.toMatchObject({
+      issues: [{ messageKey: "invoicing.errors.overRectifiedLine", params: { left: 1 } }],
+    });
     await saveInvoiceLine(engine, manager.actor, {
       invoiceId: second.invoiceId,
       lineId: left?.id as string,

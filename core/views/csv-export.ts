@@ -7,7 +7,7 @@ import type { Actor } from "../db";
 import { DataError } from "../data/errors";
 import { listInputFromSearchParams } from "../data/query";
 import type { Engine } from "../engine";
-import { csvFormatOf } from "../fields/csv";
+import { csvFileName, csvFormatOf } from "../fields/csv";
 import { logger } from "../logger";
 import { parseModelSubject } from "../models/subject";
 import { PermissionError } from "../permissions/errors";
@@ -43,7 +43,10 @@ export async function csvExportResponse(
   if (!definition) return jsonError(404, "not_found", context.t("errors.records.notFound"));
 
   const { model } = parseModelSubject(subject);
-  const filename = `${definition.plural ?? `${model}s`}-${new Date().toISOString().slice(0, 10)}.csv`;
+  const filename = csvFileName(
+    context.label(definition.label.plural),
+    definition.plural ?? `${model}s`,
+  );
   return csvStreamResponse(
     filename,
     (write) =>

@@ -37,6 +37,8 @@ export type ModelFieldDef = FieldDef & {
    * (or an undo).
    */
   readonly serviceOnly?: boolean;
+  /** Left out of the CSV export (a column that repeats another one, e.g. an invoice's number). */
+  readonly csv?: false;
 };
 
 /** What a data column's check returns: the normalised value, or problems as i18n keys. */

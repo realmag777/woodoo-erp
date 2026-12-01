@@ -77,7 +77,8 @@ export const invoiceModel = defineModel({
       readOnly: true,
       max: 40,
     },
-    number: { type: "text", label: k("fields.number"), readOnly: true, max: 40 },
+    // Once issued, the same as the reference: one column of the CSV is enough (round 2 J05).
+    number: { type: "text", label: k("fields.number"), readOnly: true, max: 40, csv: false },
     customer: {
       type: "relation",
       label: k("fields.customer"),
@@ -107,6 +108,8 @@ export const invoiceModel = defineModel({
       label: k("fields.status"),
       // Moves only through the module's actions (their checks and stock effects).
       serviceOnly: true,
+      // The CSV has the state people see (`state`, which includes draft and cancelled).
+      csv: false,
       options: invoiceStatuses.map((status) => ({
         value: status,
         label: k(`statuses.${status}`),
@@ -215,7 +218,11 @@ export const invoiceModel = defineModel({
       {
         title: k("sections.totals"),
         description: k("sections.totalsHelp"),
-        rows: [["amount_untaxed", "amount_tax"], ["amount_total", "amount_due"], ["amount_refund"]],
+        // What is to be given back shows in the header only when there is something (round 2).
+        rows: [
+          ["amount_untaxed", "amount_tax"],
+          ["amount_total", "amount_due"],
+        ],
       },
       { title: k("sections.notes"), rows: [["notes"]] },
     ],
@@ -225,8 +232,9 @@ export const invoiceModel = defineModel({
   titleField: "reference",
   statusField: "state",
   softDelete: true,
-  // Drafts are deleted by managers; the sales team writes them; issuing is a capability.
-  permissions: { manager: "delete", sales: "write", readonly: "read" },
+  // Drafts are deleted by whoever made them and by people who issue (the database keeps the sales
+  // team to its own drafts, round 2); issuing is a capability.
+  permissions: { manager: "delete", sales: "delete", readonly: "read" },
   recordPath: INVOICE_PATH,
   paletteSearch: true,
   lockedReason: (record) => invoiceLockedReason(record.values.status),
@@ -250,6 +258,8 @@ export const invoiceModel = defineModel({
   },
   constraintMessages: {
     invoicing_invoices_locked: { messageKey: "invoicing.locks.issued" },
+    invoicing_invoices_delete_own: { messageKey: "invoicing.errors.deleteOwn" },
+    invoicing_invoices_restore_invoiced: { messageKey: "invoicing.errors.restoreInvoiced" },
     invoicing_invoices_status_transition: { messageKey: "invoicing.errors.statusTransition" },
     invoicing_invoices_customer_inactive: {
       messageKey: "invoicing.errors.customerInactive",

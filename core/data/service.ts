@@ -591,7 +591,10 @@ export function createDataService({ models, resolver }: DataServiceDeps): DataSe
     async exportCsv(actor, subject, input, { context, write, format = defaultCsvFormat }) {
       const schema = await readableSchema(actor, subject);
       const query = resolveListQuery(schema, { ...input, page: 1 }, "strict");
-      const fields = schema.fields;
+      const definition = models.get(subject);
+      const fields = schema.fields.filter(
+        (field) => field.custom || definition?.fields[field.key]?.csv !== false,
+      );
       const textual = fields.map((field) => fieldTypes[field.type].textual);
       await write(
         CSV_BOM +

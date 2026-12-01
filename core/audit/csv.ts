@@ -12,6 +12,7 @@ import type { Engine } from "../engine";
 import {
   CSV_BOM,
   csvDateTime,
+  csvFileName,
   csvFormatOf,
   csvLine,
   defaultCsvFormat,
@@ -131,7 +132,7 @@ export async function auditCsvResponse(
   params: URLSearchParams,
   context: ViewContext,
 ): Promise<Response> {
-  const filename = `audit-${new Date().toISOString().slice(0, 10)}.csv`;
+  const filename = csvFileName(context.t("audit.fileName"), "audit");
   const format = csvFormatOf(context.locale, context.timeZone);
   const labels = {
     ...context,

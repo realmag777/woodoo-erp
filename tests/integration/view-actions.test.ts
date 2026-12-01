@@ -333,7 +333,8 @@ describe.skipIf(skipDb)("form, undo and CSV actions", () => {
     );
     expect(ok.status).toBe(200);
     expect(ok.headers.get("content-disposition")).toMatch(
-      /^attachment; filename="alls-\d{4}-\d{2}-\d{2}\.csv"$/,
+      // Named in the person's language (the model's plural label), never by user input.
+      /^attachment; filename="[a-z0-9-]+-\d{4}-\d{2}-\d{2}\.csv"$/,
     );
     expect(await ok.text()).toContain("Primera editada");
 

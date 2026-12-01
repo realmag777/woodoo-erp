@@ -32,7 +32,7 @@
       "customer": "Cliente",
       "customerName": "Nombre fiscal",
       "order": "Pedido",
-      "status": "Emisión",
+      "status": "Estado de emisión",
       "paymentTerms": "Plazo de pago (días)",
       "issueDate": "Fecha de emisión",
       "issuedAt": "Emitida el",
@@ -58,7 +58,7 @@
     "help": {
       "reference": "El número de la factura al emitirla; mientras es borrador, una referencia provisional.",
       "paymentTerms": "Días desde la emisión hasta el vencimiento. Si lo dejas vacío, 30.",
-      "status": "Emisión: borrador, emitida o anulada. El estado de cobro está en «Estado».",
+      "status": "Estado de emisión: borrador, emitida o anulada. El estado de cobro está en «Estado».",
       "state": "Estado de cobro: borrador, emitida (sin cobrar), pagada parcialmente, pagada, vencida, a devolver (hay que devolver dinero al cliente) o anulada."
     },
     "statuses": {
@@ -110,7 +110,7 @@
     }
   },
   "locks": {
-    "issued": "Esta factura ya está emitida y no se puede modificar. Para corregirla, haz una factura rectificativa.",
+    "issued": "Esta factura ya está emitida y no se puede modificar. Se corrige con una factura rectificativa, que hace quien puede emitir facturas.",
     "order": "Este pedido ya tiene factura: no se puede anular ni deshacer."
   },
   "undo": {
@@ -153,7 +153,10 @@
     "nothingToRectify": "Todas las líneas de esta factura ya están rectificadas.",
     "overRefund": "La devolución no puede superar lo que hay que devolver al cliente.",
     "sourceLine": "Una línea de la rectificativa corrige una línea de la factura que rectifica.",
-    "overInvoiced": "No se puede facturar de esta línea más cantidad de la pedida."
+    "overInvoiced": "No se puede facturar de esta línea más cantidad de la pedida.",
+    "deleteOwn": "Solo puedes eliminar los borradores que has creado tú. Pide a gerencia que lo elimine.",
+    "restoreInvoiced": "No se puede recuperar este borrador: las líneas del pedido ya se han vuelto a facturar.",
+    "overRectifiedLine": "{left, plural, =0 {No queda nada por rectificar en esta línea.} one {Solo queda # por rectificar en esta línea.} other {Solo quedan # por rectificar en esta línea.}}"
   },
   "lines": {
     "title": "Líneas",
@@ -219,7 +222,16 @@
     "create": "Crear factura",
     "created": "Factura creada en borrador",
     "failed": "No se ha podido crear la factura. Inténtalo de nuevo.",
-    "view": "Factura {reference}"
+    "view": "Factura {reference}",
+    "viewState": "Factura {reference} · {state}",
+    "confirmTitle": "¿Crear la factura en borrador?",
+    "confirmDelivered": "Se facturará lo entregado que aún no está facturado:",
+    "confirmOrdered": "Se facturará todo lo pedido que aún no está facturado:",
+    "nothingDelivered": "Aún no se ha entregado nada de este pedido.",
+    "confirmTotal": "Total con IVA:",
+    "confirmDraft": "Se crea como borrador: podrás revisarla o eliminarla antes de emitirla.",
+    "back": "Cancelar",
+    "apply": "Crear factura"
   },
   "pdf": {
     "download": "Descargar PDF",
@@ -247,7 +259,8 @@
       "amount": "Importe",
       "method": "Forma de pago",
       "reference": "Referencia",
-      "kind": "Tipo"
+      "kind": "Tipo",
+      "title": "Concepto"
     },
     "methods": {
       "transfer": "Transferencia",
@@ -299,7 +312,18 @@
     "created": "Factura rectificativa creada en borrador",
     "failed": "No se ha podido crear. Inténtalo de nuevo.",
     "rectifies": "Rectifica la factura {invoice}",
-    "rectifiedBy": "Rectificada por {invoice}"
+    "rectifiedBy": "Rectificada por {invoice}",
+    "reasonShown": "Motivo de la rectificación: {reason}"
+  },
+  "deleteDraft": {
+    "action": "Eliminar borrador",
+    "title": "¿Eliminar el borrador {reference}?",
+    "text": "El borrador y sus líneas desaparecen de las listas.",
+    "textOrder": "El borrador y sus líneas desaparecen, y lo que facturaba del pedido vuelve a quedar pendiente de facturar.",
+    "undoable": "Puedes deshacerlo desde el aviso o desde el historial.",
+    "back": "Cancelar",
+    "apply": "Eliminar borrador",
+    "failed": "No se ha podido eliminar. Inténtalo de nuevo."
   },
   "widgets": {
     "receivables": {

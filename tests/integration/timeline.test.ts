@@ -910,7 +910,11 @@ describe.skipIf(skipDb)("record timeline, notes, mentions and notifications", ()
       const preview = await previewUndoForView(engine, sales.actor, created.operationId, context);
       expect(preview.status).toBe("ready");
       if (preview.status !== "ready") return;
-      expect(preview.items?.[0]?.title).toBe("Cambiada después");
+      // A note the operation created goes away: named by its text (round 2, L02).
+      expect(preview.items?.[0]).toMatchObject({
+        title: "Se eliminará: Cambiada después",
+        removed: true,
+      });
       // The later edit is the overwrite warning, named by the note's text field.
       expect(preview.overwrites).toEqual([
         { title: "Cambiada después", fields: [es.timeline.note.text] },

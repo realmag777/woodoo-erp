@@ -336,11 +336,13 @@ export function createModelAdapter(
     );
   }
 
-  // Undo of a create sets the status to "cancelled" when the status field offers it, else it
-  // soft-deletes the record (3.6).
+  // Undo of a create sets the status to "cancelled" when the status field offers it and is a
+  // stored column (not a computed state, as an invoice's), else it soft-deletes the record (3.6).
   const statusDef = definition.statusField ? definition.fields[definition.statusField] : undefined;
   const cancelsByStatus =
-    statusDef?.type === "choice" && statusDef.options.some((o) => o.value === "cancelled");
+    statusDef?.type === "choice" &&
+    !statusDef.expression &&
+    statusDef.options.some((o) => o.value === "cancelled");
 
   const loadCustomFields = options.customFields;
   const loadOptions = options.optionSource;

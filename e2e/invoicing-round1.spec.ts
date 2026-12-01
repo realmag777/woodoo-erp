@@ -90,6 +90,15 @@ test.describe("round 1, money and documents", () => {
     await expect(invoiced).toHaveText(["0", "0"]);
 
     await page.getByRole("button", { name: invEs.fromOrder.create }).click();
+    // The confirmation: the delivered part only, and its total (round 2, C02).
+    const create = page.getByRole("dialog", { name: invEs.fromOrder.confirmTitle });
+    await expect(create.getByText(invEs.fromOrder.confirmDelivered)).toBeVisible();
+    await expect(create.getByTestId("invoice-nothing-delivered")).toHaveCount(0);
+    await expect(create.getByTestId("invoice-confirm-lines")).toHaveText(
+      /Alicate universal 180 mm/,
+    );
+    await expect(create.getByTestId("invoice-confirm-total")).toHaveText(money(2_396));
+    await create.getByRole("button", { name: invEs.fromOrder.apply }).click();
     await expect(page).toHaveURL(/\/invoicing\/invoices\/[0-9a-f-]{36}/, { timeout: 15_000 });
     await tabs(page).getByRole("link", { name: invEs.tabs.lines }).click();
     // (Visible rows only: the order page stays in the DOM, hidden, after the client navigation.)

@@ -61,6 +61,16 @@ export function expectedAccess(definition: ModelDefinition, role: Role): Record<
 }
 
 /**
+ * Roles that delete only the rows they made, a rule of the module's database guard the definition
+ * cannot express (DIRECTRICES 14.1, hand-written): the sales team deletes its own draft invoices
+ * (round 2). Their "delete" case runs on a row they created; the shared target row, made by the
+ * suite, is refused to them in the database.
+ */
+export const ownRowsOnly: Readonly<Record<string, readonly Role[]>> = {
+  "invoicing.invoice": ["sales"],
+};
+
+/**
  * What the database alone allows under RLS (no app-level operation flags). A soft delete — a
  * change of `deleted_at` inside an open operation — needs the delete level (the soft-delete guard
  * of every module table, app.enable_soft_delete_guard).
@@ -72,7 +82,7 @@ export function expectedDatabase(definition: ModelDefinition, role: Role) {
     create: level >= rank.write,
     // Append-only: no update policy and no update grant at all.
     update: level >= rank.write && canUpdate(definition),
-    softDelete: level >= rank.delete,
+    softDelete: level >= rank.delete && !(ownRowsOnly[definition.subject] ?? []).includes(role),
   };
 }
 
@@ -317,7 +327,7 @@ export function formChangesTitle(definition: ModelDefinition): boolean {
 }
 
 /** Models whose rows need more than an insert (hand-written, DIRECTRICES 14.1). */
-const seeders: Readonly<Record<string, () => Promise<Seeded>>> = {
+const seeders: Readonly<Record<string, (owner?: string) => Promise<Seeded>>> = {
   "core.user": async () => {
     const user = await createTestUser("readonly");
     return { id: user.userId, user };
@@ -401,14 +411,18 @@ const seeders: Readonly<Record<string, () => Promise<Seeded>>> = {
   },
   // A draft invoice for the sample customer (its reference comes from the database), removed with
   // every invoice the suite made for that customer.
-  "invoicing.invoice": async () => {
-    const [row] = await asSystem(
-      (tx) => tx<{ id: string }[]>`
+  // `owner`: made by that person (auth.uid() stamps created_by), for the roles of ownRowsOnly.
+  "invoicing.invoice": async (owner) => {
+    const [row] = await asSystem(async (tx) => {
+      if (owner) {
+        await tx`select set_config('request.jwt.claims', ${JSON.stringify({ sub: owner })}, true)`;
+      }
+      return tx<{ id: string }[]>`
         insert into app.invoicing_invoices (customer_id, notes)
         values (${relationSamples.get("crm.contact") ?? null}::uuid, ${`Muestra ${nextSeedName()}`})
         returning id::text
-      `,
-    );
+      `;
+    });
     return { id: (row as { id: string }).id, restore: removeSampleInvoices };
   },
   // A line's tax rate is one of the company's (a sourced choice has no sample option).
@@ -463,14 +477,16 @@ const seeders: Readonly<Record<string, () => Promise<Seeded>>> = {
 export async function prepareModel(
   engine: Engine,
   definition: ModelDefinition,
+  /** The user id of each role, for the rows a role deletes only when it made them. */
+  owners: Partial<Record<Role, string>> = {},
 ): Promise<ModelFixture> {
   const users: TestUser[] = [];
   // Every seeding's restore runs (each forgets its own journal note), last seeded first.
   const restores: (() => Promise<void>)[] = [];
-  const seed = async (tag: string) => {
+  const seed = async (tag: string, owner?: string) => {
     const custom = seeders[definition.subject];
     if (custom) {
-      const seeded = await custom();
+      const seeded = await custom(owner);
       if (seeded.user) users.push(seeded.user);
       if (seeded.restore) restores.unshift(seeded.restore);
       return seeded.id;
@@ -479,7 +495,13 @@ export async function prepareModel(
   };
   const targetId = await seed("objetivo");
   const deletable = {} as Record<Role, string>;
-  for (const role of roles) deletable[role] = await seed(`borrar-${role}`);
+  const ownOnly = ownRowsOnly[definition.subject] ?? [];
+  for (const role of roles) {
+    deletable[role] = await seed(
+      `borrar-${role}`,
+      ownOnly.includes(role) ? owners[role] : undefined,
+    );
+  }
   const restore = async () => {
     for (const step of restores) await step();
   };

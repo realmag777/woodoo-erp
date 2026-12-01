@@ -16,6 +16,7 @@ import { requirePermission } from "@/core/permissions/can";
 import { RecordError } from "@/core/records";
 import type { TaxRate } from "@/core/settings/rules";
 import {
+  documentTotals,
   FiguresError,
   lineAmounts,
   toUnits,
@@ -79,6 +80,8 @@ export interface InvoiceHead {
     readonly address: string | null;
   } | null;
   readonly notes: string | null;
+  /** Who made it (a draft is deleted by them or by people who issue). */
+  readonly createdBy: string | null;
   /** The record's version (stale-write check), as the model engine computes it. */
   readonly version: string;
   /** Active lines. */
@@ -125,6 +128,7 @@ export async function readInvoice(tx: Tx, id: string): Promise<InvoiceHead | nul
       company_tax_id: string | null;
       company_address: string | null;
       notes: string | null;
+      created_by: string | null;
       version: string;
       line_count: number;
       total: string;
@@ -144,6 +148,7 @@ export async function readInvoice(tx: Tx, id: string): Promise<InvoiceHead | nul
       i.issue_date::text, i.due_date::text, i.payment_terms_days,
       i.bill_name, i.bill_tax_id, i.bill_address,
       i.company_name, i.company_legal_name, i.company_tax_id, i.company_address, i.notes,
+      i.created_by::text,
       ((extract(epoch from i.updated_at) * 1000000)::bigint)::text as version,
       (select count(*)::int from app.invoicing_invoice_lines l
         where l.invoice_id = i.id and l.deleted_at is null) as line_count,
@@ -185,6 +190,7 @@ export async function readInvoice(tx: Tx, id: string): Promise<InvoiceHead | nul
         }
       : null,
     notes: row.notes,
+    createdBy: row.created_by,
     version: row.version,
     lineCount: row.line_count,
     total: Number(row.total),
@@ -268,29 +274,48 @@ export async function readTaxRates(tx: Tx): Promise<TaxRate[]> {
   return row?.rates ?? [];
 }
 
-/** The invoices of an order the actor may read (not deleted drafts), oldest first. */
+/**
+ * The invoices of an order the actor may read (not deleted drafts), oldest first, with the state
+ * people see (a cancelled one is marked on the order, round 2 J06).
+ */
 export async function invoicesOfOrder(
   tx: Tx,
   orderId: string,
-): Promise<{ id: string; reference: string; status: string }[]> {
+): Promise<{ id: string; reference: string; status: string; state: string }[]> {
   if (!isUuid(orderId)) return [];
-  return tx<{ id: string; reference: string; status: string }[]>`
-    select id::text, reference, status from app.invoicing_invoices
+  return tx<{ id: string; reference: string; status: string; state: string }[]>`
+    select id::text, reference, status, app.invoicing_state(id) as state
+    from app.invoicing_invoices
     where order_id = ${orderId}::uuid and deleted_at is null
     order by created_at, id
   `;
 }
 
-/** The invoiced lines of an order (order line id → thousandths), as the actor reads them. */
+/**
+ * The invoiced lines of an order (order line id → thousandths), as the actor reads them, net of
+ * what issued rectifying invoices took back (the order's lines tab, round 2 J06). What is left to
+ * invoice stays on the gross quantities (invoicedQuantities): a credited return is not billed again.
+ */
 export async function invoicedOfOrder(tx: Tx, orderId: string): Promise<Map<string, number>> {
   if (!isUuid(orderId)) return new Map();
   const rows = await tx<{ id: string; quantity: string }[]>`
-    select l.order_line_id::text as id, sum(l.quantity)::text as quantity
-    from app.invoicing_invoice_lines l
-    join app.invoicing_invoices i on i.id = l.invoice_id
-    where i.order_id = ${orderId}::uuid and l.order_line_id is not null
-      and l.deleted_at is null and i.deleted_at is null and i.kind = 'normal'
-    group by l.order_line_id
+    select x.id::text as id, sum(x.quantity)::text as quantity
+    from (
+      select l.order_line_id as id, l.quantity
+      from app.invoicing_invoice_lines l
+      join app.invoicing_invoices i on i.id = l.invoice_id
+      where i.order_id = ${orderId}::uuid and l.order_line_id is not null
+        and l.deleted_at is null and i.deleted_at is null and i.kind = 'normal'
+      union all
+      select s.order_line_id, rl.quantity
+      from app.invoicing_invoice_lines rl
+      join app.invoicing_invoices r on r.id = rl.invoice_id
+      join app.invoicing_invoice_lines s on s.id = rl.source_line_id
+      join app.invoicing_invoices i on i.id = s.invoice_id
+      where i.order_id = ${orderId}::uuid and s.order_line_id is not null
+        and rl.deleted_at is null and r.deleted_at is null and r.status = 'issued'
+    ) x
+    group by x.id
   `;
   return new Map(rows.map((row) => [row.id, units(row.quantity, 1000)]));
 }
@@ -350,7 +375,8 @@ export async function createFromOrder(
   const { operationId, result } = await engine.records.operation(
     actor,
     {
-      kind: "save",
+      // The module's own kind (as the MCP tool's): one document, so its undo needs no `bulk`.
+      kind: "invoicing_from_order",
       subject: INVOICE_SUBJECT,
       summary: { key: "invoicing.operations.createdFromOrder", params: { order: order.number } },
     },
@@ -475,8 +501,15 @@ async function invoiceDraftOf(engine: Engine, actor: Actor, orderId: string) {
   if (found.lines.length === 0) {
     throw invalid(INVOICE_SUBJECT, "order", "invoicing.errors.orderInvoiced");
   }
+  return { order, lines: draftLinesOf(found.lines) };
+}
 
-  const lines = found.lines.map((line): DraftLine => {
+/**
+ * The invoice lines made from what is left to invoice of an order's lines, at the order's prices,
+ * discounts and rates, the amounts recomputed by the same totals (cents). Pure.
+ */
+export function draftLinesOf(billable: readonly BillableLine[]): DraftLine[] {
+  return billable.map((line): DraftLine => {
     const quantity = line.billable;
     const discount = toUnits(Number(line.discount), 2);
     if (discount === null) {
@@ -507,7 +540,44 @@ async function invoiceDraftOf(engine: Engine, actor: Actor, orderId: string) {
       amount_tax: amounts.tax,
     };
   });
-  return { order, lines };
+}
+
+/** What "Create invoice" will bill (its confirmation, round 2 C02): the lines and the total. */
+export interface DraftSummary {
+  /** Something was delivered: what was delivered and not invoiced; else what was ordered. */
+  readonly delivered: boolean;
+  readonly lines: readonly { readonly description: string; readonly quantity: number }[];
+  /** Cents, VAT included, rounded per rate as the invoice will be. */
+  readonly total: number;
+}
+
+/** The summary of the draft an order would give (pure; null when a line cannot be priced). */
+export function draftSummary(
+  order: Pick<OrderForInvoice, "anyDelivered">,
+  billable: readonly BillableLine[],
+): DraftSummary | null {
+  let lines: DraftLine[];
+  try {
+    lines = draftLinesOf(billable);
+  } catch {
+    return null;
+  }
+  const totals = documentTotals(
+    lines.map((line) => ({
+      rateId: line.tax_rate,
+      rateBp: line.tax_rate_bp,
+      net: line.amount_net,
+      tax: line.amount_tax,
+    })),
+  );
+  return {
+    delivered: order.anyDelivered,
+    lines: lines.map((line) => ({
+      description: line.description,
+      quantity: Math.round(line.quantity * 1000),
+    })),
+    total: totals.total,
+  };
 }
 
 export interface IssueInput {

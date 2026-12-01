@@ -52,6 +52,9 @@ export const paymentModel = defineModel({
       options: paymentMethods.map((method) => ({ value: method, label: k(`methods.${method}`) })),
     },
     reference: { type: "text", label: k("fields.reference"), max: PAYMENT_REFERENCE_MAX },
+    // How the audit log and history name it, kept by the database: the reference, or else the
+    // invoice's number, with the amount ("F2026-0005 · 84,70 €"; a refund negative; round 2 L07).
+    title: { type: "text", label: k("fields.title"), readOnly: true, max: 200 },
   },
   list: {
     columns: ["invoice", "kind", "payment_date", "method", "amount", "reference"],
@@ -71,7 +74,7 @@ export const paymentModel = defineModel({
   },
   search: ["reference"],
   filters: ["invoice", "kind", "payment_date", "method", "amount"],
-  titleField: "reference",
+  titleField: "title",
   softDelete: true,
   serviceWrites: true,
   operations: { create: false },

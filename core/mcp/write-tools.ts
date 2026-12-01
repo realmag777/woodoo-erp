@@ -209,7 +209,8 @@ export function bulkTool(
     title: "Preview a bulk change",
     description:
       `Preview one operation on many records of a model: the records matching q/filters (as ` +
-      `in <model>_list) or the given ids, up to ${BULK_MAX_RECORDS}. Operations: set a value; ` +
+      `in <model>_list, money in integer cents) or the given ids, up to ${BULK_MAX_RECORDS}. ` +
+      `Operations: set a value; ` +
       `adjust a number or money by an amount (money in cents) or a percent; round money up to ` +
       `an ending (99, 95, 00); copy one field into a compatible one; replace text. Custom ` +
       `fields are set by their key. ${PREVIEW_RULE} The apply is refused if a record changed ` +

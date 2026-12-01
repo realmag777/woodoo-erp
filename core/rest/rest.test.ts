@@ -133,6 +133,8 @@ describe("errors", () => {
     [new PermissionError("invalid_input"), 422, "validation_failed"],
     [new DataError("invalid_query"), 422, "validation_failed"],
     [new ToolRefusal("too_many", "More than 500."), 422, "validation_failed"],
+    // A money filter in euros instead of cents (round 2): a 422, never a 500.
+    [new ToolRefusal("invalid_query", "Cents."), 422, "validation_failed"],
     [new ToolRefusal("unknown_tool", "No."), 404, "not_found"],
     [z.object({ a: z.string() }).safeParse({}).error, 422, "validation_failed"],
     [new RestError("preview_required"), 400, "preview_required"],

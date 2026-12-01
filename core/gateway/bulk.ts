@@ -25,6 +25,7 @@ import { bulkField } from "../views/bulk/service";
 import { BULK_MAX_RECORDS } from "../views/bulk/types";
 import type { ViewContext } from "../views/format";
 
+import { centsFilters } from "./money";
 import { ToolRefusal } from "./refusal";
 
 const fieldKey = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/);
@@ -87,7 +88,8 @@ export function bulkInputSchema(models: readonly string[]) {
       filters: {
         type: "array",
         maxItems: 20,
-        description: "As in the model's list: all must match.",
+        description:
+          'As in the model\'s list: all must match; money in integer cents ("1250" = 12.50).',
         items: {
           type: "object",
           properties: {
@@ -177,7 +179,13 @@ export async function previewBulk(
     args.model,
     {
       ...(args.q !== undefined || args.filters !== undefined
-        ? { query: { ...(args.q ? { q: args.q } : {}), filters: args.filters ?? [] } }
+        ? {
+            query: {
+              ...(args.q ? { q: args.q } : {}),
+              // Money in integer cents, as in the model's list (round 2 L03).
+              filters: centsFilters(schema, args.filters ?? []),
+            },
+          }
         : {}),
       ...(args.ids ? { ids: args.ids } : {}),
     },
