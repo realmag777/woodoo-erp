@@ -7,7 +7,7 @@ import { withActor } from "@/core/db";
 import { viewContext } from "@/core/views/format";
 import type { RecordSlotProps } from "@/core/views/module-page";
 
-import { readLevel, readProduct } from "../stock";
+import { readLevel, readProduct, WHOLE_UNITS } from "../stock";
 
 import { AdjustStock } from "./adjust-stock";
 
@@ -28,6 +28,7 @@ export default async function AdjustStockSlot({ recordId, actions }: RecordSlotP
       productName={product.name}
       onHandText={onHand}
       version={String(level.moves)}
+      whole={WHOLE_UNITS.includes(product.unit)}
       actions={actions}
     />
   );

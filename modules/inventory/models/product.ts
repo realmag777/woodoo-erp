@@ -41,6 +41,7 @@ export const productModel = defineModel({
       label: k("fields.kind"),
       help: k("help.kind"),
       required: true,
+      initial: "product",
       options: [
         { value: "product", label: k("kinds.product") },
         { value: "service", label: k("kinds.service") },
@@ -50,6 +51,7 @@ export const productModel = defineModel({
       type: "choice",
       label: k("fields.unit"),
       required: true,
+      initial: "ud",
       options: units.map((unit) => ({ value: unit, label: `inventory.units.${unit}` })),
     },
     sale_price: {
@@ -75,8 +77,11 @@ export const productModel = defineModel({
       options: [],
       optionsFrom: "core.tax_rates",
       column: "tax_rate_id",
+      // The company's default rate (general VAT), shown as such instead of an empty choice.
+      initial: "$default",
     },
-    active: { type: "boolean", label: k("fields.active") },
+    // New products are on sale at once (user testing P).
+    active: { type: "boolean", label: k("fields.active"), initial: true },
     min_stock: {
       type: "number",
       label: k("fields.min_stock"),
@@ -91,6 +96,7 @@ export const productModel = defineModel({
       readOnly: true,
       scale: 3,
       expression: "app.inventory_on_hand(t.id, t.kind)",
+      unitField: "unit",
     },
     available: {
       type: "number",
@@ -99,6 +105,7 @@ export const productModel = defineModel({
       readOnly: true,
       scale: 3,
       expression: "app.inventory_available(t.id, t.kind)",
+      unitField: "unit",
     },
     description: { type: "longtext", label: k("fields.description"), max: 5000 },
   },

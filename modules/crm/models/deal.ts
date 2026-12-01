@@ -31,6 +31,8 @@ export const dealModel = defineModel({
       required: true,
       target: STAGE_SUBJECT,
       column: "stage_id",
+      // A new deal starts in the pipeline's first stage (C07).
+      initial: "$first",
     },
     expected_value: {
       type: "money",
@@ -40,7 +42,13 @@ export const dealModel = defineModel({
       max: 99_999_999_999,
     },
     expected_close: { type: "date", label: k("fields.expected_close") },
-    owner: { type: "relation", label: k("fields.owner"), target: "core.user", column: "owner_id" },
+    owner: {
+      type: "relation",
+      label: k("fields.owner"),
+      target: "core.user",
+      column: "owner_id",
+      initial: "$me",
+    },
     probability: { type: "percent", label: k("fields.probability"), scale: 0, min: 0, max: 100 },
     lost_reason: {
       type: "longtext",

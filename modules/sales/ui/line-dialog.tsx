@@ -58,6 +58,8 @@ export function LineDialog(props: LineDialogProps) {
   const [productName, setProductName] = React.useState<string | null>(
     line?.productId ? line.description : null,
   );
+  // The picked product's unit: "ud" is sold in whole pieces, and the hint says so (P01).
+  const [productUnit, setProductUnit] = React.useState<string | null>(null);
   const [description, setDescription] = React.useState(line?.description ?? "");
   const [quantity, setQuantity] = React.useState(line?.quantityInput ?? "1");
   const [unitPrice, setUnitPrice] = React.useState(line?.unitPriceInput ?? "");
@@ -110,6 +112,7 @@ export function LineDialog(props: LineDialogProps) {
   function pick(product: FoundProduct) {
     setProductId(product.id);
     setProductName(product.name);
+    setProductUnit(product.unit);
     setDescription(product.name);
     setUnitPrice(product.price);
     setTaxRateId(product.taxRateId ?? defaultRate);
@@ -345,6 +348,7 @@ export function LineDialog(props: LineDialogProps) {
             {text("line-quantity", "quantity", t("quantity"), quantity, setQuantity, {
               required: true,
               decimal: true,
+              ...(productId !== null && productUnit === "ud" ? { help: t("quantityWhole") } : {}),
             })}
             {text("line-price", "unitPrice", t("unitPrice"), unitPrice, setUnitPrice, {
               required: true,

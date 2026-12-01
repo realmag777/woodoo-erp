@@ -105,7 +105,8 @@
       "sourceSubject": "Source document type",
       "sourceId": "Source document",
       "reverses": "Reverses move",
-      "createdAt": "Date"
+      "createdAt": "Date",
+      "sourceType": "Source type"
     },
     "kinds": {
       "in": "In",
@@ -117,6 +118,11 @@
     "sections": {
       "move": "Move",
       "source": "Source"
+    },
+    "sources": {
+      "order": "Order",
+      "delivery": "Delivery note",
+      "none": "Manual adjustment"
     }
   },
   "undo": {
@@ -147,10 +153,10 @@
     "mode": "How to adjust",
     "modes": {
       "set": "New quantity (count)",
-      "delta": "Add or remove"
+      "delta": "Goods in / out (±)"
     },
     "quantitySet": "Counted quantity",
-    "quantityDelta": "Quantity to add (negative to remove)",
+    "quantityDelta": "Quantity coming in (negative if going out)",
     "helpSet": "The quantity in the warehouse now.",
     "helpDelta": "For example 5 or -2.5.",
     "reason": "Reason",
@@ -164,8 +170,10 @@
       "negative": "Stock cannot go below zero.",
       "reason": "Give the reason for the adjustment.",
       "reasonLong": "The reason takes at most 500 characters.",
-      "noChange": "With this quantity the stock does not change."
-    }
+      "noChange": "With this quantity the stock does not change.",
+      "whole": "This product is counted in whole units: enter a number without decimals."
+    },
+    "helpDeltaWhole": "In whole units: for example 5 coming in, -2 going out."
   },
   "stock": {
     "levels": "Stock levels",

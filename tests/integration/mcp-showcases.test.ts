@@ -11,6 +11,8 @@
 // "Lectura y escritura" preset and the sales role): a document with its lines is not a bulk
 // change. Everything this file writes for the demo customer — orders, lines, invoices, stock
 // moves — is removed afterwards (by its creator, the file's own user): the demo stays as it was.
+import { randomUUID } from "node:crypto";
+
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -85,6 +87,10 @@ describe.skipIf(skipDb)("MCP showcases", () => {
       await tx`delete from app.sales_order_lines where order_id in
         (select id from app.sales_orders where created_by = ${mine}::uuid)`;
       await tx`delete from app.sales_orders where created_by = ${mine}::uuid`;
+      await tx`delete from app.inventory_stock_moves where product_id in
+        (select id from app.inventory_products where name like ${`${tag}%`})`;
+      await tx`delete from app.inventory_products where name like ${`${tag}%`}`;
+      await tx`delete from app.crm_contacts where name like ${`${tag}%`}`;
       for (const key of fieldKeys) {
         await tx`update app.inventory_products set custom = custom - ${key} where custom ? ${key}`;
         await tx`delete from app.core_custom_fields where key = ${key}`;
@@ -94,6 +100,26 @@ describe.skipIf(skipDb)("MCP showcases", () => {
     await closeFixtureDb();
     await closeDb();
   });
+
+  const tag = `mcps-${randomUUID().slice(0, 8)}`;
+
+  /** A customer and two products of this file only (system writes, removed afterwards). */
+  async function ownCustomerAndProducts(): Promise<{ customer: string; skus: [string, string] }> {
+    const skus: [string, string] = [`${tag.toUpperCase()}-F1`, `${tag.toUpperCase()}-J2`];
+    return asSystem(async (tx) => {
+      const [contact] = await tx<{ id: string }[]>`
+        insert into app.crm_contacts (kind, name, tax_id)
+        values ('company', ${`${tag} Talleres de prueba S.L.`}, 'B12345674')
+        returning id::text
+      `;
+      await tx`
+        insert into app.inventory_products (sku, name, kind, unit, sale_price, tax_rate_id)
+        values (${skus[0]}, ${`${tag} Tornillos`}, 'product', 'ud', 1295, 'iva21'),
+          (${skus[1]}, ${`${tag} Semillas`}, 'product', 'ud', 395, 'iva10')
+      `;
+      return { customer: (contact as { id: string }).id, skus };
+    });
+  }
 
   async function connect(permissions: KeyPermissionsInput, name = "Claude escaparate") {
     const created = await createKey(owner.actor, "mcp", name, permissions);
@@ -257,13 +283,13 @@ describe.skipIf(skipDb)("MCP showcases", () => {
 
   it("invoices a confirmed order; a draft takes no payment", async () => {
     const client = await connect(everything());
-    const customer = (await engine.data.list(owner.actor, "crm.contact", { q: "Talleres Ruiz" }))
-      .rows[0]?.id;
+    // Its own customer and products: other files use (and search) the demo's at the same time.
+    const own = await ownCustomerAndProducts();
     const quotation = await callTool(client, "sales_quotation_create", {
-      customer,
+      customer: own.customer,
       lines: [
-        { product: "FIJ-001", quantity: 2 },
-        { product: "JAR-002", quantity: 1, discount: 10 },
+        { product: own.skus[0], quantity: 2 },
+        { product: own.skus[1], quantity: 1, discount: 10 },
       ],
     });
     await commit(client, quotation);

@@ -5,12 +5,42 @@
 // Focus is trapped and returns to the trigger; Escape closes; the close button has an i18n label.
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
+import * as React from "react";
 
 import { cn } from "@/core/lib/utils";
 
 import { Button } from "./button";
 
-const Dialog = DialogPrimitive.Root;
+/** A press outside this soon after opening is the second click of a double click, not a "close". */
+const OPENING_GRACE_MS = 500;
+
+/**
+ * The dialog root. A double click on the button that opens a dialog would land its second click
+ * on the backdrop and close it at once (user testing P, "Validar"): that press is ignored.
+ */
+function Dialog<Payload>(props: DialogPrimitive.Root.Props<Payload>) {
+  const { open, onOpenChange } = props;
+  const openedAt = React.useRef(0);
+  React.useEffect(() => {
+    if (open) openedAt.current = Date.now();
+  }, [open]);
+  return (
+    <DialogPrimitive.Root<Payload>
+      {...props}
+      onOpenChange={(next, details) => {
+        if (next) openedAt.current = Date.now();
+        else if (
+          details.reason === "outside-press" &&
+          Date.now() - openedAt.current < OPENING_GRACE_MS
+        ) {
+          details.cancel();
+          return;
+        }
+        onOpenChange?.(next, details);
+      }}
+    />
+  );
+}
 const DialogTrigger = DialogPrimitive.Trigger;
 const DialogClose = DialogPrimitive.Close;
 

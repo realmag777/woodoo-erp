@@ -61,7 +61,6 @@ test("the inventory pages raise no CSP violation and no console error", async ({
   await page
     .locator("#image-image_path")
     .setInputFiles({ name: "sierra.png", mimeType: "image/png", buffer: pngBytes });
-  await page.getByRole("button", { name: v.images.upload }).click();
   await expect(page.getByTestId("record-image")).toBeVisible();
   await expect
     .poll(() =>

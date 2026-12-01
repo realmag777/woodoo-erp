@@ -4,7 +4,8 @@
   },
   "menu": {
     "orders": "Pedidos",
-    "deliveries": "Albaranes"
+    "deliveries": "Albaranes",
+    "quotations": "Presupuestos"
   },
   "palette": {
     "newQuotation": "Nuevo presupuesto"
@@ -110,7 +111,8 @@
     "deliveryFixed": "El albarán conserva su número y su pedido.",
     "deliveryLinesLocked": "Las líneas solo cambian mientras el albarán es un borrador.",
     "deliveryOrderLine": "Cada línea del albarán es una línea de su pedido.",
-    "notInvoiceable": "Solo se facturan pedidos confirmados o entregados."
+    "notInvoiceable": "Solo se facturan pedidos confirmados o entregados.",
+    "wholeUnits": "Este producto se vende en unidades enteras: escribe una cantidad sin decimales."
   },
   "undo": {
     "notQuotation": "Este pedido ya no es un presupuesto: para anularlo, cancélalo.",
@@ -134,7 +136,7 @@
     "cancelledDone": "Pedido {order} cancelado",
     "confirmFailed": "No se pudo confirmar el pedido.",
     "confirmTitle": "¿Confirmar el pedido {order}?",
-    "confirmText": "Al confirmar se reserva el stock de sus productos. Después podrás deshacerlo o cancelar el pedido.",
+    "confirmText": "Al confirmar se reserva el stock de sus productos. Si hace falta, el pedido se puede cancelar después.",
     "changedSince": "El pedido ha cambiado desde que abriste la página: revisa los datos antes de confirmar.",
     "negativeWarning": "{count, plural, one {# producto se queda} other {# productos se quedan}} sin stock suficiente. Puedes confirmar igualmente.",
     "stockTitle": "Impacto en el stock",
@@ -201,7 +203,8 @@
     "delivered": "Entregado",
     "invoiced": "Facturado",
     "cardDelivered": "Entregado: {quantity}",
-    "cardInvoiced": "facturado: {quantity}"
+    "cardInvoiced": "facturado: {quantity}",
+    "quantityWhole": "En unidades enteras."
   },
   "delivery": {
     "singular": "Albarán",

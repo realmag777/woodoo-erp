@@ -44,6 +44,11 @@ export interface SlotTab {
   readonly id: string;
   /** i18n key of the label (also listed in `i18nKeys`). */
   readonly label: string;
+  /**
+   * Shown only on records whose field holds this value (a company's "People", C06): a plain
+   * value comparison, read from the record the page shows.
+   */
+  readonly when?: { readonly field: string; readonly equals: string };
 }
 
 const tabIdPattern = /^[a-z][a-z0-9-]{0,39}$/;
@@ -182,7 +187,15 @@ export function createSlots<Ctx>(options: SlotsOptions<Ctx>): Slots<Ctx> {
           ? { link: { href: link.href, label: link.label, section: link.section ?? "main" } }
           : {}),
         ...(slot === "dashboard.widgets" && span ? { span } : {}),
-        ...(tabbed && tab ? { tab: { id: tab.id, label: tab.label } } : {}),
+        ...(tabbed && tab
+          ? {
+              tab: {
+                id: tab.id,
+                label: tab.label,
+                ...(tab.when ? { when: { field: tab.when.field, equals: tab.when.equals } } : {}),
+              },
+            }
+          : {}),
       });
     },
   });

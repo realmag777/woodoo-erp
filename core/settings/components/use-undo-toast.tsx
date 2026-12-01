@@ -1,7 +1,8 @@
 "use client";
 
 // After a Settings save (docs/design.md 13.3, 13.4): a success toast with "Undo" for 10 s, which
-// closes itself and opens the undo preview — it never undoes silently.
+// closes itself and opens the undo preview — it never undoes silently. Without the right to undo
+// (`undoable` false), the success toast alone.
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
@@ -19,7 +20,12 @@ export function useUndoToast(previewUndo: PreviewUndoAction, applyUndo: ApplyUnd
   const [undoOf, setUndoOf] = React.useState<string | null>(null);
 
   const offer = React.useCallback(
-    (title: string, operationId: string) => {
+    (title: string, operationId: string, undoable = true) => {
+      // Not the person's to undo: the success alone, no "Undo" that would be refused.
+      if (!undoable) {
+        toast.add({ title, type: "success" });
+        return;
+      }
       const toastId: string = toast.add({
         title,
         type: "success",

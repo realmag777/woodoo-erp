@@ -43,6 +43,11 @@ import { PageCheckbox, RowCheckbox, SelectionBar, SelectionProvider } from "./se
 
 export type SearchParamsRecord = Readonly<Record<string, string | string[] | undefined>>;
 
+/** A phone card shows this field's label next to its value. */
+function labelledOnCard(field: ResolvedField): boolean {
+  return ["number", "money", "percent", "date", "datetime", "boolean"].includes(field.type);
+}
+
 export function toSearchParams(record: SearchParamsRecord): URLSearchParams {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(record)) {
@@ -285,8 +290,17 @@ export async function ListView({
       />
     );
   };
-  const cell = (field: ResolvedField, row: RecordRow) => {
+  // A quantity with its unit when the model names one ("22 ud", user testing P04).
+  const displayOf = (field: ResolvedField, row: RecordRow) => {
     const display = formatValue(field, row.values[field.key], formatContext);
+    const unitKey = field.type === "number" ? field.unitField : undefined;
+    const unitField = unitKey ? schema.field(unitKey) : undefined;
+    if (display === "" || !unitField) return display;
+    const unit = formatValue(unitField, row.values[unitField.key], formatContext);
+    return unit ? `${display} ${unit}` : display;
+  };
+  const cell = (field: ResolvedField, row: RecordRow) => {
+    const display = displayOf(field, row);
     const reference = referenceView(engine.models, field, row.values, display, context);
     if (reference) return <ReferenceLink reference={reference} />;
     return (
@@ -300,7 +314,7 @@ export async function ListView({
   };
   // On a phone card (itself a link): the reference as text.
   const cardText = (field: ResolvedField, row: RecordRow) => {
-    const display = formatValue(field, row.values[field.key], formatContext);
+    const display = displayOf(field, row);
     return referenceView(engine.models, field, row.values, display, context)?.text ?? display;
   };
 
@@ -509,7 +523,11 @@ export async function ListView({
                     <span className="flex flex-wrap gap-x-2 gap-y-1 text-xs text-muted-foreground">
                       {others.map((field) => (
                         <span key={field.key} className="min-w-0 truncate">
-                          <span className="sr-only">{context.label(field.label)}: </span>
+                          {/* Numbers, amounts, dates and yes/no say what they are (P04, J17);
+                              names and states speak for themselves. */}
+                          <span className={labelledOnCard(field) ? undefined : "sr-only"}>
+                            {context.label(field.label)}:{" "}
+                          </span>
                           {cardText(field, row) || "—"}
                         </span>
                       ))}

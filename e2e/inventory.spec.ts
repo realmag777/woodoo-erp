@@ -61,7 +61,6 @@ async function choose(page: Page, label: string, option: string): Promise<void> 
 async function uploadImage(page: Page, name: string, bytes: Buffer, type: string) {
   await page.locator("#image-image_path").setInputFiles({ name, mimeType: type, buffer: bytes });
   await expect(page.getByText(name)).toBeVisible();
-  await page.getByRole("button", { name: v.images.upload }).click();
 }
 
 test.afterAll(async () => {
@@ -118,6 +117,8 @@ test.describe("as the warehouse person", () => {
     await dialog.getByRole("button", { name: a.confirm }).click();
     await expect(dialog.getByText(a.errors.quantity)).toBeVisible();
     await expect(dialog.getByText(a.errors.reason)).toBeVisible();
+    // A count: the dialog starts on "goods in / out".
+    await dialog.getByRole("radio", { name: a.modes.set }).check();
     await dialog.getByLabel(a.quantitySet).fill("10");
     await dialog.getByLabel(a.reason).fill("Recuento de apertura");
     await dialog.getByRole("button", { name: a.confirm }).click();

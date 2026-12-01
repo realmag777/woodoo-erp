@@ -343,8 +343,9 @@ describe.skipIf(skipDb)("inventory module", () => {
       );
       const original = moves.find((move) => move.id === adjusted.moveId);
       const reversal = moves.find((move) => move.reverses === adjusted.moveId);
-      expect(original).toMatchObject({ kind: "adjustment", quantity: "-3.000", reason: "Rotura" });
-      expect(reversal).toMatchObject({ kind: "adjustment", quantity: "3.000", reason: "Rotura" });
+      // A removal by "goods in / out" is a "Salida"; its undo an "Entrada" (user testing P).
+      expect(original).toMatchObject({ kind: "out", quantity: "-3.000", reason: "Rotura" });
+      expect(reversal).toMatchObject({ kind: "in", quantity: "3.000", reason: "Rotura" });
       // The opposite move belongs to the undo, which names the undone operation.
       const [operation] = await withActor(
         warehouse.actor,
@@ -367,7 +368,7 @@ describe.skipIf(skipDb)("inventory module", () => {
             {
               product: id,
               warehouse: MAIN_WAREHOUSE_ID,
-              kind: "adjustment",
+              kind: "in",
               quantity: 3,
               reason: "Otra",
               reverses_move: adjusted.moveId,
@@ -530,14 +531,26 @@ describe.skipIf(skipDb)("inventory module", () => {
         status: "error",
         fieldErrors: { quantity: [es.adjust.errors.noChange] },
       });
+      // A product counted in "ud" takes whole numbers only (P01).
+      const half = await runAdjustStock(engine, warehouse.actor, context, {
+        productId: id,
+        mode: "delta",
+        quantity: "1,5",
+        reason: "Recuento caja abierta",
+        expectedVersion,
+      });
+      expect(half).toMatchObject({
+        status: "error",
+        fieldErrors: { quantity: [es.adjust.errors.whole] },
+      });
       const ok = await runAdjustStock(engine, warehouse.actor, context, {
         productId: id,
         mode: "set",
-        quantity: "6,5",
+        quantity: "6",
         reason: "Recuento",
         expectedVersion,
       });
-      expect(ok).toMatchObject({ status: "ok", message: "Stock ajustado: de 4 a 6,5 ud" });
+      expect(ok).toMatchObject({ status: "ok", message: "Stock ajustado: de 4 a 6 ud" });
       expect(ok.status === "ok" && ok.operationId).toBeTruthy();
       const stale = await runAdjustStock(engine, warehouse.actor, context, {
         productId: id,

@@ -45,7 +45,13 @@ export async function runModuleCommand(
   if (!load || !engine.modules.isEnabled(module)) return refused;
   try {
     const { default: implementation } = await load();
-    return await implementation.run({ engine, actor, context }, input);
+    const result = await implementation.run({ engine, actor, context }, input);
+    // "Undo" is offered only to who may undo it (the sales role confirms an order, whose stock
+    // reservations it cannot undo).
+    if (result.status === "ok" && result.operationId) {
+      return { ...result, undoable: await engine.changes.mayUndo(actor, result.operationId) };
+    }
+    return result;
   } catch (error) {
     return { status: "error", message: errorText(error, context) };
   }

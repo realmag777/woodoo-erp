@@ -33,7 +33,7 @@ import { DeleteRecordMenu, type DeleteAction } from "./delete-record";
 import { buildFormData } from "./form-data";
 import { operationParam } from "../operation-param";
 import { OperationNotice } from "./operation-notice";
-import { FormView, type SaveAction } from "./form-view";
+import { FormView, type SaveAction, type SearchRelationAction } from "./form-view";
 import { RecordImageCard, type ImageAction } from "./record-image-card";
 import type { ApplyUndoAction, PreviewUndoAction } from "./undo-dialog";
 
@@ -48,6 +48,7 @@ export interface RecordViewProps {
   readonly listQuery?: string;
   readonly context: ViewContext;
   readonly save: SaveAction;
+  readonly searchRelation?: SearchRelationAction;
   readonly previewUndo: PreviewUndoAction;
   readonly applyUndo: ApplyUndoAction;
   /** The page's own actions in the header (after the slot's), e.g. deactivate a user. */
@@ -143,12 +144,27 @@ export async function RecordView(props: RecordViewProps) {
     ...(relationOptions ? { relationOptions } : {}),
   });
 
+  // A read-only relation links to its record (the invoice's customer, J14), when it has a page.
+  const relationLinks: Record<string, string> = {};
+  for (const field of schema.fields) {
+    const value = record.values[field.key];
+    if (field.type !== "relation" || typeof value !== "string" || !relationTitles.has(value)) {
+      continue;
+    }
+    const path = engine.models.get(field.target)?.recordPath;
+    if (path) relationLinks[field.key] = `${path}/${value}`;
+  }
+
   const withTimeline = props.timeline !== undefined;
   const activity = withTimeline && props.tab === "activity";
   // Module tabs (docs/design.md 11.3): their links after "Details", the current one's content.
   const tabEntries = (
     await engine.modules.slots.getSlotEntries(`record.${subject}.tabs`, actor)
-  ).filter((entry) => entry.tab);
+  ).filter(
+    (entry) =>
+      entry.tab &&
+      (!entry.tab.when || record.values[entry.tab.when.field] === entry.tab.when.equals),
+  );
   const current = activity ? undefined : tabEntries.find((entry) => entry.tab?.id === props.tab);
   const TabContent = current ? await componentOf(current) : null;
   const onDetails = !activity && !current;
@@ -330,10 +346,12 @@ export async function RecordView(props: RecordViewProps) {
           fields={fields}
           values={record.values}
           displays={displays}
+          links={relationLinks}
           version={record.version}
           context={{ locale: context.locale, timeZone: context.timeZone }}
           canEdit={canEdit}
           save={props.save}
+          {...(props.searchRelation ? { searchRelation: props.searchRelation } : {})}
           previewUndo={props.previewUndo}
           applyUndo={props.applyUndo}
           extra={

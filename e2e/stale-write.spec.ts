@@ -18,6 +18,8 @@ const v = es.views;
 const p = invEs.product;
 const a = invEs.adjust;
 const tag = runTag();
+// The "saved meanwhile" message without the name of who saved.
+const staleText = v.form.staleBy.replace("{name} ", "").split(".")[0] as string;
 
 async function session(browser: Browser, role: "manager" | "warehouse"): Promise<Page> {
   const context = await browser.newContext({
@@ -58,18 +60,22 @@ test("a save of a record changed meanwhile is refused until the page is reloaded
     await manager.getByRole("button", { name: v.form.save }).click();
     await expect(manager.getByRole("dialog").filter({ hasText: v.form.saved })).toBeVisible();
 
-    // The warehouse person's page is now stale: refused, nothing changed.
+    // The warehouse person's page is now stale: refused, nothing changed — and what they typed
+    // stays in the form, with who saved meanwhile and a reload (user testing J06).
     await field(warehouse, p.fields.description).fill("Con estuche");
     await warehouse.getByRole("button", { name: v.form.save }).click();
-    await expect(
-      warehouse.getByRole("alert").filter({ hasText: es.errors.records.stale }),
-    ).toBeVisible();
-    await warehouse.reload();
+    const conflict = warehouse.getByRole("alert").filter({ hasText: staleText });
+    await expect(conflict).toBeVisible();
+    await expect(conflict).toContainText(demoUser("manager").displayName);
+    await expect(field(warehouse, p.fields.description)).toHaveValue("Con estuche");
+    await expect(field(warehouse, p.fields.sale_price)).toHaveValue("15,00");
+    await warehouse.getByRole("button", { name: v.form.reload }).click();
+    await expect(conflict).toBeHidden();
+    // The manager's price comes in; the description typed here is kept.
     await expect(field(warehouse, p.fields.sale_price)).toHaveValue("18,90");
-    await expect(field(warehouse, p.fields.description)).toHaveValue("");
+    await expect(field(warehouse, p.fields.description)).toHaveValue("Con estuche");
 
     // After the reload the same save goes through.
-    await field(warehouse, p.fields.description).fill("Con estuche");
     await warehouse.getByRole("button", { name: v.form.save }).click();
     await expect(warehouse.getByRole("dialog").filter({ hasText: v.form.saved })).toBeVisible();
     // And a second save right away carries the version of the first.
@@ -78,9 +84,7 @@ test("a save of a record changed meanwhile is refused until the page is reloaded
     await expect(
       warehouse.getByRole("dialog").filter({ hasText: v.form.saved }).last(),
     ).toBeVisible();
-    await expect(
-      warehouse.getByRole("alert").filter({ hasText: es.errors.records.stale }),
-    ).toHaveCount(0);
+    await expect(warehouse.getByRole("alert").filter({ hasText: staleText })).toHaveCount(0);
 
     // The stock adjustment: the warehouse person's dialog shows 5; the manager adjusts first.
     for (const each of [manager, warehouse]) {
@@ -88,12 +92,16 @@ test("a save of a record changed meanwhile is refused until the page is reloaded
       await each.getByRole("button", { name: a.open }).click();
     }
     const managerDialog = manager.getByRole("dialog", { name: a.title });
+    // A count: the dialog starts on "goods in / out".
+    await managerDialog.getByRole("radio", { name: a.modes.set }).check();
     await managerDialog.getByLabel(a.quantitySet).fill("7");
     await managerDialog.getByLabel(a.reason).fill("Recuento");
     await managerDialog.getByRole("button", { name: a.confirm }).click();
     await expect(managerDialog).toBeHidden();
     await expect.poll(() => onHand(id)).toBe("7.000");
     const warehouseDialog = warehouse.getByRole("dialog", { name: a.title });
+    // A count: the dialog starts on "goods in / out".
+    await warehouseDialog.getByRole("radio", { name: a.modes.set }).check();
     await warehouseDialog.getByLabel(a.quantitySet).fill("4");
     await warehouseDialog.getByLabel(a.reason).fill("Recuento");
     await warehouseDialog.getByRole("button", { name: a.confirm }).click();
@@ -143,6 +151,8 @@ test("after an Undo the form and the stock dialog carry the new version before t
   const adjust = async (quantity: string) => {
     await page.getByRole("button", { name: a.open }).click();
     const dialog = page.getByRole("dialog", { name: a.title });
+    // A count: the dialog starts on "goods in / out".
+    await dialog.getByRole("radio", { name: a.modes.set }).check();
     await dialog.getByLabel(a.quantitySet).fill(quantity);
     await dialog.getByLabel(a.reason).fill("Recuento");
     await dialog.getByRole("button", { name: a.confirm }).click();

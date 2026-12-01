@@ -70,10 +70,16 @@ async function choose(page: Page, inputId: string, name: string, type: string, b
   await expect(page.getByText(name)).toBeVisible();
 }
 
-/** Clicks the upload button and waits for the server's answer (the Server Action's POST). */
-async function upload(page: Page, button: string): Promise<void> {
+/** Chooses a file, which uploads it at once, and waits for the server's answer (the POST). */
+async function upload(
+  page: Page,
+  inputId: string,
+  name: string,
+  type: string,
+  bytes: Buffer,
+): Promise<void> {
   const answered = page.waitForResponse((response) => response.request().method() === "POST");
-  await page.getByRole("button", { name: button }).click();
+  await choose(page, inputId, name, type, bytes);
   await answered;
 }
 
@@ -122,31 +128,29 @@ test("a phone photo is made smaller and saved as the product image; other files 
   expect(photo.length).toBeGreaterThan(5 * MB);
 
   // A text file named .jpg: the server refuses it by its content.
-  await choose(page, "image-image_path", "foto.jpg", "image/jpeg", notAnImage);
-  await upload(page, v.images.upload);
+  await upload(page, "image-image_path", "foto.jpg", "image/jpeg", notAnImage);
   await expect(alert(page, v.images.refused.not_an_image)).toBeVisible();
   // An SVG: refused the same way.
-  await choose(page, "image-image_path", "dibujo.svg", "image/svg+xml", svgBytes);
-  await upload(page, v.images.upload);
+  await upload(page, "image-image_path", "dibujo.svg", "image/svg+xml", svgBytes);
   await expect(alert(page, v.images.refused.not_an_image)).toBeVisible();
   // A large file that is no picture: refused in the browser, nothing is sent (a fresh page, so
   // the alert can only come from the browser's own check).
   await page.reload();
+  // Choosing uploads at once: the page must be running before the file is chosen.
+  await page.waitForLoadState("networkidle");
   await expect(alert(page, v.images.refused.not_an_image)).toHaveCount(0);
   const sent: string[] = [];
   page.on("request", (request) => {
     if (request.method() === "POST") sent.push(request.url());
   });
   await choose(page, "image-image_path", "grande.jpg", "image/jpeg", Buffer.alloc(5 * MB, 65));
-  await page.getByRole("button", { name: v.images.upload }).click();
   await expect(alert(page, v.images.refused.not_an_image)).toBeVisible();
   expect(sent).toEqual([]);
   await noErrorPage(page);
   expect(await imageOf(id)).toBeNull();
 
   // The phone photo: made smaller in the browser, saved and shown.
-  await choose(page, "image-image_path", "IMG_0001.jpg", "image/jpeg", photo);
-  await upload(page, v.images.upload);
+  await upload(page, "image-image_path", "IMG_0001.jpg", "image/jpeg", photo);
   await expect(toast(page, v.images.saved)).toBeVisible();
   await noErrorPage(page);
   const image = page.getByTestId("record-image");
@@ -165,16 +169,13 @@ test("a phone photo is made smaller and saved as the company logo; other files a
   await page.goto("/settings/company");
   const photo = await phonePhoto(page);
 
-  await choose(page, "company-logo", "logo.jpg", "image/jpeg", notAnImage);
-  await upload(page, logo.upload);
+  await upload(page, "company-logo", "logo.jpg", "image/jpeg", notAnImage);
   await expect(alert(page, logo.refused.not_an_image)).toBeVisible();
-  await choose(page, "company-logo", "logo.svg", "image/svg+xml", svgBytes);
-  await upload(page, logo.upload);
+  await upload(page, "company-logo", "logo.svg", "image/svg+xml", svgBytes);
   await expect(alert(page, logo.refused.not_an_image)).toBeVisible();
   await noErrorPage(page);
 
-  await choose(page, "company-logo", "IMG_0002.jpg", "image/jpeg", photo);
-  await upload(page, logo.upload);
+  await upload(page, "company-logo", "IMG_0002.jpg", "image/jpeg", photo);
   await expect(toast(page, logo.saved)).toBeVisible();
   await noErrorPage(page);
   const image = page.getByRole("img", { name: logo.alt });

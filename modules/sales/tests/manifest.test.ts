@@ -74,6 +74,7 @@ describe("sales manifest", () => {
     expect(registered.slots.map((entry) => entry.slot)).toEqual([
       "app.menu",
       "app.menu",
+      "app.menu",
       "record.sales.order.tabs",
       "record.sales.order.actions",
       "record.crm.contact.tabs",
@@ -81,7 +82,12 @@ describe("sales manifest", () => {
       "record.sales.delivery.tabs",
       "record.sales.delivery.actions",
     ]);
-    expect(registered.slots[1]?.options.link).toEqual({
+    // "Presupuestos": the orders list filtered to drafts and sent quotations (C11).
+    expect(registered.slots[0]?.options.link).toEqual({
+      href: "/sales/orders?f%5Bstatus%5D%5Bin%5D=draft&f%5Bstatus%5D%5Bin%5D=sent",
+      label: "sales.menu.quotations",
+    });
+    expect(registered.slots[2]?.options.link).toEqual({
       href: "/sales/deliveries",
       label: "sales.menu.deliveries",
     });

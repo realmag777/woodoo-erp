@@ -16,5 +16,12 @@ export type ClientField = Translated<FieldDef> & {
   readonly required: boolean;
   readonly writable: boolean;
   /** Options of a relation field (records the actor can read), id → title. */
-  readonly relationOptions?: readonly { readonly value: string; readonly label: string }[];
+  readonly relationOptions?: readonly {
+    readonly value: string;
+    readonly label: string;
+    /** The record of the field's `narrowBy` relation the option belongs to. */
+    readonly group?: string;
+  }[];
+  /** The relation has more options than the form loaded: its picker searches the server. */
+  readonly relationMore?: boolean;
 };

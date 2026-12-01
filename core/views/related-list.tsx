@@ -35,6 +35,8 @@ export interface RelatedListProps {
   readonly context: ViewContext;
   /** i18n key of the section's heading. */
   readonly title: string;
+  /** More presets of "New" (field key → value), besides the relation to the record. */
+  readonly preset?: Readonly<Record<string, string>>;
 }
 
 export async function RelatedList(props: RelatedListProps) {
@@ -74,7 +76,7 @@ export async function RelatedList(props: RelatedListProps) {
     : null;
   const newHref =
     basePath && schema.access.create
-      ? `${basePath}/new?${new URLSearchParams({ [field]: recordId })}`
+      ? `${basePath}/new?${new URLSearchParams({ ...props.preset, [field]: recordId })}`
       : null;
   const titleField = schema.field(schema.titleField);
   const referenceCell = (column: ResolvedField, values: Readonly<Record<string, unknown>>) => {

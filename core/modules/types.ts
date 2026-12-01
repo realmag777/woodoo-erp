@@ -68,6 +68,8 @@ export type ModuleCommandResult =
   | {
       readonly status: "ok";
       readonly operationId?: string | null;
+      /** False when the person may not undo the operation: no "Undo" is offered (set by the core). */
+      readonly undoable?: boolean;
       readonly message?: string;
       readonly data?: Readonly<Record<string, CommandValue>>;
     }

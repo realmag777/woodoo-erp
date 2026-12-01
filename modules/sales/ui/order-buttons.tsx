@@ -68,7 +68,8 @@ export function OrderButtons(props: OrderButtonsProps) {
     try {
       const result = await command({ module: "sales", command: name, input: payload });
       if (result.status === "error") return result.message;
-      if (result.operationId) offer(result.message ?? t("done"), result.operationId);
+      if (result.operationId)
+        offer(result.message ?? t("done"), result.operationId, result.undoable);
       router.refresh();
       return null;
     } catch {

@@ -45,6 +45,8 @@ type Errors = Readonly<Record<string, readonly string[]>>;
 interface OptionState {
   readonly value: string;
   readonly labels: Record<string, string>;
+  /** The value was typed (or stored): the label no longer proposes it (user testing L). */
+  readonly valueTouched?: boolean;
 }
 
 interface DraftState {
@@ -87,6 +89,7 @@ function initialState(row: CustomFieldRowView | null, locale: string): DraftStat
     options: (draft?.options ?? []).map((option) => ({
       value: option.value,
       labels: { ...option.labels },
+      valueTouched: true,
     })),
     defaultText:
       type === "multichoice" || type === "boolean"
@@ -447,7 +450,7 @@ export function FieldDialog(props: FieldDialogProps) {
                       {shell(
                         `options.${index}.value`,
                         <>
-                          <FieldLabel className="text-xs">
+                          <FieldLabel className="text-xs" required>
                             {t("form.optionValue", { number })}
                           </FieldLabel>
                           <Input
@@ -456,7 +459,9 @@ export function FieldDialog(props: FieldDialogProps) {
                             autoComplete="off"
                             spellCheck={false}
                             className="font-mono"
-                            onChange={(event) => update({ ...option, value: event.target.value })}
+                            onChange={(event) =>
+                              update({ ...option, value: event.target.value, valueTouched: true })
+                            }
                           />
                         </>,
                       )}
@@ -477,6 +482,10 @@ export function FieldDialog(props: FieldDialogProps) {
                                 update({
                                   ...option,
                                   labels: { ...option.labels, [language.code]: event.target.value },
+                                  // The value follows the main language's text until typed.
+                                  ...(language.code === defaultLanguage && !option.valueTouched
+                                    ? { value: suggestKey(event.target.value) }
+                                    : {}),
                                 })
                               }
                             />

@@ -127,7 +127,8 @@ describe.skipIf(skipDb)("stale-write check", () => {
     form.set("__fields", "city");
     form.set("city", "Murcia");
     const state = await saveRecordFromForm(engine, sales.actor, form, context);
-    expect(state).toEqual({ status: "error", formError: es.errors.records.stale });
+    // Who saved meanwhile is named (the form keeps the typed values and offers a reload, J06).
+    expect(state).toEqual({ status: "error", stale: true, formError: es.views.form.staleBy });
     // With the version it shows now, the same save goes through and answers the new version.
     form.set("__version", await versionOf("crm.contact", created.id));
     const saved = await saveRecordFromForm(engine, sales.actor, form, context);
@@ -160,7 +161,8 @@ describe.skipIf(skipDb)("stale-write check", () => {
     move.set("stage", stages.propuesta);
     expect(await saveRecordFromForm(engine, sales.actor, move, context)).toEqual({
       status: "error",
-      formError: es.errors.records.stale,
+      stale: true,
+      formError: es.views.form.staleBy,
     });
   });
 

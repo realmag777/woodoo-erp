@@ -105,7 +105,8 @@
       "sourceSubject": "Tipo de documento de origen",
       "sourceId": "Documento de origen",
       "reverses": "Anula el movimiento",
-      "createdAt": "Fecha"
+      "createdAt": "Fecha",
+      "sourceType": "Tipo de origen"
     },
     "kinds": {
       "in": "Entrada",
@@ -117,6 +118,11 @@
     "sections": {
       "move": "Movimiento",
       "source": "Origen"
+    },
+    "sources": {
+      "order": "Pedido",
+      "delivery": "Albarán",
+      "none": "Ajuste manual"
     }
   },
   "undo": {
@@ -147,10 +153,10 @@
     "mode": "Cómo ajustar",
     "modes": {
       "set": "Nueva cantidad (recuento)",
-      "delta": "Sumar o restar"
+      "delta": "Entrada / salida (±)"
     },
     "quantitySet": "Cantidad contada",
-    "quantityDelta": "Cantidad a sumar (negativa para restar)",
+    "quantityDelta": "Cantidad que entra (negativa si sale)",
     "helpSet": "La cantidad que hay ahora en el almacén.",
     "helpDelta": "Por ejemplo 5 o -2,5.",
     "reason": "Motivo",
@@ -164,8 +170,10 @@
       "negative": "El stock no puede quedar por debajo de cero.",
       "reason": "Indica el motivo del ajuste.",
       "reasonLong": "El motivo admite 500 caracteres como máximo.",
-      "noChange": "Con esta cantidad el stock no cambia."
-    }
+      "noChange": "Con esta cantidad el stock no cambia.",
+      "whole": "Este producto se cuenta en unidades enteras: escribe un número sin decimales."
+    },
+    "helpDeltaWhole": "En unidades enteras: por ejemplo 5 si entran, -2 si salen."
   },
   "stock": {
     "levels": "Niveles de stock",

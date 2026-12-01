@@ -94,6 +94,8 @@ function DatePicker({
   const [text, setText] = React.useState(defaultText);
   const [open, setOpen] = React.useState(false);
   const [touched, setTouched] = React.useState(false);
+  // The time field's own text (a native time input: "HH:MM", typed over, never appended to).
+  const [timeText, setTimeText] = React.useState("");
   const timeId = React.useId();
   const errorId = `${timeId}-error`;
 
@@ -117,6 +119,7 @@ function DatePicker({
       return;
     }
     typeInto(inputRef.current, `${picked} ${time ?? defaultTime}`);
+    setTimeText(time ?? defaultTime);
     timeRef.current?.focus();
   }
 
@@ -146,11 +149,24 @@ function DatePicker({
             onChange?.(event);
           }}
           onBlur={() => setTouched(true)}
-          className="min-w-0 flex-1 tabular-nums"
+          className="min-w-0 flex-1 scroll-mt-20 tabular-nums"
           {...inputProps}
         />
         {canonicalName ? <input type="hidden" name={canonicalName} value={canonical} /> : null}
-        <Popover open={open} onOpenChange={setOpen}>
+        <Popover
+          open={open}
+          onOpenChange={(next) => {
+            if (next) {
+              setTimeText(time ?? "");
+              // On a phone the field goes to the top first, so the calendar opens below it with
+              // the whole screen to fit in (user testing C05).
+              if (window.matchMedia("(max-width: 767px)").matches) {
+                inputRef.current?.scrollIntoView({ block: "start" });
+              }
+            }
+            setOpen(next);
+          }}
+        >
           <PopoverTrigger
             disabled={disabled}
             render={
@@ -200,15 +216,19 @@ function DatePicker({
                   {labels.time}
                   {/* A plain input: a Base UI Input here would register as a second control of the
                     surrounding form field (React context crosses the portal). */}
+                  {/* A native time input: the phone's time keyboard, and typed digits replace the
+                    hours and minutes instead of being added after "00:00" (C05). */}
                   <input
                     ref={timeRef}
                     id={timeId}
-                    type="text"
-                    inputMode="numeric"
+                    type="time"
+                    step={60}
                     autoComplete="off"
-                    placeholder={labels.timePlaceholder}
-                    defaultValue={time ?? ""}
-                    onChange={(event) => changeTime(event.target.value)}
+                    value={timeText}
+                    onChange={(event) => {
+                      setTimeText(event.target.value);
+                      changeTime(event.target.value);
+                    }}
                     className={cn(inputClassName, "tabular-nums")}
                   />
                 </label>

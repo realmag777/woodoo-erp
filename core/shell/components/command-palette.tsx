@@ -225,17 +225,22 @@ export function CommandPalette({
             </CommandGroup>
           )}
         </CommandList>
+        {/* A touch screen has no arrows, Enter or Esc keys (user testing P): no key hints
+            there, and the close button says "Cerrar". */}
         <CommandFooter>
-          <span id="palette-hint">{t("hint")}</span>
-          <span className="flex items-center gap-2">
-            <kbd className="rounded-sm border border-border bg-muted px-1.5 font-sans">
+          <span id="palette-hint" className="pointer-coarse:hidden">
+            {t("hint")}
+          </span>
+          <span className="flex items-center gap-2 pointer-coarse:ms-auto">
+            <kbd className="rounded-sm border border-border bg-muted px-1.5 font-sans pointer-coarse:hidden">
               {t("enter")}
             </kbd>
             <CommandClose
               aria-label={`${tc("close")} (${t("escape")})`}
-              className="rounded-sm border border-border bg-muted px-1.5 font-sans focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="rounded-sm border border-border bg-muted px-1.5 font-sans focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-10 pointer-coarse:px-3"
             >
-              {t("escape")}
+              <span className="pointer-coarse:hidden">{t("escape")}</span>
+              <span className="hidden pointer-coarse:inline">{tc("close")}</span>
             </CommandClose>
           </span>
         </CommandFooter>

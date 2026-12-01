@@ -17,12 +17,13 @@ import { SelectField } from "@/core/ui/select";
 import { Switch } from "@/core/ui/switch";
 import { Textarea } from "@/core/ui/textarea";
 
-import { inputIssue } from "../check-input";
 import type { ClientField } from "../client";
 import { formatInput, type InputContext } from "../input";
 import type { FieldTypeName } from "../types";
 
 import { useDatePickerLabels } from "./date-picker-labels";
+import { FieldShell, useFieldValidator } from "./field-shell";
+import { RelationInput } from "./relation-input";
 
 export interface FieldInputProps {
   readonly field: ClientField;
@@ -35,34 +36,6 @@ export interface FieldInputProps {
    * of checkboxes (multiple choice) shows them itself.
    */
   readonly errors?: readonly string[];
-}
-
-/** Client-side check of one field's input; null when valid (the server checks again). */
-function useFieldValidator(field: ClientField, context: InputContext) {
-  const t = useTranslations("validation");
-  return (raw: unknown): string | null => {
-    const issue = inputIssue(field, raw, context);
-    // Dynamic key from the type's rules; every key exists in messages (tested).
-    return issue ? t(issue.rule as never, issue.params as never) : null;
-  };
-}
-
-function FieldShell({
-  field,
-  validate,
-  children,
-}: {
-  field: ClientField;
-  validate?: (value: unknown) => string | null;
-  children: React.ReactNode;
-}) {
-  return (
-    <Field name={field.key} validate={validate} data-field-key={field.key} className="min-w-0">
-      {children}
-      {field.help ? <FieldDescription>{field.help}</FieldDescription> : null}
-      <FieldError />
-    </Field>
-  );
 }
 
 function TextualInput({ field, value, context, disabled }: FieldInputProps) {
@@ -145,14 +118,13 @@ function BooleanInput({ field, value, disabled }: FieldInputProps) {
 function ChoiceInput({ field, value, context, disabled }: FieldInputProps) {
   const t = useTranslations("views.form");
   const validate = useFieldValidator(field, context);
-  const base =
-    field.type === "relation"
-      ? (field.relationOptions ?? [])
-      : "options" in field
-        ? field.options
-        : [];
+  const base = "options" in field ? field.options : [];
   // An optional choice can be cleared: "" is read as empty.
-  const options = field.required ? base : [{ value: "", label: t("none") }, ...base];
+  // "Sin categoría", "No category": the empty choice names the field (no gendered "Ninguno").
+  const none = field.label.charAt(0).toLocaleLowerCase(context.locale) + field.label.slice(1);
+  const options = field.required
+    ? base
+    : [{ value: "", label: t("none", { field: none }) }, ...base];
   return (
     <FieldShell field={field} validate={validate}>
       <SelectField
@@ -233,7 +205,7 @@ export const fieldInputs: Readonly<Record<FieldTypeName, React.ComponentType<Fie
   boolean: BooleanInput,
   choice: ChoiceInput,
   multichoice: MultiChoiceInput,
-  relation: ChoiceInput,
+  relation: RelationInput,
   tags: TextualInput,
 };
 

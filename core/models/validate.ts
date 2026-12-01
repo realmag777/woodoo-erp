@@ -44,6 +44,7 @@ const base = {
     .max(200)
     .optional(),
   serviceOnly: z.boolean().optional(),
+  initial: z.union([z.boolean(), z.string().regex(/^\$?[A-Za-z0-9_-]{1,40}$/)]).optional(),
   visibleTo: z
     .strictObject({
       subject: z.string().max(SUBJECT_MAX_LENGTH),
@@ -73,6 +74,7 @@ const fieldSchema = z.discriminatedUnion("type", [
     type: z.literal("number"),
     precision: z.number().int().min(1).max(18).optional(),
     scale: z.number().int().min(0).max(6).optional(),
+    unitField: fieldKey.optional(),
     ...bounds,
   }),
   z.strictObject({
@@ -108,6 +110,7 @@ const fieldSchema = z.discriminatedUnion("type", [
       .record(fieldKey, z.string().regex(/^[A-Za-z0-9_-]{1,40}$/))
       .refine((value) => Object.keys(value).length > 0, "empty")
       .optional(),
+    narrowBy: z.strictObject({ field: fieldKey, target: fieldKey }).optional(),
   }),
   z.strictObject({
     ...base,
@@ -271,6 +274,12 @@ function references(definition: ModelDefinition): string[] {
   for (const [key, field] of Object.entries(fields)) {
     if (field.type === "text" && field.reference !== undefined) {
       check(`fields.${key}.reference`, field.reference, (f) => f.type === "text" && !f.reference);
+    }
+    if (field.type === "number" && field.unitField !== undefined) {
+      check(`fields.${key}.unitField`, field.unitField, (f) => f.type === "choice");
+    }
+    if (field.type === "relation" && field.narrowBy !== undefined) {
+      check(`fields.${key}.narrowBy`, field.narrowBy.field, (f) => f.type === "relation");
     }
   }
   if (definition.statusField)

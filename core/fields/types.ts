@@ -51,6 +51,8 @@ export interface ChoiceOption {
   readonly label: LabelSource;
   /** Badge colour when the field is the model's status field. */
   readonly tone?: StatusTone;
+  /** The source's default (an option source's own default, e.g. the company's general VAT). */
+  readonly isDefault?: boolean;
 }
 
 interface BaseFieldDef {
@@ -59,6 +61,13 @@ interface BaseFieldDef {
   readonly required?: boolean;
   /** Shown, never written through forms, REST or MCP (e.g. a value owned by another system). */
   readonly readOnly?: boolean;
+  /**
+   * What a new record's form starts with (user testing P, C07, J14): a value, or `$first` (the
+   * first option offered), `$me` (a relation to people: the signed-in person), `$default` (a
+   * choice from an option source: the source's default). Only a preset of the form: the person
+   * can change it, and the server validates it like any input.
+   */
+  readonly initial?: string | boolean;
   /** Table column; default: the field key. */
   readonly column?: string;
   /**
@@ -97,6 +106,11 @@ export interface NumberFieldDef extends BaseFieldDef {
   readonly scale?: number;
   readonly min?: number;
   readonly max?: number;
+  /**
+   * The sibling choice field holding the value's unit (a product's "ud", "kg"): shown after the
+   * number in lists ("22 ud").
+   */
+  readonly unitField?: string;
 }
 
 /** Integer cents plus a currency code (DIRECTRICES 3.2). */
@@ -154,6 +168,12 @@ export interface RelationFieldDef extends BaseFieldDef {
    * keeps the rule for every write path; this narrows what forms and filters offer.
    */
   readonly where?: Readonly<Record<string, string>>;
+  /**
+   * Only target records whose relation `target` points at the record chosen in this model's
+   * sibling relation `field` are offered (an activity's deal among its contact's deals, C08).
+   * Narrows what the form offers; not a rule of the data.
+   */
+  readonly narrowBy?: { readonly field: string; readonly target: string };
 }
 
 export interface TagsFieldDef extends BaseFieldDef {

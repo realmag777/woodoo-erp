@@ -14,7 +14,8 @@
   },
   "tabs": {
     "deals": "Deals",
-    "activities": "Activities"
+    "activities": "Activities",
+    "people": "People"
   },
   "settings": {
     "stages": {
@@ -211,5 +212,9 @@
       "title": "My overdue activities",
       "none": "Nothing overdue."
     }
+  },
+  "links": {
+    "call": "Call {phone}",
+    "email": "Email {email}"
   }
 }

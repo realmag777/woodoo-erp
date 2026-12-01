@@ -30,6 +30,8 @@ export const deliveryModel = defineModel({
       required: true,
       target: ORDER_SUBJECT,
       column: "order_id",
+      // Set when the note is made from its order, never changed (user testing P): read-only.
+      serviceOnly: true,
     },
     customer_name: {
       type: "text",

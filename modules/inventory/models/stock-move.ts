@@ -68,6 +68,20 @@ export const stockMoveModel = defineModel({
       max: 36,
       reference: "source_subject",
     },
+    // What kind of document caused the move, for the list's filter in words ("Pedido",
+    // "Albarán"; none: "Ajuste"). Read-only: the source documents are those the database's
+    // insert policy allows (app.inventory_document_move_allowed).
+    source_type: {
+      type: "choice",
+      label: k("fields.sourceType"),
+      readOnly: true,
+      expression: "app.inventory_move_source_type(t.source_subject)",
+      options: [
+        { value: "order", label: k("sources.order") },
+        { value: "delivery", label: k("sources.delivery") },
+        { value: "none", label: k("sources.none") },
+      ],
+    },
     reverses_move: {
       type: "relation",
       label: k("fields.reverses"),
@@ -100,7 +114,7 @@ export const stockMoveModel = defineModel({
     ],
   },
   search: ["reason"],
-  filters: ["product", "kind", "created_at"],
+  filters: ["product", "kind", "source_type", "created_at"],
   titleField: "reason",
   statusField: "kind",
   softDelete: false,

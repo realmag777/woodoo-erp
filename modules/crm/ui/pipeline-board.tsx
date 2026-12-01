@@ -488,7 +488,8 @@ function Column({
       aria-labelledby={headingId}
       data-stage={column.name}
       className={cn(
-        "flex w-72 shrink-0 snap-start flex-col gap-2 rounded-lg border border-border bg-muted/40 p-2",
+        // From 1280 px the five stages share the width instead of scrolling (C10).
+        "flex w-72 shrink-0 snap-start flex-col gap-2 rounded-lg border border-border bg-muted/40 p-2 xl:w-0 xl:min-w-40 xl:flex-1",
         isOver && "border-primary bg-accent/60",
       )}
     >

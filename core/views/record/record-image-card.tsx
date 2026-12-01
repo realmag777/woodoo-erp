@@ -9,7 +9,7 @@
 // (the previous image comes back). The browser's own file input shows its text in the browser's
 // language, so it stays hidden: a translated button opens it, and the chosen file's name (or "no
 // file chosen") is shown and announced next to it.
-import { ImageIcon, Loader2, Upload } from "lucide-react";
+import { ImageIcon, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -138,17 +138,29 @@ export function RecordImageCard(props: RecordImageCardProps) {
                   accept="image/png,image/jpeg,image/webp"
                   tabIndex={-1}
                   className="sr-only"
-                  onChange={(event) => setFileName(event.currentTarget.files?.[0]?.name ?? null)}
+                  onChange={(event) => {
+                    // Uploaded as soon as it is chosen: no second button to forget (P03).
+                    const file = event.currentTarget.files?.[0];
+                    setFileName(file?.name ?? null);
+                    if (file) formRef.current?.requestSubmit();
+                  }}
                 />
                 <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                   <Button
                     type="button"
                     variant="outline"
+                    disabled={busy}
+                    focusableWhenDisabled
+                    aria-busy={busy}
                     aria-describedby={`${id}-label ${id}-name`}
                     onClick={() => inputRef.current?.click()}
                   >
-                    <ImageIcon aria-hidden="true" />
-                    {t("choose")}
+                    {busy ? (
+                      <Loader2 aria-hidden="true" className="animate-spin" />
+                    ) : (
+                      <ImageIcon aria-hidden="true" />
+                    )}
+                    {busy ? t("uploading") : t("choose")}
                   </Button>
                   <span
                     id={`${id}-name`}
@@ -159,20 +171,6 @@ export function RecordImageCard(props: RecordImageCardProps) {
                   </span>
                 </div>
               </div>
-              <Button
-                type="submit"
-                disabled={busy}
-                focusableWhenDisabled
-                aria-busy={busy}
-                className="self-start"
-              >
-                {busy ? (
-                  <Loader2 aria-hidden="true" className="animate-spin" />
-                ) : (
-                  <Upload aria-hidden="true" />
-                )}
-                {t("upload")}
-              </Button>
             </form>
           </div>
         ) : null}

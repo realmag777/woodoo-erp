@@ -15,7 +15,8 @@ import type { SearchParamsRecord } from "../list/list-view";
 import { PermissionDenied } from "../states";
 
 import { buildFormData } from "./form-data";
-import { FormView, type SaveAction } from "./form-view";
+import { initialValue } from "./initial-value";
+import { FormView, type SaveAction, type SearchRelationAction } from "./form-view";
 import type { ApplyUndoAction, PreviewUndoAction } from "./undo-dialog";
 
 export interface CreateViewProps {
@@ -26,6 +27,7 @@ export interface CreateViewProps {
   readonly basePath: string;
   readonly context: ViewContext;
   readonly save: SaveAction;
+  readonly searchRelation?: SearchRelationAction;
   readonly previewUndo: PreviewUndoAction;
   readonly applyUndo: ApplyUndoAction;
   /** The page's query: presets for relation and choice fields, by field key. */
@@ -74,6 +76,12 @@ export async function CreateView(props: CreateViewProps) {
       values[field.key] = raw;
     }
   }
+  // What a new record starts with (`initial` of the definition), where the address set nothing.
+  for (const field of schema.fields) {
+    if (!field.writable || field.initial === undefined || field.key in values) continue;
+    const initial = initialValue(field, relationOptions.get(field.key) ?? [], actor.userId);
+    if (initial !== undefined) values[field.key] = initial;
+  }
   const { fields, displays, sections } = buildFormData(schema, { values }, context, {
     relationOptions,
   });
@@ -95,6 +103,7 @@ export async function CreateView(props: CreateViewProps) {
         context={{ locale: context.locale, timeZone: context.timeZone }}
         canEdit
         save={props.save}
+        {...(props.searchRelation ? { searchRelation: props.searchRelation } : {})}
         previewUndo={props.previewUndo}
         applyUndo={props.applyUndo}
       />

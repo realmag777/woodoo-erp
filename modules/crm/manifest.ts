@@ -46,6 +46,7 @@ export const crm = defineModule({
     "app.menu",
     "dashboard.widgets",
     "settings.sections",
+    "record.crm.contact.actions",
     "record.crm.contact.tabs",
     "record.crm.deal.tabs",
   ],
@@ -134,6 +135,23 @@ export const crm = defineModule({
         permission: { subject: "crm.deal", level: "read" },
         i18nKeys: ["crm.tabs.deals"],
         tab: { id: "deals", label: "crm.tabs.deals" },
+      },
+    );
+    // Call or write to the contact from its page (C16).
+    ctx.registerSlot(
+      "record.crm.contact.actions",
+      { lazy: () => import("./ui/contact-links") },
+      { priority: 10, permission: { subject: "crm.contact", level: "read" } },
+    );
+    // A company's people (C06): on companies only.
+    ctx.registerSlot(
+      "record.crm.contact.tabs",
+      { lazy: async () => ({ default: (await tabs()).CompanyPeopleTab }) },
+      {
+        priority: 5,
+        permission: { subject: "crm.contact", level: "read" },
+        i18nKeys: ["crm.tabs.people"],
+        tab: { id: "people", label: "crm.tabs.people", when: { field: "kind", equals: "company" } },
       },
     );
     ctx.registerSlot(

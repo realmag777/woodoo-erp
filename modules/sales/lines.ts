@@ -152,6 +152,10 @@ export async function saveLine(
   if (input.productId !== null && (!product || !product.active)) {
     throw invalid([{ field: "product", messageKey: "sales.errors.productInactive" }]);
   }
+  // A product counted in pieces is sold in pieces (user testing P01).
+  if (product && product.unit === "ud" && input.quantity % 1000 !== 0) {
+    throw invalid([{ field: "quantity", messageKey: "sales.errors.wholeUnits" }]);
+  }
 
   const { order, rate } = await withActor(actor, async (tx) => {
     const found = await editableOrder(tx, input.orderId);

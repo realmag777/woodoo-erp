@@ -35,6 +35,8 @@ export const activityModel = defineModel({
       label: k("fields.assigned_to"),
       required: true,
       target: "core.user",
+      // Whoever plans it does it, unless they choose someone else (J14).
+      initial: "$me",
     },
     done: { type: "boolean", label: k("fields.done") },
     contact: {
@@ -49,6 +51,8 @@ export const activityModel = defineModel({
       help: k("help.deal"),
       target: DEAL_SUBJECT,
       column: "deal_id",
+      // Only the chosen contact's deals (C08).
+      narrowBy: { field: "contact", target: "contact" },
     },
     notes: { type: "longtext", label: k("fields.notes"), max: 5000 },
   },

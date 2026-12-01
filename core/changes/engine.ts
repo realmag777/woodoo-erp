@@ -93,6 +93,12 @@ export interface ChangeEngine {
    */
   previewPlan(actor: Actor, input: ServicePlanInput): Promise<PreviewResult>;
   previewUndo(actor: Actor, operationId: string): Promise<UndoPreviewResult>;
+  /**
+   * Whether the actor may undo the operation (the rights previewUndo checks first: undo or their
+   * own operation, write on every subject it touched), without building a preview: a page offers
+   * "Undo" only then (user testing, the sales role after confirming an order).
+   */
+  mayUndo(actor: Actor, operationId: string): Promise<boolean>;
   apply(actor: Actor, token: string, confirmedCount: number): Promise<ApplyResult>;
 }
 
@@ -666,6 +672,30 @@ export function createChangeEngine({
       });
     },
 
+    async mayUndo(actor, operationId) {
+      if (!uuid.safeParse(operationId).success) return false;
+      const mayUndo = await can(actor, "undo", "write");
+      try {
+        return await withActor(actor, async (tx) => {
+          const operation = await readOperation(tx, operationId);
+          if (!operation) return false;
+          const self = isSelfUndo(actor, operation);
+          if (!mayUndo && !self) return false;
+          checkUndoable(operation);
+          if (self) return true;
+          const subjects = await tx<{ subject: string }[]>`
+            select subject from app.operation_audit_subjects(${operationId})
+          `;
+          for (const { subject } of subjects) {
+            if (!(await canInTransaction(tx, subject, "write"))) return false;
+          }
+          return true;
+        });
+      } catch {
+        return false;
+      }
+    },
+
     async apply(actor, token, confirmedCount) {
       const hash = confirmationHash(token);
       if (!hash) throw new ChangeError("confirmation_invalid");
@@ -748,6 +778,10 @@ export function createChangeEngine({
               : error instanceof BatchRefused
                 ? "refused"
                 : "error",
+            // The guard or constraint that refused it (a name, never a value).
+            ...(isDbError(error) && error.constraint_name
+              ? { constraint: error.constraint_name }
+              : {}),
           });
           break;
         }

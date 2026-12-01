@@ -169,11 +169,9 @@ test("uploads a logo, refuses an SVG, and serves the logo to signed-in people on
   const input = page.getByLabel(logo.file);
 
   await input.setInputFiles({ name: "logo.svg", mimeType: "image/svg+xml", buffer: svgBytes });
-  await page.getByRole("button", { name: logo.upload }).click();
   await expect(page.getByTestId("form-alert")).toHaveText(logo.refused.not_an_image);
 
   await input.setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: pngBytes });
-  await page.getByRole("button", { name: logo.upload }).click();
   await expect(toast(page, logo.saved)).toBeVisible();
   const image = page.getByRole("img", { name: logo.alt });
   await expect(image).toBeVisible();

@@ -14,8 +14,10 @@ import {
   selectExpression,
   sortExpression,
   TABLE_ALIAS,
+  textSearchMatch,
   type FormatContext,
 } from "../fields/registry";
+import { foldText } from "../fields/relation-choices";
 import { Fragment, ident, join, sql } from "../fields/sql";
 import type { ResolvedField } from "../fields/types";
 import { versionExpression } from "../models/adapter";
@@ -73,9 +75,11 @@ export interface GetResult {
 export interface RelationOption {
   readonly value: string;
   readonly label: string;
+  /** The record its `narrowBy` relation points at (the deal's contact): what the form narrows by. */
+  readonly group?: string;
 }
 
-/** Most options a relation field offers (larger sets are a search box's job, later). */
+/** Most options a relation field offers (larger ones are searched on the server, C12). */
 export const RELATION_OPTIONS_MAX = 200;
 
 /** The core model of people: relations to it read names through app.subject_people. */
@@ -130,6 +134,17 @@ export interface DataService {
    * admin reads profiles.
    */
   relationOptions(actor: Actor, subject: string): Promise<Map<string, RelationOption[]>>;
+  /**
+   * The options of one writable relation field of `subject` whose title contains `text`
+   * (accents and case aside), as relationOptions offers them: a picker's search when the field
+   * has more options than a form loads (RELATION_OPTIONS_MAX).
+   */
+  relationSearch(
+    actor: Actor,
+    subject: string,
+    fieldKey: string,
+    text: string,
+  ): Promise<RelationOption[]>;
   /**
    * Titles of the records that stored rows point at through the model's relation fields, read
    * as the actor under RLS (history: audit entries, timeline, undo previews show names, not
@@ -330,15 +345,25 @@ export function createDataService({ models, resolver }: DataServiceDeps): DataSe
     return rows.map((row) => ({ value: row.id, label: row.title }));
   }
 
-  /** The options of one relation field (see DataService.relationOptions). */
+  /**
+   * The options of one relation field (see DataService.relationOptions), in the target's own
+   * order (its list's default sort: pipeline stages by position, C07); `text`: only those whose
+   * title contains it, accents and case aside (a picker's search).
+   */
   async function optionsOf(
     tx: Tx,
     schema: ModelSchema,
     field: ResolvedField,
     readable: ReadonlySet<string>,
+    text?: string,
   ): Promise<RelationOption[]> {
     if (field.type !== "relation") return [];
-    if (field.target === PEOPLE_SUBJECT) return subjectPeople(tx, schema.subject, null);
+    if (field.target === PEOPLE_SUBJECT) {
+      const people = await subjectPeople(tx, schema.subject, null);
+      return text
+        ? people.filter((person) => foldText(person.label).includes(foldText(text)))
+        : people;
+    }
     const target = models.get(field.target);
     if (!target || !readable.has(target.subject)) return [];
     const targetFields = models.builtinFields(target.subject);
@@ -352,16 +377,30 @@ export function createDataService({ models, resolver }: DataServiceDeps): DataSe
         conditions.push(sql`(${selectExpression(whereField)})::text = ${value}::text`);
     }
     const title = selectExpression(titleField);
+    if (text) conditions.push(textSearchMatch(title, text));
     const id = ident(TABLE_ALIAS, idColumnOf(target));
-    const rows = await runQuery<{ id: string; title: string | null }>(
+    const sortField = targetFields.find((f) => f.key === target.list.defaultSort.field);
+    const sorted = sortField ? sortExpression(sortField) : null;
+    const order = sorted
+      ? sql`${sorted} ${target.list.defaultSort.direction === "desc" ? sql`desc` : sql`asc`} nulls last, `
+      : sql``;
+    const groupField = field.narrowBy
+      ? targetFields.find((f) => f.key === field.narrowBy?.target && f.type === "relation")
+      : undefined;
+    const group = groupField ? sql`(${selectExpression(groupField)})::text` : sql`null::text`;
+    const rows = await runQuery<{ id: string; title: string | null; grp: string | null }>(
       tx,
-      sql`select ${id}::text as id, ${title} as title
+      sql`select ${id}::text as id, ${title} as title, ${group} as grp
         from ${ident(target.table)} as ${ident(TABLE_ALIAS)}
         where ${join(conditions, " and ", sql`true`)}
-        order by ${title} asc nulls last, ${id} asc
+        order by ${order}${title} asc nulls last, ${id} asc
         limit ${RELATION_OPTIONS_MAX}::int`,
     );
-    return rows.map((row) => ({ value: row.id, label: row.title ?? "" }));
+    return rows.map((row) => ({
+      value: row.id,
+      label: row.title ?? "",
+      ...(row.grp ? { group: row.grp } : {}),
+    }));
   }
 
   return {
@@ -445,7 +484,15 @@ export function createDataService({ models, resolver }: DataServiceDeps): DataSe
       } catch {
         return new Map();
       }
-      const relations = schema.fields.filter((field) => field.type === "relation");
+      // Relations, and reference fields with the field naming their model (a move's source).
+      const referenced = new Set(
+        schema.fields.flatMap((field) =>
+          field.type === "text" && field.reference ? [field.key, field.reference] : [],
+        ),
+      );
+      const relations = schema.fields.filter(
+        (field) => field.type === "relation" || referenced.has(field.key),
+      );
       const rows = stored.flatMap((row) => {
         if (!row) return [];
         const custom = (row.custom ?? {}) as Record<string, unknown>;
@@ -485,6 +532,21 @@ export function createDataService({ models, resolver }: DataServiceDeps): DataSe
         }
       });
       return options;
+    },
+
+    async relationSearch(actor, subject, fieldKey, text) {
+      const schema = await readableSchema(actor, subject);
+      const field = schema.fields.find((candidate) => candidate.key === fieldKey);
+      const q = text.trim().slice(0, SEARCH_MAX_LENGTH);
+      if (!field || field.type !== "relation" || !field.writable || q === "") return [];
+      const readable =
+        field.target === PEOPLE_SUBJECT ||
+        (await resolver.getModelSchema(field.target, actor).then(
+          (found) => found.access.read,
+          () => false,
+        ));
+      if (!readable) return [];
+      return withActor(actor, (tx) => optionsOf(tx, schema, field, new Set([field.target]), q));
     },
 
     async searchTitles(actor, subject, text, limit) {

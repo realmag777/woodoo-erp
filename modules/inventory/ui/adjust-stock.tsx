@@ -35,6 +35,8 @@ export interface AdjustStockProps {
   readonly onHandText: string;
   /** The stock's version as shown (the number of moves). */
   readonly version: string;
+  /** Counted in whole pieces ("ud"): no decimals, and the hint says so (P01). */
+  readonly whole: boolean;
   readonly actions: RecordSlotProps["actions"];
 }
 
@@ -62,7 +64,8 @@ export function AdjustStock(props: AdjustStockProps) {
   });
   const { offer, dialog } = useUndoToast(props.actions.previewUndo, props.actions.applyUndo);
   const [open, setOpen] = React.useState(false);
-  const [mode, setMode] = React.useState<"set" | "delta">("set");
+  // Goods in or out is the everyday case; a count is the exception (user testing P).
+  const [mode, setMode] = React.useState<"set" | "delta">("delta");
   const [quantity, setQuantity] = React.useState("");
   const [reason, setReason] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -72,7 +75,7 @@ export function AdjustStock(props: AdjustStockProps) {
   if (!command) return null;
 
   function reset() {
-    setMode("set");
+    setMode("delta");
     setQuantity("");
     setReason("");
     setMessage(null);
@@ -84,6 +87,7 @@ export function AdjustStock(props: AdjustStockProps) {
     if (!command) return;
     const errors: Record<string, string[]> = {};
     if (quantity.trim() === "") errors.quantity = [t("errors.quantity")];
+    else if (props.whole && /[.,]\d*[1-9]/.test(quantity)) errors.quantity = [t("errors.whole")];
     if (reason.trim() === "") errors.reason = [t("errors.reason")];
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
@@ -112,7 +116,8 @@ export function AdjustStock(props: AdjustStockProps) {
       if (typeof next === "string") setVersion(next);
       setOpen(false);
       reset();
-      if (result.operationId) offer(result.message ?? t("saved"), result.operationId);
+      if (result.operationId)
+        offer(result.message ?? t("saved"), result.operationId, result.undoable);
       router.refresh();
     } catch {
       setMessage(t("failed"));
@@ -151,7 +156,7 @@ export function AdjustStock(props: AdjustStockProps) {
             ) : null}
             <fieldset className="flex flex-col gap-2">
               <legend className="pb-1 text-sm font-medium">{t("mode")}</legend>
-              {(["set", "delta"] as const).map((value) => (
+              {(["delta", "set"] as const).map((value) => (
                 <label key={value} className="flex min-h-10 items-center gap-2 text-sm">
                   <input
                     type="radio"
@@ -190,7 +195,7 @@ export function AdjustStock(props: AdjustStockProps) {
                 className={inputClassName}
               />
               <p id="adjust-quantity-help" className="text-xs text-muted-foreground">
-                {mode === "set" ? t("helpSet") : t("helpDelta")}
+                {mode === "set" ? t("helpSet") : t(props.whole ? "helpDeltaWhole" : "helpDelta")}
               </p>
               {quantityError ? (
                 <p

@@ -5,7 +5,7 @@
 import "server-only";
 
 import { formatValue } from "@/core/fields/registry";
-import type { RelationOption } from "@/core/data/service";
+import { RELATION_OPTIONS_MAX, type RelationOption } from "@/core/data/service";
 import type { ClientField } from "@/core/fields/client";
 import type { ModelSchema } from "@/core/models/resolver";
 import type { FieldValues } from "@/core/records/adapter";
@@ -38,7 +38,9 @@ export function buildFormData(
   const relationTitles = options.relationTitles ?? new Map<string, string>();
   const formatContext = { ...context, relationTitles };
   /** A relation field's choices: its options, plus the current value when they lack it. */
-  const choicesOf = (key: string): { value: string; label: string }[] | undefined => {
+  const choicesOf = (
+    key: string,
+  ): { value: string; label: string; group?: string }[] | undefined => {
     const offered = options.relationOptions?.get(key);
     const value = record.values[key];
     const currentTitle = typeof value === "string" ? relationTitles.get(value) : undefined;
@@ -47,7 +49,11 @@ export function buildFormData(
         ? [...relationTitles].map(([id, label]) => ({ value: id, label }))
         : undefined;
     }
-    const list = offered.map((option) => ({ value: option.value, label: option.label }));
+    const list = offered.map((option) => ({
+      value: option.value,
+      label: option.label,
+      ...(option.group ? { group: option.group } : {}),
+    }));
     if (typeof value === "string" && currentTitle && !list.some((o) => o.value === value)) {
       list.unshift({ value, label: currentTitle });
     }
@@ -59,7 +65,12 @@ export function buildFormData(
   const fields = Object.fromEntries(
     schema.fields.map((field) => [
       field.key,
-      toClientField(field, context, field.type === "relation" ? choicesOf(field.key) : undefined),
+      toClientField(
+        field,
+        context,
+        field.type === "relation" ? choicesOf(field.key) : undefined,
+        (options.relationOptions?.get(field.key)?.length ?? 0) >= RELATION_OPTIONS_MAX,
+      ),
     ]),
   );
   const displays = Object.fromEntries(

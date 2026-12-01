@@ -27,6 +27,21 @@ import { announceWritten } from "./written";
 export type PreviewUndoAction = (operationId: string) => Promise<UndoPreviewView>;
 export type ApplyUndoAction = (input: { token: string; count: number }) => Promise<ApplyUndoState>;
 
+type UndoT = (key: string, values?: Record<string, number>) => string;
+
+/** What the undo does: restores records, adds opposite ones, or both (counted apart). */
+function describeUndo(
+  items: readonly { readonly added?: boolean }[],
+  count: number,
+  t: UndoT,
+): string {
+  const added = items.filter((item) => item.added).length;
+  const restored = items.length - added;
+  if (items.length > 0 && restored === 0) return t("descriptionAdded", { count });
+  if (added > 0) return t("descriptionMixed", { restored, added });
+  return t("description", { count });
+}
+
 export function UndoDialog({
   operationId,
   onClose,
@@ -120,10 +135,8 @@ export function UndoDialog({
         ) : (
           <>
             <DialogDescription>
-              {/* Only added records (the opposite of a stock move): nothing is "restored". */}
-              {(view.items ?? []).length > 0 && (view.items ?? []).every((item) => item.added)
-                ? t("descriptionAdded", { count: view.count ?? 0 })
-                : t("description", { count: view.count ?? 0 })}
+              {/* Added records (the opposite of a stock move) are not "restored": said apart. */}
+              {describeUndo(view.items ?? [], view.count ?? 0, t as unknown as UndoT)}
             </DialogDescription>
             <Alert variant="warning">
               <p className="font-medium">{t("overwriteWarning")}</p>

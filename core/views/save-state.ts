@@ -13,6 +13,8 @@ export interface SaveFormState {
   readonly savedAt?: number;
   /** The record's version after the save, carried by the next save (stale-write check). */
   readonly version?: string;
+  /** The save was refused because someone saved the record meanwhile: the form offers a reload. */
+  readonly stale?: boolean;
 }
 
 export const initialSaveState: SaveFormState = { status: "idle" };

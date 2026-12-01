@@ -96,7 +96,8 @@ export function LinesEditor(props: LinesEditorProps) {
         return;
       }
       setRemoving(null);
-      if (result.operationId) offer(result.message ?? t("removed"), result.operationId);
+      if (result.operationId)
+        offer(result.message ?? t("removed"), result.operationId, result.undoable);
       router.refresh();
     } catch {
       setRemoveError(t("failed"));

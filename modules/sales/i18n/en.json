@@ -4,7 +4,8 @@
   },
   "menu": {
     "orders": "Orders",
-    "deliveries": "Delivery notes"
+    "deliveries": "Delivery notes",
+    "quotations": "Quotations"
   },
   "palette": {
     "newQuotation": "New quotation"
@@ -110,7 +111,8 @@
     "deliveryFixed": "A delivery note keeps its number and its order.",
     "deliveryLinesLocked": "Lines change only while the delivery note is a draft.",
     "deliveryOrderLine": "Each line of the delivery note is a line of its order.",
-    "notInvoiceable": "Only confirmed or delivered orders are invoiced."
+    "notInvoiceable": "Only confirmed or delivered orders are invoiced.",
+    "wholeUnits": "This product is sold in whole units: enter a quantity without decimals."
   },
   "undo": {
     "notQuotation": "This order is no longer a quotation: to call it off, cancel it.",
@@ -134,7 +136,7 @@
     "cancelledDone": "Order {order} cancelled",
     "confirmFailed": "The order could not be confirmed.",
     "confirmTitle": "Confirm order {order}?",
-    "confirmText": "Confirming reserves the stock of its products. You can undo it afterwards or cancel the order.",
+    "confirmText": "Confirming reserves the stock of its products. If needed, the order can be cancelled afterwards.",
     "changedSince": "The order has changed since you opened the page: check it before confirming.",
     "negativeWarning": "{count, plural, one {# product is left} other {# products are left}} without enough stock. You can confirm anyway.",
     "stockTitle": "Stock impact",
@@ -201,7 +203,8 @@
     "delivered": "Delivered",
     "invoiced": "Invoiced",
     "cardDelivered": "Delivered: {quantity}",
-    "cardInvoiced": "invoiced: {quantity}"
+    "cardInvoiced": "invoiced: {quantity}",
+    "quantityWhole": "In whole units."
   },
   "delivery": {
     "singular": "Delivery note",

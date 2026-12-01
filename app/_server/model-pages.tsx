@@ -37,6 +37,7 @@ import {
   deleteRecordAction,
   previewUndoAction,
   saveRecordAction,
+  searchRelationAction,
   uploadRecordImageAction,
 } from "./record-actions";
 import {
@@ -169,6 +170,7 @@ export async function ModuleRoutePage({ segments, searchParams }: RouteProps) {
         basePath={basePath}
         context={context}
         save={saveRecordAction}
+        searchRelation={searchRelationAction}
         previewUndo={previewUndoAction}
         applyUndo={applyUndoAction}
         searchParams={query}
@@ -185,6 +187,7 @@ export async function ModuleRoutePage({ segments, searchParams }: RouteProps) {
       listQuery={listQueryOf(query.list)}
       context={context}
       save={saveRecordAction}
+      searchRelation={searchRelationAction}
       previewUndo={previewUndoAction}
       applyUndo={applyUndoAction}
       timeline={timelineActions}

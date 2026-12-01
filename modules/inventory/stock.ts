@@ -376,6 +376,25 @@ export async function issue(
 
 // --- Stock adjustment ---------------------------------------------------------------------------
 
+/** Units counted in whole pieces: no 57,5 screwdrivers (user testing P01). */
+export const WHOLE_UNITS: readonly string[] = ["ud"];
+
+/** Refuses a fraction (thousandths not a multiple of 1000) for a product counted in pieces. */
+export function checkWhole(unit: string, quantity: number): void {
+  if (WHOLE_UNITS.includes(unit) && quantity % 1000 !== 0) {
+    throw invalid("quantity", "inventory.adjust.errors.whole");
+  }
+}
+
+/**
+ * The kind of an adjustment's move: a count (`set`) is an adjustment; an addition is an
+ * "Entrada" and a removal a "Salida" (goods received, a breakage), as people read the history.
+ */
+export function adjustKind(mode: AdjustInput["mode"], delta: number): MoveKind {
+  if (mode === "set") return "adjustment";
+  return delta > 0 ? "in" : "out";
+}
+
 export interface AdjustInput {
   readonly productId: string;
   /** `set`: the counted quantity; `delta`: a change (signed). */
@@ -428,6 +447,7 @@ export async function adjustStock(
       const product = await readProduct(context.tx, input.productId);
       if (!product) throw new RecordError("not_found", { subject: PRODUCT_SUBJECT });
       if (product.kind === "service") throw invalid("product", "inventory.errors.serviceStock");
+      checkWhole(product.unit, input.quantity);
       const level = await readLevel(context.tx, product.id);
       checkVersion(STOCK_MOVE_SUBJECT, { version: String(level.moves) }, input.expectedVersion);
       const target = input.mode === "set" ? input.quantity : level.onHand + input.quantity;
@@ -437,7 +457,7 @@ export async function adjustStock(
       if (delta === 0) throw invalid("quantity", "inventory.adjust.errors.noChange");
       const move = await writeMove(context, {
         productId: product.id,
-        kind: "adjustment",
+        kind: adjustKind(input.mode, delta),
         quantity: delta,
         reason,
       });
@@ -480,6 +500,7 @@ export async function previewAdjust(
     const found = await readProduct(tx, input.productId);
     if (!found) throw new RecordError("not_found", { subject: PRODUCT_SUBJECT });
     if (found.kind === "service") throw invalid("product", "inventory.errors.serviceStock");
+    checkWhole(found.unit, input.quantity);
     return { product: found, level: await readLevel(tx, found.id) };
   });
   const target = input.mode === "set" ? input.quantity : level.onHand + input.quantity;
@@ -502,7 +523,7 @@ export async function previewAdjust(
         values: {
           product: product.id,
           warehouse: MAIN_WAREHOUSE_ID,
-          kind: "adjustment",
+          kind: adjustKind(input.mode, delta),
           quantity: fromThousandths(delta),
           reason,
         },

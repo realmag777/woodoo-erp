@@ -14,7 +14,8 @@
   },
   "tabs": {
     "deals": "Oportunidades",
-    "activities": "Actividades"
+    "activities": "Actividades",
+    "people": "Personas"
   },
   "settings": {
     "stages": {
@@ -211,5 +212,9 @@
       "title": "Mis actividades vencidas",
       "none": "Nada vencido."
     }
+  },
+  "links": {
+    "call": "Llamar al {phone}",
+    "email": "Escribir a {email}"
   }
 }

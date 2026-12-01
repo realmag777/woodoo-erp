@@ -18,6 +18,9 @@ import en from "./i18n/en.json";
 import es from "./i18n/es.json";
 import { salesModels } from "./models";
 
+/** The orders list filtered to drafts and sent quotations. */
+const QUOTATIONS_HREF = "/sales/orders?f%5Bstatus%5D%5Bin%5D=draft&f%5Bstatus%5D%5Bin%5D=sent";
+
 const events = () => import("./events");
 const effects = () => import("./effects");
 const lineCommands = () => import("./commands/lines");
@@ -26,7 +29,7 @@ const deliveryCommands = () => import("./commands/deliveries");
 const documents = () => import("./documents");
 const mcp = () => import("./mcp");
 const deliveryTabs = () => import("./ui/delivery-tabs");
-const icon = (component: "ShoppingCart" | "Truck") => ({
+const icon = (component: "FileText" | "ShoppingCart" | "Truck") => ({
   lazy: async () => ({ default: (await import("lucide-react"))[component] }),
 });
 
@@ -97,6 +100,13 @@ export const sales = defineModule({
       ),
     );
 
+    // Quotations are orders not yet confirmed: the orders list filtered to them (C11).
+    ctx.registerSlot("app.menu", icon("FileText"), {
+      priority: 39,
+      permission: { subject: "sales.order", level: "read" },
+      i18nKeys: ["sales.menu.quotations"],
+      link: { href: QUOTATIONS_HREF, label: "sales.menu.quotations" },
+    });
     ctx.registerSlot("app.menu", icon("ShoppingCart"), {
       priority: 40,
       permission: { subject: "sales.order", level: "read" },

@@ -6,7 +6,8 @@
 // operation), localized field errors, and a success toast with "Undo" that opens the undo
 // preview. Read-only fields show their formatted value. Forms with more than 6 fields also show
 // an error summary at the top (13.5, error-summary.ts).
-import { Loader2 } from "lucide-react";
+import { Loader2, RotateCw } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -16,10 +17,16 @@ import { formIssues } from "@/core/fields/check-input";
 import type { ClientField } from "@/core/fields/client";
 import { FieldInput } from "@/core/fields/components/inputs";
 import type { InputContext } from "@/core/fields/input";
+import {
+  RelationSearchContext,
+  type RelationChoice,
+  type RelationSearch,
+} from "@/core/fields/components/relation-input";
 import { cn } from "@/core/lib/utils";
 import { Button } from "@/core/ui/button";
 import { Form } from "@/core/ui/field";
 import { toast } from "@/core/ui/toast";
+import { formSnapshot, useUnsavedWarning } from "@/core/ui/unsaved-warning";
 
 import { initialSaveState, type SaveFormState } from "../save-state";
 import { useFocusFirstInvalid } from "../use-focus-first-invalid";
@@ -31,6 +38,13 @@ import { UndoDialog, type ApplyUndoAction, type PreviewUndoAction } from "./undo
 import { useWrittenRecords } from "./written";
 
 export type SaveAction = (previous: SaveFormState, formData: FormData) => Promise<SaveFormState>;
+
+/** Searches a relation field's options on the server (a picker with more than the form loads). */
+export type SearchRelationAction = (input: {
+  subject: string;
+  field: string;
+  text: string;
+}) => Promise<readonly RelationChoice[]>;
 
 export interface FormSectionView {
   readonly title: string;
@@ -52,6 +66,8 @@ export interface FormViewProps {
   readonly values: Readonly<Record<string, unknown>>;
   /** Read-only fields, formatted for the locale. */
   readonly displays: Readonly<Record<string, string>>;
+  /** Pages of the records read-only relation fields point at, by field key. */
+  readonly links?: Readonly<Record<string, string>>;
   /**
    * The record's version as shown (`RecordRow.version`): sent with every save, which is refused
    * when the record changed meanwhile (stale-write check). None for a new record.
@@ -60,6 +76,8 @@ export interface FormViewProps {
   readonly context: InputContext;
   readonly canEdit: boolean;
   readonly save: SaveAction;
+  /** The relation pickers' server search; without it they filter the loaded options only. */
+  readonly searchRelation?: SearchRelationAction;
   readonly previewUndo: PreviewUndoAction;
   readonly applyUndo: ApplyUndoAction;
   /** Extra fields from the slot `form.<subject>.fields`. */
@@ -71,14 +89,31 @@ export interface FormViewProps {
   readonly fieldKeys?: readonly string[];
 }
 
-function ReadOnlyField({ field, display }: { field: ClientField; display: string }) {
+function ReadOnlyField({
+  field,
+  display,
+  href,
+}: {
+  field: ClientField;
+  display: string;
+  href?: string | undefined;
+}) {
   // Long text keeps its lines (an address: street, postal code and city, province, country).
   const text = field.type === "longtext" ? "break-words whitespace-pre-line" : "truncate";
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <span className="text-sm leading-5 font-medium text-foreground">{field.label}</span>
       <p className={`min-h-9 py-2 text-sm text-muted-foreground md:py-1.5 ${text}`}>
-        {display || "—"}
+        {href && display ? (
+          <Link
+            href={href}
+            className="text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {display}
+          </Link>
+        ) : (
+          display || "—"
+        )}
       </p>
     </div>
   );
@@ -111,6 +146,15 @@ export function FormView(props: FormViewProps) {
   // "Cancel" discards edits by remounting the inputs with the stored values.
   const [resetCount, setResetCount] = React.useState(0);
   const formRef = React.useRef<HTMLFormElement>(null);
+  // The values when the person starts editing (their first focus, key or press in the form, when
+  // every control still shows its stored value): the form has unsaved changes while they differ
+  // (C14, J16). None until then, and none again after a save or "Cancel".
+  const cleanSnapshot = React.useRef<string | null>(null);
+  const startEditing = () => {
+    if (cleanSnapshot.current === null) cleanSnapshot.current = formSnapshot(formRef.current);
+  };
+  // A refused "changed meanwhile" save whose reload was asked for: its alert is gone.
+  const [reloadedAfter, setReloadedAfter] = React.useState<SaveFormState | null>(null);
   const fieldErrorCount =
     state.status === "error" ? Object.keys(state.fieldErrors ?? {}).length : 0;
   // Errors the browser found on the last blocked submit (the summary's source until the server
@@ -176,7 +220,16 @@ export function FormView(props: FormViewProps) {
     } else if (state.status === "unchanged") {
       toast.add({ title: t("unchanged"), type: "info" });
     }
+    if (state.status === "saved" || state.status === "unchanged") cleanSnapshot.current = null;
   }, [state, router, t, props.createdBasePath]);
+
+  useUnsavedWarning(
+    () =>
+      canEdit &&
+      cleanSnapshot.current !== null &&
+      formSnapshot(formRef.current) !== cleanSnapshot.current,
+    t("leave"),
+  );
 
   // New values from the server (after a save, an undo, any refresh) remount only the inputs whose
   // value changed: edits in other fields stay, and the form itself never remounts (its buttons
@@ -207,6 +260,12 @@ export function FormView(props: FormViewProps) {
     target?.focus({ preventScroll: true });
   }, [valuesKey]);
 
+  const searchRelation = props.searchRelation;
+  const relationSearch = React.useMemo<RelationSearch | null>(
+    () => (searchRelation ? (field, text) => searchRelation({ subject, field, text }) : null),
+    [searchRelation, subject],
+  );
+
   const fieldErrors = Object.fromEntries(
     Object.entries(state.status === "error" ? (state.fieldErrors ?? {}) : {}).map(([key, list]) => [
       key,
@@ -218,7 +277,14 @@ export function FormView(props: FormViewProps) {
     const field = fields[key];
     if (!field) return null;
     if (!field.writable || !canEdit) {
-      return <ReadOnlyField key={key} field={field} display={displays[key] ?? ""} />;
+      return (
+        <ReadOnlyField
+          key={key}
+          field={field}
+          display={displays[key] ?? ""}
+          href={props.links?.[key]}
+        />
+      );
     }
     return (
       <FieldInput
@@ -261,11 +327,14 @@ export function FormView(props: FormViewProps) {
   }
 
   return (
-    <>
+    <RelationSearchContext.Provider value={relationSearch}>
       <Form
         key={resetCount}
         ref={formRef}
+        onKeyDownCapture={startEditing}
+        onPointerDownCapture={startEditing}
         onFocus={(event) => {
+          startEditing();
           savedFocus.current = false;
           const container = (event.target as HTMLElement).closest("[data-field-key]");
           focusedField.current = container?.getAttribute("data-field-key") ?? null;
@@ -287,18 +356,41 @@ export function FormView(props: FormViewProps) {
             });
           }
         }}
-        action={action}
+        // Submitted by hand, not through `action`: React resets a form after its action, and a
+        // refused save must keep everything the person typed (user testing P02, J06).
+        onSubmit={(event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          React.startTransition(() => action(data));
+        }}
         errors={fieldErrors}
         validationMode="onBlur"
         className="flex max-w-[960px] flex-col gap-6 pb-20 md:pb-0"
       >
         {/* Non-field errors (permission, conflict…): a callout that takes the focus. Field
             errors stay under their fields. */}
-        {state.status === "error" && state.formError && fieldErrorCount === 0 ? (
-          <div id="form-error">
+        {state.status === "error" &&
+        state.formError &&
+        fieldErrorCount === 0 &&
+        reloadedAfter !== state ? (
+          <div id="form-error" className="flex flex-col gap-2">
             <FormAlert variant="danger" focusKey={state}>
               {state.formError}
             </FormAlert>
+            {state.stale ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="self-start"
+                onClick={() => {
+                  setReloadedAfter(state);
+                  router.refresh();
+                }}
+              >
+                <RotateCw aria-hidden="true" />
+                {t("reload")}
+              </Button>
+            ) : null}
           </div>
         ) : null}
         {summary.length > 0 ? <ErrorSummary items={summary} formRef={formRef} /> : null}
@@ -342,6 +434,7 @@ export function FormView(props: FormViewProps) {
               className="md:order-first"
               onClick={() => {
                 setClientErrors(null);
+                cleanSnapshot.current = null;
                 setResetCount((count) => count + 1);
               }}
             >
@@ -373,6 +466,6 @@ export function FormView(props: FormViewProps) {
         previewUndo={props.previewUndo}
         applyUndo={props.applyUndo}
       />
-    </>
+    </RelationSearchContext.Provider>
   );
 }

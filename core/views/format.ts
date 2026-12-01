@@ -51,7 +51,8 @@ export async function viewContext(): Promise<ViewContext> {
 export function toClientField(
   field: ResolvedField,
   context: Pick<ViewContext, "label">,
-  relationOptions?: readonly { value: string; label: string }[],
+  relationOptions?: readonly { value: string; label: string; group?: string }[],
+  relationMore = false,
 ): ClientField {
   const base = {
     ...field,
@@ -59,6 +60,7 @@ export function toClientField(
     required: field.required ?? false,
     ...(field.help ? { help: context.label(field.help) } : {}),
     ...(relationOptions ? { relationOptions } : {}),
+    ...(relationMore ? { relationMore } : {}),
   } as Record<string, unknown>;
   if (field.type === "choice" || field.type === "multichoice") {
     base.options = field.options.map((option) => ({

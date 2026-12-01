@@ -52,7 +52,7 @@ export function DeliveryButtons(props: DeliveryButtonsProps) {
       setAsking(null);
       // A validation is final: a plain toast, without "Undo".
       if (name === "cancelDelivery" && result.operationId) {
-        offer(result.message ?? t("done"), result.operationId);
+        offer(result.message ?? t("done"), result.operationId, result.undoable);
       } else {
         toast.add({ title: result.message ?? t("done"), type: "success" });
       }

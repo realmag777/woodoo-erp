@@ -12,7 +12,7 @@ import { ChangeError } from "../changes";
 import type { FieldChange, UndoPreviewResult } from "../changes/types";
 import { describeDefinitionChanges } from "../custom-fields/describe";
 import { CUSTOM_FIELD_SUBJECT } from "../custom-fields/types";
-import type { Actor } from "../db";
+import { withActor, type Actor } from "../db";
 import { DataError } from "../data/errors";
 import type { Engine } from "../engine";
 import { CoreError } from "../errors";
@@ -28,6 +28,7 @@ import { describeNoteChanges } from "../timeline/describe-note";
 import { NOTE_SUBJECT } from "../timeline/types";
 
 import type { ViewContext } from "./format";
+import { referenceView } from "./reference";
 import type {
   ApplyUndoState,
   DeleteState,
@@ -207,8 +208,99 @@ export async function saveRecordFromForm(
       ...(result.created ? { recordId: result.record.id } : {}),
     };
   } catch (error) {
+    if (error instanceof RecordError && error.code === "stale" && !creating) {
+      return staleState(engine, actor, subject, id, context);
+    }
+    if (error instanceof RecordError && error.code === "conflict") {
+      const schema = await engine.resolver.getModelSchema(subject, actor).catch(() => null);
+      const field = schema ? await duplicateField(actor, error, schema) : null;
+      if (field) {
+        return {
+          status: "error",
+          fieldErrors: { [field.key]: [context.t("errors.records.duplicate")] },
+          formError: context.t("errors.records.invalid"),
+        };
+      }
+    }
     return saveErrorState(error, context);
   }
+}
+
+/**
+ * The one column a unique index covers, from its definition ("… USING btree (lower(sku))" →
+ * `sku`); null for an index over several columns (a document number's year and sequence).
+ */
+export function uniqueColumn(indexDefinition: string): string | null {
+  const inner = /USING \w+ \((.*?)\)(?: WHERE .*)?$/i.exec(indexDefinition)?.[1] ?? "";
+  if (inner.includes(",")) return null;
+  const names = (inner.match(/[a-z_][a-z0-9_]*/gi) ?? []).filter(
+    (name) => !/^(lower|text)$/i.test(name),
+  );
+  return names.length === 1 ? (names[0] as string) : null;
+}
+
+/**
+ * The form field a unique-value refusal is about (user testing P02), for every model: the
+ * refusal names its unique index (the key's values stay hidden under row security), whose
+ * definition names the column. Null when that is not one writable field of the form.
+ */
+export async function duplicateField(
+  actor: Actor,
+  error: RecordError,
+  schema: Pick<ModelSchema, "fields">,
+): Promise<ResolvedField | null> {
+  const cause = error.cause as { constraint_name?: unknown } | undefined;
+  const name = typeof cause?.constraint_name === "string" ? cause.constraint_name : "";
+  if (name === "") return null;
+  const [index] = await withActor(
+    actor,
+    (tx) => tx<{ definition: string }[]>`
+      select pg_get_indexdef(c.oid) as definition from pg_class c
+      where c.relname = ${name} and c.relnamespace = 'app'::regnamespace and c.relkind = 'i'
+    `,
+  );
+  const column = index ? uniqueColumn(index.definition) : null;
+  if (!column) return null;
+  return (
+    schema.fields.find(
+      (field) =>
+        field.writable && field.storage.kind === "column" && field.storage.column === column,
+    ) ?? null
+  );
+}
+
+/**
+ * A save refused because the record changed meanwhile (J06): who saved it last, when the actor
+ * may read the record's history — the form keeps what the person typed and offers a reload.
+ */
+async function staleState(
+  engine: Engine,
+  actor: Actor,
+  subject: string,
+  id: string,
+  context: ViewContext,
+): Promise<SaveFormState> {
+  let who: string | null = null;
+  try {
+    const page = await engine.timeline.page(actor, {
+      subject,
+      recordId: id,
+      filter: "changes",
+      cursor: null,
+      limit: 1,
+    });
+    const last = page.items[0];
+    if (last && last.source === "change") {
+      who = (last.userId ? page.people.get(last.userId) : null) ?? last.keyName ?? null;
+    }
+  } catch {
+    // No history to read (a model without a timeline, no right): the message without a name.
+  }
+  return {
+    status: "error",
+    stale: true,
+    formError: who ? context.t("views.form.staleBy", { name: who }) : context.t("views.form.stale"),
+  };
 }
 
 /**
@@ -298,6 +390,48 @@ function describeChanges(
   }));
 }
 
+/**
+ * The rows of a record an undo adds: reference fields as "<model> <title>" (the field naming the
+ * model left out), and no row for a value it does not have.
+ */
+function addedChanges(
+  engine: Engine,
+  schema: ModelSchema,
+  raw: readonly FieldChange[],
+  rows: readonly UndoChangeView[],
+  relationTitles: ReadonlyMap<string, string>,
+  context: ViewContext,
+): UndoChangeView[] {
+  const after = new Map(raw.map((change) => [change.field, change.after]));
+  const columnOf = (key: string) => {
+    const field = schema.field(key);
+    return field?.storage.kind === "column" ? field.storage.column : key;
+  };
+  const replaced = new Map<string, string>();
+  const dropped = new Set<string>();
+  for (const field of schema.fields) {
+    if (field.type !== "text" || !field.reference) continue;
+    const id = after.get(columnOf(field.key));
+    const subject = after.get(columnOf(field.reference));
+    const title = typeof id === "string" ? (relationTitles.get(id) ?? "") : "";
+    const reference = referenceView(
+      engine.models,
+      field,
+      { [field.key]: id, [field.reference]: subject },
+      title,
+      context,
+    );
+    const referenceField = schema.field(field.reference);
+    if (referenceField) dropped.add(context.label(referenceField.label));
+    if (reference) replaced.set(context.label(field.label), reference.text);
+    else dropped.add(context.label(field.label));
+  }
+  return rows
+    .filter((row) => !dropped.has(row.field) || replaced.has(row.field))
+    .map((row) => ({ ...row, current: "", restored: replaced.get(row.field) ?? row.restored }))
+    .filter((row) => row.restored !== "" && row.restored !== "—");
+}
+
 /** Label of a stored column or of a custom field (`custom.<key>`, core/changes/undo). */
 function fieldLabel(
   schema: ModelSchema,
@@ -383,13 +517,14 @@ export async function previewUndoForView(
       relationTitles,
     });
     // A record the undo adds (the opposite of an append-only stock move): not a restore of
-    // earlier values, so it is shown as what it adds, field by field (user testing L).
+    // earlier values, so it is shown as what it adds, field by field (user testing L) — its
+    // source document by name ("Pedido P2026-0016"), empty values left out.
     items.push(
       item.op === "create"
         ? {
             title: context.t("views.undo.added", { model: context.label(schema.label.singular) }),
             added: true,
-            changes: changes.map((change) => ({ ...change, current: "" })),
+            changes: addedChanges(engine, schema, item.changes, changes, relationTitles, context),
           }
         : { title: item.title ?? context.label(schema.label.singular), changes },
     );

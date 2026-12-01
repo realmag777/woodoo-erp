@@ -16,7 +16,11 @@ const context = createViewContext("es", (key) => `t:${key}`);
 const actor: Actor = { kind: "human", userId: "00000000-0000-4000-8000-000000000001" };
 
 function engineWith(enabled: readonly string[]): Engine {
-  return { modules: { isEnabled: (id: string) => enabled.includes(id) } } as unknown as Engine;
+  return {
+    modules: { isEnabled: (id: string) => enabled.includes(id) },
+    // "Undo" is offered for the operation "op" only.
+    changes: { mayUndo: async (_actor: unknown, operationId: string) => operationId === "op" },
+  } as unknown as Engine;
 }
 
 const seen: unknown[] = [];
@@ -41,6 +45,12 @@ const manifests = [
       adjust: async () => ({ default: echo }),
       forbidden: async () => ({ default: failing(new PermissionError("forbidden", {})) }),
       stale: async () => ({ default: failing(new RecordError("stale", { subject: "x.y" })) }),
+      // An operation the person may not undo (the sales role's order confirmation).
+      confirm: async () => ({
+        default: {
+          run: async () => ({ status: "ok", operationId: "theirs", message: "confirmado" }),
+        } satisfies ModuleCommand,
+      }),
     },
   },
   { id: "plain", name: "plain.module.name", version: "1.0.0" },
@@ -54,9 +64,19 @@ describe("module commands", () => {
     expect(await run({ module: "stock", command: "adjust", input: { qty: 2 } })).toEqual({
       status: "ok",
       operationId: "op",
+      undoable: true,
       message: "hecho",
     });
     expect(seen).toEqual([{ actor, input: { qty: 2 } }]);
+  });
+
+  it("say when the person may not undo the operation, so no Undo is offered", async () => {
+    expect(await run({ module: "stock", command: "confirm", input: null })).toEqual({
+      status: "ok",
+      operationId: "theirs",
+      undoable: false,
+      message: "confirmado",
+    });
   });
 
   it.each([

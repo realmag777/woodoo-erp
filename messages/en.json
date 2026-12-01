@@ -52,7 +52,8 @@
       "stale": "Someone changed this record while you were editing it. Reload the page to see the changes, then make yours again.",
       "outboxWithoutTransaction": "The event \"{event}\" was emitted outside a write.",
       "unsupported": "This kind of record does not support this action.",
-      "missingReference": "A linked record does not exist or you cannot see it."
+      "missingReference": "A linked record does not exist or you cannot see it.",
+      "duplicate": "This value already exists in another record. Enter a different one."
     },
     "changes": {
       "invalidChangeSet": "The requested changes are not valid: {issues}.",
@@ -434,7 +435,7 @@
       "saved": "Saved",
       "unchanged": "There were no changes to save",
       "undo": "Undo",
-      "none": "None",
+      "none": "No {field}",
       "requiredNote": "Fields marked * are required.",
       "customSection": "Custom fields",
       "summary": {
@@ -442,7 +443,16 @@
         "item": "{field}: {message}"
       },
       "created": "Created",
-      "deleted": "Deleted"
+      "deleted": "Deleted",
+      "stale": "Someone saved this record while you were editing it. What you typed is still in the form: reload to see the current version.",
+      "staleBy": "{name} saved this record while you were editing it. What you typed is still in the form: reload to see the current version.",
+      "reload": "Reload",
+      "leave": "You have unsaved changes. Leave anyway?",
+      "searchPlaceholder": "Type to search",
+      "clear": "Clear: {field}",
+      "showOptions": "Show options: {field}",
+      "searching": "Searching…",
+      "noMatches": "No results"
     },
     "images": {
       "alt": "Image of {title}",
@@ -451,7 +461,6 @@
       "file": "Image file",
       "choose": "Choose file",
       "noFile": "No file chosen",
-      "upload": "Upload image",
       "saved": "Image saved",
       "set": "Image",
       "invalid": "This image reference is not valid.",
@@ -461,7 +470,8 @@
         "too_large": "The image is larger than {max} MB even when made smaller. Use a smaller image.",
         "not_an_image": "The file is not a PNG, JPEG or WebP image. SVG is not accepted.",
         "unsafe": "The file holds code besides the image and is not accepted."
-      }
+      },
+      "uploading": "Uploading image…"
     },
     "undo": {
       "title": "Undo changes",
@@ -479,7 +489,8 @@
       "cancel": "Cancel",
       "done": "{count, plural, one {Change undone in # record} other {Changes undone in # records}}",
       "partial": "Only part of it could be undone. Check the history.",
-      "failed": "It could not be undone. Try again."
+      "failed": "It could not be undone. Try again.",
+      "descriptionMixed": "{restored, plural, one {# record will be restored to its previous values} other {# records will be restored to their previous values}} and {added, plural, one {# opposite record will be added to offset the operation.} other {# opposite records will be added to offset the operation.}}"
     },
     "denied": {
       "title": "You do not have access to this",
@@ -871,7 +882,6 @@
         "none": "No logo",
         "file": "Image file",
         "help": "PNG, JPEG or WebP, up to {max} KB. Larger images are made smaller before upload. SVG is not accepted.",
-        "upload": "Upload logo",
         "saved": "Logo saved",
         "refused": {
           "empty": "Choose an image file.",
@@ -880,7 +890,8 @@
           "unsafe": "The file holds code besides the image and is not accepted."
         },
         "choose": "Choose file",
-        "noFile": "No file chosen"
+        "noFile": "No file chosen",
+        "uploading": "Uploading logo…"
       }
     },
     "languages": {

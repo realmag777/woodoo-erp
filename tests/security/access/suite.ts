@@ -373,6 +373,18 @@ const seeders: Readonly<Record<string, () => Promise<Seeded>>> = {
     );
     return { id: (row as { id: string }).id, restore: removeSampleOrders };
   },
+  // A delivery note's order is set by the module's command only (serviceOnly): seeded for the
+  // sample order, removed with it.
+  "sales.delivery": async () => {
+    const [row] = await asSystem(
+      (tx) => tx<{ id: string }[]>`
+        insert into app.sales_deliveries (order_id, notes)
+        values (${relationSamples.get("sales.order") ?? null}::uuid, ${`Muestra ${nextSeedName()}`})
+        returning id::text
+      `,
+    );
+    return { id: (row as { id: string }).id, restore: removeSampleOrders };
+  },
   // A line's tax rate is one of the company's (a sourced choice has no sample option).
   "sales.order_line": async () => {
     const [row] = await asSystem(
@@ -542,7 +554,17 @@ export async function observeDatabase(
   });
   const update = updatedRows > 0 || (updateError !== null && !rlsRefusal(updateError));
 
-  const values = sampleValues(engine, definition, `rls-${role}`);
+  // A row the table takes: required columns only the module's own actions write (serviceOnly,
+  // a delivery note's order) are given too, so only RLS can refuse the insert.
+  const values = {
+    ...sampleValues(engine, definition, `rls-${role}`),
+    ...Object.fromEntries(
+      engine.models
+        .builtinFields(definition.subject)
+        .filter((field) => field.required && definition.fields[field.key]?.serviceOnly === true)
+        .map((field) => [field.key, sampleValue(field, `rls-${role}`)]),
+    ),
+  };
   const byKey = new Map(engine.models.builtinFields(definition.subject).map((f) => [f.key, f]));
   const keys = Object.keys(values);
   const createError = await attempt(actor, (tx) =>

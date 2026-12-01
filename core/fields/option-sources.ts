@@ -12,10 +12,16 @@ export async function loadOptionSource(tx: Tx, source: OptionSource): Promise<Ch
   switch (source) {
     case "core.tax_rates": {
       // The company's tax rates (Settings, 9.1): every signed-in actor reads them.
-      const [row] = await tx<{ rates: { id: string; label: Record<string, string> }[] | null }[]>`
+      const [row] = await tx<
+        { rates: { id: string; label: Record<string, string>; default?: boolean }[] | null }[]
+      >`
         select tax_rates as rates from app.core_settings where singleton
       `;
-      return (row?.rates ?? []).map((rate) => ({ value: rate.id, label: rate.label }));
+      return (row?.rates ?? []).map((rate) => ({
+        value: rate.id,
+        label: rate.label,
+        ...(rate.default ? { isDefault: true } : {}),
+      }));
     }
   }
 }

@@ -84,7 +84,7 @@ export function RegisterPayment(props: RegisterPaymentProps) {
       }
       setOpen(false);
       if (result.operationId) {
-        offer(result.message ?? t(label("registered")), result.operationId);
+        offer(result.message ?? t(label("registered")), result.operationId, result.undoable);
       }
       router.refresh();
     } catch {

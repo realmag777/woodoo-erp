@@ -52,7 +52,8 @@
       "stale": "Alguien ha cambiado este registro mientras lo editabas. Recarga la página para ver los cambios y vuelve a hacer los tuyos.",
       "outboxWithoutTransaction": "El evento «{event}» se emitió fuera de una escritura.",
       "unsupported": "Este tipo de registro no admite esta acción.",
-      "missingReference": "Un registro enlazado no existe o no puedes verlo."
+      "missingReference": "Un registro enlazado no existe o no puedes verlo.",
+      "duplicate": "Este valor ya existe en otro registro. Escribe uno distinto."
     },
     "changes": {
       "invalidChangeSet": "Los cambios solicitados no son válidos: {issues}.",
@@ -434,7 +435,7 @@
       "saved": "Guardado",
       "unchanged": "No había cambios que guardar",
       "undo": "Deshacer",
-      "none": "Ninguno",
+      "none": "Sin {field}",
       "requiredNote": "Los campos marcados con * son obligatorios.",
       "customSection": "Campos personalizados",
       "summary": {
@@ -442,7 +443,16 @@
         "item": "{field}: {message}"
       },
       "created": "Creado",
-      "deleted": "Eliminado"
+      "deleted": "Eliminado",
+      "stale": "Alguien ha guardado este registro mientras lo editabas. Lo que has escrito sigue en el formulario: recarga para ver la versión actual.",
+      "staleBy": "{name} ha guardado este registro mientras lo editabas. Lo que has escrito sigue en el formulario: recarga para ver la versión actual.",
+      "reload": "Recargar",
+      "leave": "Tienes cambios sin guardar. ¿Salir de todos modos?",
+      "searchPlaceholder": "Escribe para buscar",
+      "clear": "Quitar: {field}",
+      "showOptions": "Ver opciones: {field}",
+      "searching": "Buscando…",
+      "noMatches": "Ningún resultado"
     },
     "images": {
       "alt": "Imagen de {title}",
@@ -451,7 +461,6 @@
       "file": "Archivo de imagen",
       "choose": "Elegir archivo",
       "noFile": "Ningún archivo elegido",
-      "upload": "Subir imagen",
       "saved": "Imagen guardada",
       "set": "Imagen",
       "invalid": "Esta referencia de imagen no es válida.",
@@ -461,7 +470,8 @@
         "too_large": "La imagen supera los {max} MB incluso reducida. Usa una imagen más pequeña.",
         "not_an_image": "El archivo no es una imagen PNG, JPEG o WebP. No se admite SVG.",
         "unsafe": "El archivo contiene código además de la imagen y no se admite."
-      }
+      },
+      "uploading": "Subiendo imagen…"
     },
     "undo": {
       "title": "Deshacer cambios",
@@ -479,7 +489,8 @@
       "cancel": "Cancelar",
       "done": "{count, plural, one {Cambio deshecho en # registro} other {Cambios deshechos en # registros}}",
       "partial": "Solo se pudo deshacer una parte. Revisa el historial.",
-      "failed": "No se pudo deshacer. Inténtalo de nuevo."
+      "failed": "No se pudo deshacer. Inténtalo de nuevo.",
+      "descriptionMixed": "{restored, plural, one {Se restaurará # registro a sus valores anteriores} other {Se restaurarán # registros a sus valores anteriores}} y {added, plural, one {se añadirá # registro opuesto que compensa la operación.} other {se añadirán # registros opuestos que compensan la operación.}}"
     },
     "denied": {
       "title": "No tienes acceso a esto",
@@ -871,7 +882,6 @@
         "none": "Sin logotipo",
         "file": "Archivo de imagen",
         "help": "PNG, JPEG o WebP, hasta {max} KB. Las imágenes más grandes se reducen solas antes de subirlas. No se admiten SVG.",
-        "upload": "Subir logotipo",
         "saved": "Logotipo guardado",
         "refused": {
           "empty": "Elige un archivo de imagen.",
@@ -880,7 +890,8 @@
           "unsafe": "El archivo contiene código además de la imagen y no se admite."
         },
         "choose": "Elegir archivo",
-        "noFile": "Ningún archivo elegido"
+        "noFile": "Ningún archivo elegido",
+        "uploading": "Subiendo logotipo…"
       }
     },
     "languages": {

@@ -99,6 +99,8 @@ export async function readDeliveryLines(tx: Tx, deliveryId: string): Promise<Del
 
 export interface RemainingLine {
   readonly orderLineId: string;
+  /** The line's product, or null for a free-text line. */
+  readonly productId: string | null;
   readonly description: string;
   /** Thousandths: ordered, delivered by validated notes, still to deliver. */
   readonly ordered: number;
@@ -110,9 +112,15 @@ export interface RemainingLine {
 export async function remainingOf(tx: Tx, orderId: string): Promise<RemainingLine[]> {
   if (!uuidPattern.test(orderId)) return [];
   const rows = await tx<
-    { id: string; description: string; quantity: string; delivered: string | null }[]
+    {
+      id: string;
+      product_id: string | null;
+      description: string;
+      quantity: string;
+      delivered: string | null;
+    }[]
   >`
-    select l.id::text, l.description, l.quantity::text,
+    select l.id::text, l.product_id::text, l.description, l.quantity::text,
       (select sum(dl.quantity)::text from app.sales_delivery_lines dl
         join app.sales_deliveries d on d.id = dl.delivery_id
         where dl.order_line_id = l.id and dl.deleted_at is null and d.status = 'validated'
@@ -126,6 +134,7 @@ export async function remainingOf(tx: Tx, orderId: string): Promise<RemainingLin
     const delivered = thousandths(row.delivered);
     return {
       orderLineId: row.id,
+      productId: row.product_id,
       description: row.description,
       ordered,
       delivered,
@@ -195,6 +204,16 @@ export async function createDelivery(
       issues.push({ field: wanted.orderLineId, messageKey: "sales.errors.overRemaining" });
     } else if (wanted.quantity > 0) {
       chosen.push({ line, quantity: wanted.quantity });
+    }
+  }
+  // A fraction of a product counted in pieces is refused (P01); asked only for fractions.
+  for (const { line, quantity } of chosen) {
+    if (quantity % 1000 === 0 || !line.productId) continue;
+    const product = await engine.modules
+      .getModuleApi("inventory")
+      .getProductForLine(actor, line.productId);
+    if (product?.unit === "ud") {
+      issues.push({ field: line.orderLineId, messageKey: "sales.errors.wholeUnits" });
     }
   }
   if (issues.length > 0) throw invalid(issues);

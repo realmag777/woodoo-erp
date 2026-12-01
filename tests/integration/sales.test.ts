@@ -79,12 +79,15 @@ describe.skipIf(skipDb)("sales module", () => {
   }
 
   /** A product with stock (an `in` move, as a system job), returns its id. */
-  async function product(stock: number | null, values: { tax?: string; price?: number } = {}) {
+  async function product(
+    stock: number | null,
+    values: { tax?: string; price?: number; unit?: string } = {},
+  ) {
     const [row] = await asSystem(
       (tx) => tx<{ id: string }[]>`
         insert into app.inventory_products (sku, name, kind, unit, sale_price, tax_rate_id)
         values (${`${tag}-${products.length + 1}`}, ${`${tag} producto ${products.length + 1}`},
-          ${stock === null ? "service" : "product"}, 'ud', ${values.price ?? 1000},
+          ${stock === null ? "service" : "product"}, ${values.unit ?? "ud"}, ${values.price ?? 1000},
           ${values.tax ?? "iva21"})
         returning id::text
       `,
@@ -232,7 +235,8 @@ describe.skipIf(skipDb)("sales module", () => {
     it("compute each line on the server and the totals per tax rate", async () => {
       const { record } = await order();
       const hammer = await product(20, { price: 1495 });
-      const seeds = await product(10, { tax: "iva10", price: 990 });
+      // Seeds by weight: a fraction of a kilo is fine (a product in "ud" is not, P01).
+      const seeds = await product(10, { tax: "iva10", price: 990, unit: "kg" });
       await saveLine(engine, salesUser.actor, {
         ...lineInput(record.id),
         productId: hammer,

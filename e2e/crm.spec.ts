@@ -172,7 +172,7 @@ test.describe("as the salesperson", () => {
       await expect(page.getByRole("heading", { level: 1, name: person })).toBeVisible();
       await expect(
         page.getByRole("combobox", { name: new RegExp(`^${c.fields.company}`) }),
-      ).toContainText(company);
+      ).toHaveValue(company);
       expect(personId).not.toBe(companyId);
 
       // The company card: Deals and Activities tabs, empty so far.
@@ -197,7 +197,7 @@ test.describe("as the salesperson", () => {
       await expect(page).toHaveURL(new RegExp(`/crm/deals/new\\?contact=${companyId}`));
       await expect(
         page.getByRole("combobox", { name: new RegExp(`^${crmEs.deal.fields.contact}`) }),
-      ).toContainText(company);
+      ).toHaveValue(company);
       await field(page, crmEs.deal.fields.title).fill(dealTitle);
       await choose(page, crmEs.deal.fields.stage, "Propuesta");
       await field(page, crmEs.deal.fields.expected_value).fill("1234,50");
@@ -355,11 +355,12 @@ test.describe("activity due date and time (date-time picker)", () => {
     await expect(page.getByRole("grid")).toBeVisible();
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Enter");
-    const time = page.getByRole("textbox", { name: labels.time });
+    // A native time input: the new time replaces the old one.
+    const time = page.getByLabel(labels.time, { exact: true });
     await expect(time).toBeFocused();
-    await time.press("Control+a");
-    await page.keyboard.type("09:30");
-    await page.keyboard.press("Tab");
+    await time.fill("09:30");
+    // "Listo" by keyboard (Tab inside a native time input moves between hours and minutes).
+    await page.getByRole("button", { name: labels.done }).focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("grid")).toBeHidden();
     await expect(input).toHaveValue("16/12/2026 09:30");

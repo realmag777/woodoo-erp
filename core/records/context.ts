@@ -95,7 +95,13 @@ export function createWriteContext(
         }
       }
       const prepared = adapter.prepare ? await adapter.prepare(tx) : {};
-      const result = adapter.validate(values, "create", undefined, prepared);
+      // A module's own insert may set its service-only fields (a delivery note's order).
+      const result = adapter.validate(
+        values,
+        "create",
+        undefined,
+        internal ? { ...prepared, internal: true } : prepared,
+      );
       if (!result.ok) throw new RecordError("invalid", { subject }, { issues: result.issues });
       const record = await adapter.insert(tx, result.values, { internal });
       await emitRecordSaved(deps.hooks, context, subject, record.id, "create");
